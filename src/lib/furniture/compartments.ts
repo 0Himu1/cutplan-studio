@@ -8,6 +8,7 @@ export type DrawerConfig={id:string;heightMm:number;depthMm:number};
 export type CabinetSection={id:string;heightMm:number;type:'open'|'shelf'|'hanging'|'drawer'|'divider';shelfCount:number;shelfMode:'fixed'|'adjustable';external:boolean;rodOffsetMm:number;slideClearanceMm:number;drawers:DrawerConfig[];children:CabinetCompartment[]};
 export type CabinetCompartment={id:string;widthMm:number;doorCount:number;sections:CabinetSection[]};
 export type CabinetHardware={id:string;label:string;lengthMm:number;diameterMm:number;positionMm:[number,number,number]};
+export type CabinetOpening={id:string;label:string;kind:'compartment'|'section'|'drawer';x:number;y:number;widthMm:number;heightMm:number};
 export const sectionDefault=(id:string):CabinetSection=>({id,heightMm:0,type:'open',shelfCount:1,shelfMode:'fixed',external:false,rodOffsetMm:50,slideClearanceMm:12.7,drawers:[{id:'drawer-1',heightMm:150,depthMm:0}],children:[]});
 export const compartmentDefault=(id:string,widthMm:number,doorCount=2):CabinetCompartment=>({id,widthMm,doorCount,sections:[sectionDefault('section-1')]});
 export function cabinetExtras(c:CabinetInput){
@@ -57,7 +58,7 @@ export function validCompartments(value:unknown):value is CabinetCompartment[]{
 
 type Add=(id:string,label:string,role:Panel['role'],slot:Panel['materialSlot'],w:number,h:number,t:number,position:Panel['pose']['positionMm'],rotation:Panel['pose']['rotationRad'],hingeSide?:'left'|'right',drawerTravelMm?:number,hingeSource?:'side'|'partition'|'frame',notches?:CornerNotch[])=>void;
 /** All panel cuts and 3D poses share this tree traversal. Rods are hardware, never sheet parts. */
-export function buildCompartments(c:CabinetInput,add:Add,error:(field:string,message:string)=>void):CabinetHardware[]{
+export function buildCompartments(c:CabinetInput,add:Add,error:(field:string,message:string)=>void,opening?:(value:CabinetOpening)=>void):CabinetHardware[]{
  const hardware:CabinetHardware[]=[],t=c.bodyThicknessMm,bt=c.panelOverrides?.['cabinet/back']?.thicknessMm??c.backThicknessMm,dt=c.doorThicknessMm,g=c.doorGapMm,overlay=c.doorPosition==='overlay',inner=cabinetInterior(c);
  const compartments=cabinetCompartments(c);
  const depth=cabinetUsableDepth(c),internalPanelDepth=depth-25.4;
@@ -74,6 +75,7 @@ export function buildCompartments(c:CabinetInput,add:Add,error:(field:string,mes
    const id=path+'/'+comp.id,allocation=allocateHeight(comp.sections.map(s=>s.heightMm),h,t);
    if(cw<50){error('compartments',`Compartment ${ci+1}: door-frame supports must leave at least 50 mm clear width.`);return;}
    if(!allocation.valid){error('compartments',`Compartment ${ci+1}: heights must fit after ${allocation.dividers} mm of dividers. Every section needs at least 50 mm clear height.`);return;}
+   opening?.({id,label:`Compartment ${ci+1}`,kind:'compartment',x:cx,y,widthMm:cw,heightMm:h});
    if(ci){
     // Main cabinet partitions use full usable depth; nested section dividers retain their front setback.
     const partitionDepth=path==='layout'?depth:internalPanelDepth;
@@ -99,6 +101,7 @@ export function buildCompartments(c:CabinetInput,add:Add,error:(field:string,mes
    comp.sections.forEach((sec,si)=>{
     const sh=allocation.resolved[si],sid=id+'/'+sec.id,label=`${ci+1}.${comp.sections.length-si}`;
     if(sh<50){error('compartments','Every section needs at least 50 mm clear height.');return;}
+    opening?.({id:sid,label:`${sec.type==='drawer'?'Drawer':sec.type==='hanging'?'Hanging':sec.type==='divider'?'Divided':sec.type==='shelf'?'Shelf':'Open'} section ${label}`,kind:'section',x:cx,y:sy,widthMm:cw,heightMm:sh});
     if(si)shelf(sid+'/separator','Section separator '+label,sy-t/2);
     if(sec.type==='shelf'){
      const clearance=sec.shelfMode==='adjustable'?c.shelfSideClearanceMm:0,opening=(sh-sec.shelfCount*t)/(sec.shelfCount+1);
@@ -114,6 +117,7 @@ export function buildCompartments(c:CabinetInput,add:Add,error:(field:string,mes
      if(covered&&sec.external)error('compartments','Nested external drawers require open parent compartments. Use internal drawers or remove parent doors.');
      let dy=sy;const boxW=cw-2*sec.slideClearanceMm;
      for(const drawer of sec.drawers){const did=sid+'/'+drawer.id,dh=drawer.heightMm,dd=drawer.depthMm||cabinetDrawerDepth(c,sec.external),faceFront=sec.external?c.depthMm+g+dt:c.depthMm-(overlay?0:dt+g)-g,front=faceFront-dt-g;
+      opening?.({id:did,label:`Drawer ${label}.${sec.drawers.indexOf(drawer)+1}`,kind:'drawer',x:cx,y:dy,widthMm:boxW,heightMm:dh});
       if(dy+dh>sy+sh+.1||dh<bt+50||dd<2*t+50||dd>front-bt||boxW<2*t+50)error('compartments','Drawer boxes must fit the section width, height and usable depth.');
       const z=front-dd/2,sideH=dh-bt-25.4;
       if(dy>sy)add(did+'/separator','Drawer support '+label,'shelf','body',cw,76.2,t,[cx+cw/2,dy-t/2,front-38.1],[-Math.PI/2,0,0]);

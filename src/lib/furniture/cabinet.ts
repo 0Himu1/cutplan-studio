@@ -1,6 +1,6 @@
 import type {CornerNotch} from './panel-contour.ts';
 import { materialForPanel,parseMaterialDefaults,parseOverrides, type MaterialDefaults,type PanelOverrides } from './materials.ts';
-import {buildCompartments,validCompartments,type CabinetCompartment,type CabinetHardware} from './compartments.ts';
+import {buildCompartments,validCompartments,type CabinetCompartment,type CabinetHardware,type CabinetOpening} from './compartments.ts';
 /** Pure cabinet mathematics. No browser, renderer, database or provider dependencies.
  * Adapted from the legacy body/door/shelf calculators; see docs/delivery/phase-06-report.md.
  */
@@ -39,6 +39,7 @@ export type Calculation = {
   panels: Panel[]; blockingErrors: { field: string; message: string }[]; warnings: string[];
   stockIssues?: {field:string;message:string}[];
   hardware?: CabinetHardware[];
+  openings?: CabinetOpening[];
 };
 
 const numericKeys = ['widthMm', 'heightMm', 'depthMm', 'bodyThicknessMm', 'backThicknessMm', 'doorThicknessMm', 'shelfCount', 'doorCount', 'skirtingHeightMm', 'shelfSideClearanceMm', 'doorGapMm', 'plinthSetbackMm', 'stockWidthMm', 'stockHeightMm', 'stockMarginMm'] as const;
@@ -123,7 +124,8 @@ export function calculateCabinet(value: unknown, shelfFrontGapMm=25.4): Calculat
   for (let i = 0; !advanced&&i < c.doorCount; i++) {
     add(`door-${i + 1}`, `Door ${i + 1}`, 'door', 'front', doorW, (overlay?h-s:innerH) - 2 * c.doorGapMm, thickness('door-'+(i+1),dt), [(overlay?0:leftT) + c.doorGapMm + doorW / 2 + i * (doorW + c.doorGapMm), overlay?s+(h-s)/2:s + bottomT + innerH / 2, overlay?d+c.doorGapMm+thickness('door-'+(i+1),dt)/2:d - thickness('door-'+(i+1),dt) / 2], [0, 0, 0]);
   }
-  const hardware=advanced?buildCompartments(c,add,error):[];
+  const openings:CabinetOpening[]=[];
+  const hardware=advanced?buildCompartments(c,add,error,value=>openings.push(value)):[];
   if(panels.length>256)error('compartments','This review supports at most 256 sheet parts. Reduce sections or drawers.');
   if (s > 0) add('plinth-front', 'Recessed plinth', 'plinth', 'body', innerW, s, thickness('plinth-front',t), [centerX, s / 2, d - c.plinthSetbackMm - thickness('plinth-front',t) / 2], [0, 0, 0]);
   for (const panel of panels) {
@@ -140,7 +142,7 @@ export function calculateCabinet(value: unknown, shelfFrontGapMm=25.4): Calculat
     }
   }
   for(const id of Object.keys(overrides)) if(!panels.some(panel=>panel.panelId===id)) error('panelOverrides','Remove materials from deleted panels before applying this construction change.');
-  if (!result.blockingErrors.length) {result.panels = panels;if(hardware.length)result.hardware=hardware;}
+  if (!result.blockingErrors.length) {result.panels = panels;if(openings.length)result.openings=openings;if(hardware.length)result.hardware=hardware;}
   return result;
 }
 
