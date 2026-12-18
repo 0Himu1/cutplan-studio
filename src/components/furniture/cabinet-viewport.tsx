@@ -29,7 +29,9 @@ function paintDimension(canvas:HTMLCanvasElement,panel:Panel,unit:MeasurementUni
  if(unit!=='mm'){text(`W ${formatMeasurement(panel.widthMm,unit)}`,128);text(`H ${formatMeasurement(panel.heightMm,unit)}`,206);}else text(`${Number(panel.widthMm.toFixed(2))} × ${Number(panel.heightMm.toFixed(2))} mm`,170);
 }
 
-export function CabinetViewport({onPanelContext,axes,input,selected,onSelect,catalog,embedded=false,cameraCommand,onUnavailable,memory,exploded,doorsOpen=false,showDimensions=false,xray=false,hideDoors=false,hideBack=false}:{onPanelContext?:(id:string,position:{x:number;y:number})=>void;hideDoors?:boolean;hideBack?:boolean;axes?:RefObject<GizmoAxes>;doorsOpen?:boolean;showDimensions?:boolean;xray?:boolean;memory?:RefObject<{position:number[];target:number[]}|null>;exploded?:boolean;embedded?:boolean;cameraCommand?:{view:string;serial:number;zoom:number};onUnavailable?:()=>void;input:CabinetInput;selected:string;onSelect:(id:string)=>void;catalog:MaterialCatalog}) {
+const glow=(panelId:string,selected:string,highlight:string)=>panelId===selected?0x333366:highlight&&(panelId===highlight.slice(0,-1)||panelId.startsWith(highlight))?0x1f4d33:0;
+
+export function CabinetViewport({onPanelContext,axes,input,selected,onSelect,catalog,embedded=false,cameraCommand,onUnavailable,memory,exploded,doorsOpen=false,showDimensions=false,xray=false,hideDoors=false,hideBack=false,highlight=''}:{highlight?:string;onPanelContext?:(id:string,position:{x:number;y:number})=>void;hideDoors?:boolean;hideBack?:boolean;axes?:RefObject<GizmoAxes>;doorsOpen?:boolean;showDimensions?:boolean;xray?:boolean;memory?:RefObject<{position:number[];target:number[]}|null>;exploded?:boolean;embedded?:boolean;cameraCommand?:{view:string;serial:number;zoom:number};onUnavailable?:()=>void;input:CabinetInput;selected:string;onSelect:(id:string)=>void;catalog:MaterialCatalog}) {
   const {resolvedTheme}=useTheme();
   const viewportTheme=resolvedTheme==='dark'?'dark':'light';
   const palette=useRef(viewportPalettes[viewportTheme]);
@@ -50,8 +52,9 @@ export function CabinetViewport({onPanelContext,axes,input,selected,onSelect,cat
   const [failed,setFailed]=useState(false);
   const [textureFailed,setTextureFailed]=useState(false);
   const meshRef=useRef<THREE.Mesh[]>([]);
-  const selectionRef=useRef(selected);
-  useEffect(()=>{selectionRef.current=selected;for(const mesh of meshRef.current){const materials=Array.isArray(mesh.material)?mesh.material:[mesh.material];for(const material of materials)if(material instanceof THREE.MeshStandardMaterial)material.emissive.setHex(mesh.userData.panelId===selected?0x333366:0x000000);}},[selected]);
+  const selectionRef=useRef(selected),highlightRef=useRef(highlight);
+  // Selected panel glows blue; panels under the hovered form card (highlight is a panel id prefix) glow green.
+  useEffect(()=>{selectionRef.current=selected;highlightRef.current=highlight;for(const mesh of meshRef.current){const materials=Array.isArray(mesh.material)?mesh.material:[mesh.material];for(const material of materials)if(material instanceof THREE.MeshStandardMaterial)material.emissive.setHex(glow(mesh.userData.panelId,selected,highlight));}},[selected,highlight]);
   const [explode,setExplode]=useState(false);
   const calculated=useMemo(()=>calculateCabinet(input),[input]),panels=calculated.panels;
   const clashReport=useMemo(()=>xray?findPanelClashes(panels.filter(panel=>panelVisible(panel,hideDoors,hideBack))):{clashes:[],unsupportedPanels:[]},[panels,xray,hideDoors,hideBack]);
@@ -88,7 +91,7 @@ export function CabinetViewport({onPanelContext,axes,input,selected,onSelect,cat
       const back=new THREE.MeshStandardMaterial({color:previewPanelColor(input,panel,catalog,'back'),roughness:.8});
       (mesh.material as THREE.Material).dispose();
       mesh.material=[...( ['right','left','top','bottom'] as const).map(edge=>new THREE.MeshStandardMaterial({color:assignment?.edges?.[edge]?'#65513d':previewBoardColor(input,panel,catalog),roughness:.8})),front,back];
-      for(const material of mesh.material)material.emissive.setHex(panel.panelId===selectionRef.current?0x333366:0);
+      for(const material of mesh.material)material.emissive.setHex(glow(panel.panelId,selectionRef.current,highlightRef.current));
       const loader=new THREE.TextureLoader();
       for(const [finishId,material] of [[assignment?.frontFinishId,front],[assignment?.backFinishId,back]] as const){const url=catalog.items.find(item=>item.id===finishId)?.finish_skus?.texture_url;if(typeof url==='string'&&url.startsWith('https://'))loader.load(url,texture=>{if(!active){texture.dispose();return;}texture.colorSpace=THREE.SRGBColorSpace;texture.matrixAutoUpdate=false;texture.matrix.set(...finishMapping(panel.widthMm,panel.heightMm,texture.image.width,texture.image.height,assignment?.stockWidthMm,assignment?.stockHeightMm,assignment?.grainAxis==='height'));texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());material.map=texture;material.color.set('#ffffff');material.needsUpdate=true;},undefined,()=>{if(active)setTextureFailed(true);});}
       const textCanvas=document.createElement('canvas');textCanvas.width=768;textCanvas.height=256;paintDimension(textCanvas,panel,labelUnit.current);

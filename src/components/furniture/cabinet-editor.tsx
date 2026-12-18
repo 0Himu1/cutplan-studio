@@ -8,6 +8,8 @@ import {UnitSelect,useMeasurementUnit} from '@/components/measurement/unit-provi
 import {MaterialsWorkspace} from './materials-workspace';
 import {DoorFinishPicker} from './door-finish-picker';
 import {CabinetConfig} from './cabinet-config';
+import {revealPath} from './cabinet-issues';
+import {layoutPaths,panelTarget} from '@/lib/furniture/cabinet';
 import { materialAssignments,validateMaterials, type MaterialCatalog } from '@/lib/furniture/materials';
 import Link from 'next/link';
 import { ArrowLeft, Box, Check, FileText, ImagePlus, Expand, DoorOpen, DoorClosed, PanelTop, Palette, Eye, FolderOpen, Layers, SwatchBook, MousePointer2, Redo2, Ruler, Save, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
@@ -38,6 +40,7 @@ const fields = (input: CabinetInput) => Object.fromEntries(lengths.map(key=>[key
 export function CabinetEditor({ commerce, family='cabinet', projectName='Furniture project', projectTools, initial, version, recoveryKey, readOnly=false, disabled=false, saveLabel, onSave }: Props) {
   const id=useId();
   const [selectedPanel,setSelectedPanel]=useState('');
+  const [highlightPath,setHighlightPath]=useState<string|null>(null);
   const [catalog,setCatalog]=useState<MaterialCatalog>({items:[],compatibility:[]});
   const [catalogError,setCatalogError]=useState('');
   const [catalogLoading,setCatalogLoading]=useState(true);
@@ -115,6 +118,9 @@ export function CabinetEditor({ commerce, family='cabinet', projectName='Furnitu
   const validation=useMemo(()=>calculateCabinet(candidate),[candidate]);
   const invalid=validation.blockingErrors.length>0;
   const preview=draft&&!invalid&&configurationKey(candidate)!==configurationKey(current)?candidate:current;
+  const layoutForm=family==='cabinet'&&(task==='dimensions'||task==='construction');
+  /** Picking a panel in 3D while the layout form is open opens and scrolls to its compartment, section or drawer. */
+  const selectPanel=(id:string)=>{setSelectedPanel(id);if(!id||!layoutForm)return;const target=panelTarget(id,layoutPaths(candidate as Parameters<typeof layoutPaths>[0]));if(target)revealPath(target,document.querySelector('.cabinet-config')??document);};
   const calculation=calculateCabinet(preview);
   const dirty=configurationKey(current)!==savedKey;
   const locked=readOnly||disabled||working||!ready||recoveryRaw!==null||closingTask;
@@ -204,11 +210,12 @@ export function CabinetEditor({ commerce, family='cabinet', projectName='Furnitu
         {rail('Show dimensions',Ruler,()=>setShowDimensions(value=>!value),showDimensions)}
         {rail('X-ray',Eye,()=>setXray(value=>!value),xray)}
         {mode==='3d'&&calculation.panels.some(panel=>panel.role==='door')&&rail('Hide doors',DoorClosed,()=>{setHideDoors(value=>!value);if(!hideDoors&&calculation.panels.some(panel=>panel.panelId===selectedPanel&&panel.role==='door'))setSelectedPanel('');},hideDoors)}
-        {mode==='3d'&&calculation.panels.some(panel=>panel.role==='back')&&rail('Hide back',PanelTop,()=>{setHideBack(value=>!value);if(!hideBack&&calculation.panels.some(panel=>panel.panelId===selectedPanel&&panel.role==='back'))setSelectedPanel('');},hideBack)}
+        {mode==='3d'&&calculation.panels.some(panel=>panel.role==='back')&&rail('Hide back',PanelTop,()=>{setHideBack(value=>!value);if(!hideBack&&calculation.panels.some(panel=>panel.panelId===selectedPanel&&panel.role==='back'))setSelectedPanel('');},hideBack)}
+
       </nav>
         {webglUnavailable&&<p className="cad-texture-note" role="status">3D unavailable on this device. Measured 2D remains available.</p>}
         <div className="cad-mode" role="group" aria-label="Preview mode">{(['3d','2d','sheets'] as const).map(value=><button type="button" key={value} disabled={value==='3d'&&webglUnavailable} aria-pressed={mode===value} onClick={()=>{setMode(value);setCuttingSettingsOpen(false);}}>{value.toUpperCase()}</button>)}</div>
-        {!ready?<p className="cad-center" role="status">Loading cabinet editor…</p>:readOnly&&!initial?<p className="cad-center">This revision has no saved furniture dimensions.</p>:mode==='sheets'?<SheetPreview catalog={catalog} settingsOpen={cuttingSettingsOpen} onSettingsOpen={setCuttingSettingsOpen} jobKey={recoveryKey} input={preview} selected={selectedPanel} onSelect={setSelectedPanel}/>:mode==='3d'?<CabinetViewport onPanelContext={panelContext} axes={gizmoAxes} input={preview} selected={selectedPanel} onSelect={setSelectedPanel} catalog={catalog} embedded hideDoors={hideDoors} hideBack={hideBack} doorsOpen={doorsOpen} showDimensions={showDimensions} xray={xray} exploded={exploded} memory={cameraStore} cameraCommand={camera} onUnavailable={unavailable}/>:<CabinetDrawing input={preview} view={view} selected={selectedPanel} onSelect={setSelectedPanel} zoom={drawingZoom}/>}
+        {!ready?<p className="cad-center" role="status">Loading cabinet editor…</p>:readOnly&&!initial?<p className="cad-center">This revision has no saved furniture dimensions.</p>:mode==='sheets'?<SheetPreview catalog={catalog} settingsOpen={cuttingSettingsOpen} onSettingsOpen={setCuttingSettingsOpen} jobKey={recoveryKey} input={preview} selected={selectedPanel} onSelect={setSelectedPanel}/>:mode==='3d'?<CabinetViewport onPanelContext={panelContext} axes={gizmoAxes} input={preview} selected={selectedPanel} onSelect={selectPanel} highlight={layoutForm&&highlightPath?'cabinet/'+highlightPath+'/':''} catalog={catalog} embedded hideDoors={hideDoors} hideBack={hideBack} doorsOpen={doorsOpen} showDimensions={showDimensions} xray={xray} exploded={exploded} memory={cameraStore} cameraCommand={camera} onUnavailable={unavailable}/>:<CabinetDrawing input={preview} view={view} selected={selectedPanel} onSelect={setSelectedPanel} zoom={drawingZoom}/>}
         <div className="cad-selection pointer-events-none inline-flex min-h-11 items-center rounded-md px-3 text-xs">{panelMode?(active?.label??'Choose a panel'):title}</div>
         {mode!=='sheets'&&<ViewGizmo axes={gizmoAxes} view={mode==='2d'?view:camera.view} onView={orient}/>}
         <div className="cad-zoom"><button type="button" aria-label="Zoom out" onClick={()=>zoom(-1)}><ZoomOut size={18}/></button><button type="button" aria-label="Fit model" onClick={()=>{setDrawingZoom(1);setCamera(previous=>({...previous,serial:previous.serial+1,zoom:0}));}}><Expand size={18}/></button><button type="button" aria-label="Zoom in" onClick={()=>zoom(1)}><ZoomIn size={18}/></button></div>
@@ -218,7 +225,7 @@ export function CabinetEditor({ commerce, family='cabinet', projectName='Furnitu
     <footer className="cad-status"><button type="button" onClick={()=>openTask('recovery')}>{message||recoveryProblem||(!readOnly&&baseVersion!==version?'Saved project changed — review recovery':readOnly?'Saved revision — read-only':dirty?'Design has unsaved changes.':'Design matches the saved project.')}</button><span>Proposed construction · {unit==='mm'?'mm':'inch/suta'}</span><span className="cad-size">W {current.widthMm} · H {current.heightMm} · D {current.depthMm}</span></footer>
     {context&&<EditorDialog anchor={context} title={active&&panelMode?active.label:`${title} actions`} onClose={()=>setContext(null)}><div className="cad-context" role="group" aria-label="Cabinet context actions">{active?.role==='door'&&<button type="button" onClick={()=>openTask('finishings')}>Select Finishings</button>}{(['dimensions','construction','materials','cutlist','commands','assembly'] as const).filter(value=>family!=='cabinet'||value!=='construction').map(value=><button type="button" key={value} onClick={()=>openTask(value)}>{value==='dimensions'?'Edit dimensions':value==='construction'?'Construction':value==='materials'?'Panel materials':value==='commands'?'Editor commands':value==='assembly'?'Assembly documents':'Cut list'}</button>)}</div></EditorDialog>}
     {task&&<EditorDialog docked closing={closingTask} title={taskTitle} onClose={closeTask}>
-      {family==='cabinet'&&(task==='dimensions'||task==='construction')&&<CabinetConfig catalog={catalog} catalogLoading={catalogLoading} catalogError={catalogError} retryCatalog={()=>{setCatalogLoading(true);setCatalogAttempt(value=>value+1);}} input={candidate} disabled={locked} onChange={input=>{setDraft(input);setRaw(fields(input));}} onApply={apply} onCancel={closeTask} error={validation.blockingErrors[0]?.message}/>}
+      {family==='cabinet'&&(task==='dimensions'||task==='construction')&&<CabinetConfig catalog={catalog} catalogLoading={catalogLoading} catalogError={catalogError} retryCatalog={()=>{setCatalogLoading(true);setCatalogAttempt(value=>value+1);}} input={candidate} disabled={locked} onChange={input=>{setDraft(input);setRaw(fields(input));}} onApply={apply} onCancel={closeTask} onHighlight={setHighlightPath} error={validation.blockingErrors[0]?.message}/>}
       {family!=='cabinet'&&(task==='dimensions'||task==='construction')&&<form aria-label="Cabinet parameters" onSubmit={event=>{event.preventDefault();apply();}}>
         <p className="cad-help">{task==='dimensions'?'8 suta = 1 inch. Units apply across all projects; preview, then apply once.':family==='bookshelf'?'Floor models need anti-tip fixing. Wall preview: max 900 × 1200 × 350 mm, assessed substrate and fixing notes. No approved load rating.':'Proposed construction; manufacturing approval pending.'}</p>
         <fieldset disabled={locked} className="cad-fields">

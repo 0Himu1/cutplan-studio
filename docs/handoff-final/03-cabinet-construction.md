@@ -27,9 +27,9 @@ The browser-wide display preference does not trigger a cloud save. Shared measur
 
 ## Final form organization
 
-Size holds primary W/H/D and dimensional settings. Construction holds door/back position, inset/overlay, raised-bottom behavior and fixed-mm fit allowances. **Materials now owns board selection/manual thickness/appearance**; Dimensions only summarizes resolved thicknesses.
+Size holds primary W/H/D, their range hints and the overall size with fronts (shown only when fronts change it). Construction holds the common design choices: door position, back position, drawer slides and raised bottom. **Workshop settings** is a collapsed group (open state remembered in `localStorage`, forced open when one of its fields has an error) for back fitting and grooves, door gap, shelf-side clearance, edge-band deduction and the thickness summary. **Materials now owns board selection/manual thickness/appearance**; Dimensions only summarizes resolved thicknesses.
 
-Automatic/Manual is a segmented control at the start of compartment configuration, default Automatic. Automatic compartments follow legacy paired-door/leaf-width behavior. Manual widths reserve physical partitions. Mode switches preserve compatible identities/settings; impossible shrinking reports conflicts rather than silently discarding manual allocations.
+Automatic/Manual widths is an "Auto widths" switch in the Layout header, default Automatic. A cabinet without compartments shows as one "Compartment 1" card; choosing another section type or Add compartment converts it to a compartment tree (`compartmentMode:'auto'`). There is no separate "Enable compartments" step. Add compartment works in both width modes; removing one needs manual widths. Automatic compartments follow legacy paired-door/leaf-width behavior. Manual widths reserve physical partitions. Mode switches preserve compatible identities/settings; impossible shrinking reports conflicts rather than silently discarding manual allocations.
 
 Compartments use accordions. **Sections remain visible, compact and non-accordion**, overriding the initial nested-accordion suggestion. They show type, height/auto controls and conditional settings together. Open sections configure shelves; hanging sections configure rod/offset; drawer sections configure count, face position, height/depth and clearances. Nested side-by-side child compartments retain their own controls. Type changes preserve compatible settings and reveal relevant fields.
 
@@ -102,6 +102,15 @@ Trade rules now live in `src/lib/furniture/construction-rules.ts`. The [rules re
 - **Schedules:** `overallMm` gives the size including fronts. `edgeBanding` totals the banding. `boring` is a review-only drilling schedule.
 
 `ENGINE_VERSION` is unchanged, because the database validators pin it. Bumping it needs a migration and a re-issued commerce policy.
+
+## Design checks, templates and the 3D link (December 2026)
+
+- `calculateCabinet` adds an optional `issues` list. It mirrors `blockingErrors` and `warnings` (minus the fixed review notice) and gives each a `target` layout path (`layout/<compartment>/<section>[/<drawer or slot>]`) and an optional `fix`. `warnings` and `blockingErrors` keep their shape and content.
+- Compartment code passes targets through `error(field,message,target)` and `sinks.warn(message,target,fix)`. Carcass-level notes (anti-tip, leaf size, wall mounting) have no target. Stock issues are located from their panel id with `panelTarget(panelId,layoutPaths(input))`.
+- Quick fixes live in `src/lib/furniture/issues.ts`: `split-section` turns a sagging shelf section into a two-slot divider; `side-mount` clears `slideSystem`. Fixes change only the draft, so Cancel restores the design and Undo works after Apply.
+- The form shows a **Design checks** panel at the top (errors first, open when there are errors), inline errors under the field named by `blockingErrors[].field`, and coloured card borders with the card's own messages. Disabled actions explain the missing width, height or limit.
+- **Templates**: the Size header and a "New cabinet" card (shown only for the untouched default) open `CABINET_PRESETS` grouped by first room. A template keeps the board defaults, drops per-panel overrides (panel ids change) and optionally keeps the current size, clamped to the template's limits.
+- **3D link**: picking a panel while Dimensions is open opens and scrolls to its card; hovering a card tints its panels in 3D (`CabinetViewport` `highlight` prefix).
 
 ## Validation and compatibility
 

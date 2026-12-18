@@ -72,11 +72,48 @@ export type Panel = {
 export const cutSize=(panel:Pick<Panel,'widthMm'|'heightMm'|'cutMm'>)=>({width:panel.cutMm?.width??panel.widthMm,height:panel.cutMm?.height??panel.heightMm});
 export type EdgeBandingLine={edgingId:string;thicknessMm?:number;edges:number;lengthMm:number;withTrimMm:number};
 export type BoringOperation={id:string;panelId:string;kind:'hinge-cup'|'hinge-plate'|'shelf-pin'|'slide'|'joint';diameterMm:number;depthMm:number;count:number;/** Panel-local centres (x along width, y along height) when known. */ pointsMm?:[number,number][];note:string};
+/** Quick fixes the editor may offer for an issue. */
+export type IssueFix='split-section'|'side-mount';
+/** One located problem. target is a layout path such as layout/comp-1/section-2/drawer-1. */
+export type Issue={severity:'error'|'warning';message:string;field?:string;target?:string;fix?:IssueFix;stock?:boolean};
+type IssueLocation={target:string;fix?:IssueFix};
+const REVIEW_NOTICE='Proposed construction only. Drawings, joints, hardware and load limits need manufacturing approval. No quotation or CNC release is permitted.';
+
+/** Every form card path in the layout tree: compartments, sections, divider slots and drawers. */
+export function layoutPaths(input:CabinetInput):Set<string>{
+  const paths=new Set<string>();
+  const walk=(comps:CabinetCompartment[],path:string)=>{for(const comp of comps){const id=path+'/'+comp.id;paths.add(id);for(const section of comp.sections){const sid=id+'/'+section.id;paths.add(sid);for(const drawer of section.drawers??[])paths.add(sid+'/'+drawer.id);if(section.children?.length)walk(section.children,sid);}}};
+  if(input.compartmentMode)walk(cabinetCompartments(input),'layout');
+  return paths;
+}
+
+/** Nearest form card for a panel id: cabinet/layout/main/base/shelf-1 gives layout/main/base. */
+export function panelTarget(panelId:string,paths:Set<string>):string|undefined{
+  const parts=panelId.replace(/^cabinet\//,'').split('/');
+  while(parts.length&&!paths.has(parts.join('/')))parts.pop();
+  return parts.length?parts.join('/'):undefined;
+}
+
+export function calculateCabinet(value: unknown, shelfFrontGapMm=25.4): Calculation {
+  const locate=new Map<string,IssueLocation>();
+  const result=calculateCore(value,shelfFrontGapMm,locate);
+  const issues:Issue[]=[];
+  let paths:Set<string>|undefined;
+  const located=(message:string,field?:string):Partial<IssueLocation>=>{const hit=locate.get(message);if(hit)return hit;if(!field?.startsWith('cabinet/layout/'))return {};try{paths??=layoutPaths(value as CabinetInput);}catch{return {};}const target=panelTarget(field,paths);return target?{target}:{};};
+  for(const {field,message} of result.blockingErrors)issues.push({severity:'error',message,field,...located(message,field)});
+  const stock=new Map((result.stockIssues??[]).map(issue=>[issue.message,issue.field]));
+  for(const message of result.warnings){if(message===REVIEW_NOTICE)continue;const field=stock.get(message);issues.push({severity:'warning',message,...(field?{field,stock:true}:{}),...located(message,field)});}
+  if(issues.length)result.issues=issues;
+  return result;
+}
+
 export type Calculation = {
   schemaVersion: 1; engineVersion: string; templateKey: string;
   manufacturingApproved: false; eligibleForQuote: false;
   panels: Panel[]; blockingErrors: { field: string; message: string }[]; warnings: string[];
   stockIssues?: {field:string;message:string}[];
+  /** Errors and warnings with the compartment, section or drawer path they belong to, for the editor. Additive. */
+  issues?: Issue[];
   hardware?: CabinetHardware[];
   openings?: CabinetOpening[];
   /** Glass & hardware schedule lines (bought in; never nested or CNC-cut). */
@@ -94,13 +131,13 @@ export type Calculation = {
 const numericKeys = ['widthMm', 'heightMm', 'depthMm', 'bodyThicknessMm', 'backThicknessMm', 'doorThicknessMm', 'shelfCount', 'doorCount', 'skirtingHeightMm', 'shelfSideClearanceMm', 'doorGapMm', 'plinthSetbackMm', 'stockWidthMm', 'stockHeightMm', 'stockMarginMm'] as const;
 const keys = new Set<string>([...numericKeys, 'backPosition', 'grainAxis', 'panelOverrides','materialDefaults','doorPosition','compartmentMode','compartments',...CABINET_OPTION_KEYS]);
 
-export function calculateCabinet(value: unknown, shelfFrontGapMm=25.4): Calculation {
+function calculateCore(value: unknown, shelfFrontGapMm:number, locate:Map<string,IssueLocation>): Calculation {
   const result: Calculation = {
     schemaVersion: 1, engineVersion: ENGINE_VERSION, templateKey: TEMPLATE_KEY,
     manufacturingApproved: false, eligibleForQuote: false, panels: [], blockingErrors: [],
-    warnings: ['Proposed construction only. Drawings, joints, hardware and load limits need manufacturing approval. No quotation or CNC release is permitted.']
+    warnings: [REVIEW_NOTICE]
   };
-  const error = (field: string, message: string) => result.blockingErrors.push({ field, message });
+  const error = (field: string, message: string, target?: string) => {result.blockingErrors.push({ field, message });if(target)locate.set(message,{target});};
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     error('configuration', 'Provide a cabinet configuration.'); return result;
   }
@@ -226,7 +263,7 @@ export function calculateCabinet(value: unknown, shelfFrontGapMm=25.4): Calculat
     purchased.push(...handleItems(c.handleType??'none',{id:`cabinet/door-${i+1}`,kind:'door',widthMm:doorW,heightMm:leafH,positionMm:position,thicknessMm:leafT,hingeSide:side},elevation));
   }
   const openings:CabinetOpening[]=[];
-  const hardware=advanced?buildCompartments(c,add,error,value=>openings.push(value),{buy:item=>purchased.push(item),glass:part=>glassParts.push(part),warn:message=>notes.add(message),bore:operation=>boring.push(operation)}):[];
+  const hardware=advanced?buildCompartments(c,add,error,value=>openings.push(value),{buy:item=>purchased.push(item),glass:part=>glassParts.push(part),warn:(message,target,fix)=>{notes.add(message);if(target)locate.set(message,{target,...(fix?{fix}:{})});},bore:operation=>boring.push(operation)}):[];
   if(wall){
     // Steel rail under the top, behind the back when the setback leaves a service void.
     const railPosition:[number,number,number]=[centerX,h-topT-30,(c.backSetbackMm??0)>=15?(c.backSetbackMm??0)/2:rearZ+10];

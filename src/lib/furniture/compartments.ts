@@ -1,6 +1,6 @@
 import {parseMaterialDefaults} from './materials.ts';
 import type {CornerNotch} from './panel-contour.ts';
-import type { BoringOperation, CabinetInput, Panel } from './cabinet.ts';
+import type { BoringOperation, CabinetInput, IssueFix, Panel } from './cabinet.ts';
 import {compartmentDoorSpans,doorFrameLayout,doorLeaves,hingedLeaves,singleHingeSide,DOOR_FRAME_DEPTH_MM} from './door-frames.ts';
 import {ALU_PROFILE,DOOR_KINDS,DOOR_TYPES,GLASS_SHELF,HANDLE_TYPES,SLIDING,glazedLeafItems,handleItems,hingeItems,slideItems,type DoorKind,type DoorType,type HandleType,type PurchasedItem} from './purchased.ts';
 import {allocateHeight} from './cabinet-allocation.ts';
@@ -83,13 +83,13 @@ export function validCompartments(value:unknown):value is CabinetCompartment[]{
 export type PanelExtras=Pick<Panel,'doorKind'|'slideMm'>;
 type Add=(id:string,label:string,role:Panel['role'],slot:Panel['materialSlot'],w:number,h:number,t:number,position:Panel['pose']['positionMm'],rotation:Panel['pose']['rotationRad'],hingeSide?:'left'|'right',drawerTravelMm?:number,hingeSource?:'side'|'partition'|'frame',notches?:CornerNotch[],extras?:PanelExtras)=>void;
 /** Bought-in outputs: schedule lines, glass parts for 3D/animation only, and plain-language warnings. */
-export type CompartmentSinks={buy:(item:PurchasedItem)=>void;glass:(part:Panel)=>void;warn:(message:string)=>void;bore?:(operation:BoringOperation)=>void};
+export type CompartmentSinks={buy:(item:PurchasedItem)=>void;glass:(part:Panel)=>void;warn:(message:string,target?:string,fix?:IssueFix)=>void;bore?:(operation:BoringOperation)=>void};
 /** Glass parts mimic panels so presentation and drawings can reuse them; they are never sheet parts. */
 export function glassPart(id:string,label:string,role:'door'|'shelf',glazing:NonNullable<Panel['glazing']>,w:number,h:number,t:number,position:Panel['pose']['positionMm'],rotation:Panel['pose']['rotationRad'],more:Partial<Panel>={}):Panel{
  return {panelId:'cabinet/'+id,componentId:id,label,role,materialSlot:'front',widthMm:w,heightMm:h,thicknessMm:t,pose:{positionMm:position,rotationRad:rotation},grainAxis:'none',allowedRotationsDeg:[0],glazing,...more};
 }
 /** All panel cuts and 3D poses share this tree traversal. Rods are hardware, never sheet parts. */
-export function buildCompartments(c:CabinetInput,add:Add,error:(field:string,message:string)=>void,opening?:(value:CabinetOpening)=>void,sinks?:CompartmentSinks):CabinetHardware[]{
+export function buildCompartments(c:CabinetInput,add:Add,error:(field:string,message:string,target?:string)=>void,opening?:(value:CabinetOpening)=>void,sinks?:CompartmentSinks):CabinetHardware[]{
  const hardware:CabinetHardware[]=[],t=c.bodyThicknessMm,bt=c.panelOverrides?.['cabinet/back']?.thicknessMm??c.backThicknessMm,rz=cabinetRearZ(c),dt=c.doorThicknessMm,g=c.doorGapMm,overlay=c.doorPosition==='overlay',inner=cabinetInterior(c);
  const compartments=cabinetCompartments(c),elevation=c.mounting==='wall'?c.elevationMm??0:0;
  const depth=cabinetUsableDepth(c),internalPanelDepth=depth-25.4;
@@ -105,13 +105,13 @@ export function buildCompartments(c:CabinetInput,add:Add,error:(field:string,mes
    const allocatedWidth=comp.widthMm*widthRatio,frame=frames[ci],leftFrame=doors&&frame.leftFrame,rightFrame=doors&&frame.rightFrame;
    const rearX=nominalX-(leftFrame?t/2:0),rearWidth=allocatedWidth+(leftFrame?t/2:0)-(rightFrame?t/2:0),leftInset=leftFrame?t:ci===0?inheritedLeftInset:0,cx=rearX+leftInset,cw=rearWidth-leftInset;
    const id=path+'/'+comp.id,allocation=allocateHeight(comp.sections.map(s=>s.heightMm),h,t),handle=comp.handleType??inheritedHandle;
-   if(cw<50){error('compartments',`Compartment ${ci+1}: door-frame supports must leave at least 50 mm clear width.`);return;}
-   if(!allocation.valid){error('compartments',`Compartment ${ci+1}: heights must fit after ${allocation.dividers} mm of dividers. Every section needs at least 50 mm clear height.`);return;}
+   if(cw<50){error('compartments',`Compartment ${ci+1}: door-frame supports must leave at least 50 mm clear width.`,id);return;}
+   if(!allocation.valid){error('compartments',`Compartment ${ci+1}: heights must fit after ${allocation.dividers} mm of dividers. Every section needs at least 50 mm clear height.`,id);return;}
    opening?.({id,label:`Compartment ${ci+1}`,kind:'compartment',x:cx,y,widthMm:cw,heightMm:h});
    if(ci){
     // Main cabinet partitions use full usable depth; nested section dividers retain their front setback.
     const partitionDepth=path==='layout'?depth:internalPanelDepth;
-    if(partitionDepth<50)error('compartments','Compartment partitions need at least 50 mm usable depth.');
+    if(partitionDepth<50)error('compartments','Compartment partitions need at least 50 mm usable depth.',id);
     add(id+'/partition','Compartment partition','divider','body',partitionDepth,h,t,[nominalX-t/2-(leftFrame?t/2:0),y+h/2,rz+partitionDepth/2],[0,-Math.PI/2,0]);
    }
    // Saved section arrays remain bottom-to-top. The form reverses them for visual ordering.
@@ -120,17 +120,18 @@ export function buildCompartments(c:CabinetInput,add:Add,error:(field:string,mes
    const spans=compartmentDoorSpans(comp,y,h,t,g,overlay?c.skirtingHeightMm:y,overlay?c.heightMm:y+h);
    if(leftFrame){
     const bottom=Math.max(y,spans[0]?.bottom??y),top=Math.min(y+h,spans.at(-1)?.top??y+h);
-    if(depth<DOOR_FRAME_DEPTH_MM)error('compartments','Door frames need at least 76.2 mm usable cabinet depth.');
-    if(top-bottom<50)error('compartments','Door-frame support must have at least 50 mm usable height.');
+    if(depth<DOOR_FRAME_DEPTH_MM)error('compartments','Door frames need at least 76.2 mm usable cabinet depth.',id);
+    if(top-bottom<50)error('compartments','Door-frame support must have at least 50 mm usable height.',id);
     add(id+'/door-frame/partition','Door frame '+(ci+1),'divider','body',DOOR_FRAME_DEPTH_MM,top-bottom,t,[nominalX,(bottom+top)/2,rz+depth-DOOR_FRAME_DEPTH_MM/2],[0,-Math.PI/2,0]);
    }
    const shelf=(sid:string,label:string,py:number,clearance=0,glass=false,adjustable=false,load:ShelfLoad='general')=>{
-    const sag=(span:number,kind:BoardKind,thickness:number)=>{const limit=shelfSpanLimitMm(kind,thickness,load,!adjustable&&kind!=='glass');if(span>limit)sinks?.warn(`${label}: a ${Math.round(span)} mm ${kind==='glass'?'glass':'board'} span exceeds about ${limit} mm for ${load==='books'?'books':load==='light'?'light items':'general storage'} at ${thickness} mm. ${kind==='glass'?'Add a divider or use thicker glass.':'Add a divider or use a thicker or stiffer board.'}`);};
+     const owner=sid.slice(0,sid.lastIndexOf('/')),fix:IssueFix|undefined=/\/shelf-\d+$/.test(sid)?'split-section':undefined;
+    const sag=(span:number,kind:BoardKind,thickness:number)=>{const limit=shelfSpanLimitMm(kind,thickness,load,!adjustable&&kind!=='glass');if(span>limit)sinks?.warn(`${label}: a ${Math.round(span)} mm ${kind==='glass'?'glass':'board'} span exceeds about ${limit} mm for ${load==='books'?'books':load==='light'?'light items':'general storage'} at ${thickness} mm. ${kind==='glass'?'Add a divider or use thicker glass.':'Add a divider or use a thicker or stiffer board.'}`,owner,kind==='glass'?undefined:fix);};
     const notchWidth=Math.max(0,leftInset-clearance),notchDepth=Math.max(0,DOOR_FRAME_DEPTH_MM-25.4);
     const notches:CornerNotch[]=notchWidth>0&&notchDepth>0?[{side:'bottom-left',width:notchWidth,height:notchDepth}]:[];
-    if(internalPanelDepth<50||rearWidth-2*clearance<50||notchWidth>=rearWidth-2*clearance||notchDepth>=internalPanelDepth&&notchWidth>0){error('compartments','Shelves need at least 50 mm usable width/depth after the 25.4 mm front setback and frame clearance.');return;}
+    if(internalPanelDepth<50||rearWidth-2*clearance<50||notchWidth>=rearWidth-2*clearance||notchDepth>=internalPanelDepth&&notchWidth>0){error('compartments','Shelves need at least 50 mm usable width/depth after the 25.4 mm front setback and frame clearance.',owner);return;}
     if(glass){
-     if(notches.length){error('compartments','Glass shelves cannot be notched around a door frame. Use board shelves in this compartment.');return;}
+     if(notches.length){error('compartments','Glass shelves cannot be notched around a door frame. Use board shelves in this compartment.',owner);return;}
      const gw=rearWidth-2*Math.max(clearance,GLASS_SHELF.sideClearanceMm),gd=internalPanelDepth;
      sag(gw,'glass',GLASS_SHELF.thicknessMm);
      sinks?.glass(glassPart(sid,'Glass '+label.charAt(0).toLowerCase()+label.slice(1),'shelf','glass-shelf',gw,gd,GLASS_SHELF.thicknessMm,[rearX+rearWidth/2,py,rz+gd/2],[-Math.PI/2,0,0]));
@@ -144,36 +145,36 @@ export function buildCompartments(c:CabinetInput,add:Add,error:(field:string,mes
    };
    comp.sections.forEach((sec,si)=>{
     const sh=allocation.resolved[si],sid=id+'/'+sec.id,label=`${ci+1}.${comp.sections.length-si}`;
-    if(sh<50){error('compartments','Every section needs at least 50 mm clear height.');return;}
+    if(sh<50){error('compartments','Every section needs at least 50 mm clear height.',sid);return;}
     opening?.({id:sid,label:`${sec.type==='drawer'?'Drawer':sec.type==='hanging'?'Hanging':sec.type==='divider'?'Divided':sec.type==='shelf'?'Shelf':'Open'} section ${label}`,kind:'section',x:cx,y:sy,widthMm:cw,heightMm:sh});
     if(si)shelf(sid+'/separator','Section separator '+label,sy-t/2);
     if(sec.type==='shelf'){
      const clearance=sec.shelfMode==='adjustable'?c.shelfSideClearanceMm:0,opening=(sh-sec.shelfCount*t)/(sec.shelfCount+1);
-     if(opening<50)error('compartments','Shelves must leave at least 50 mm clear openings.');
+     if(opening<50)error('compartments','Shelves must leave at least 50 mm clear openings.',sid);
      if(sec.shelfMode==='adjustable'&&sec.shelfCount&&sec.shelfMaterial!=='glass'){const rows=Math.max(1,Math.floor((sh-2*BORING.pitchMm)/BORING.pitchMm)+1);sinks?.bore?.({id:sid+'/line-boring',panelId:'cabinet/'+sid,kind:'shelf-pin',diameterMm:BORING.pinDiameterMm,depthMm:BORING.pinDepthMm,count:4*rows,note:`Four System-32 columns (${BORING.setbackMm} mm from the front and rear edges of both carrying panels), ${rows} holes each at ${BORING.pitchMm} mm pitch from ${BORING.pitchMm} mm above the section floor.`});}
      for(let k=0;k<sec.shelfCount;k++)shelf(sid+'/shelf-'+(k+1),`${sec.shelfMode==='adjustable'?'Adjustable shelf':'Shelf'} ${label}.${k+1}`,sy+opening*(k+1)+t*k+t/2,clearance,sec.shelfMaterial==='glass',sec.shelfMode==='adjustable',sec.shelfLoad);
     }
     if(sec.type==='hanging'){
-     if(sec.rodOffsetMm<12.5||sec.rodOffsetMm>sh-12.5||depth<50)error('compartments','The 25 mm hanging rod must fit inside its section.');
+     if(sec.rodOffsetMm<12.5||sec.rodOffsetMm>sh-12.5||depth<50)error('compartments','The 25 mm hanging rod must fit inside its section.',sid);
      const rod={id:sid+'/rod',label:'Hanging rod '+label,lengthMm:cw,diameterMm:25,positionMm:[cx+cw/2,sy+sh-sec.rodOffsetMm,rz+depth/2] as [number,number,number]};
      hardware.push(rod);
      buy([{id:'cabinet/'+rod.id,category:'rod',label:'Wardrobe rail',spec:'25 mm round tube with 2 end supports',quantity:1,unit:'pcs',lengthMm:Math.round(cw*10)/10,positionMm:rod.positionMm}]);
      if(cw>ROD.supportFromMm)buy([{id:'cabinet/'+rod.id+'/centre-support',category:'support',label:'Wardrobe rail centre support',spec:`Ceiling-hung centre bracket for 25 mm tube${cw>ROD.maxSpanMm?' (required: span over '+ROD.maxSpanMm+' mm)':''}`,quantity:1,unit:'pcs',parentId:'cabinet/'+rod.id}]);
-     if(depth<HANGING.minDepthMm)sinks?.warn(`Hanging ${label}: ${Math.round(depth)} mm clear depth is under the ${HANGING.minDepthMm} mm that coat hangers need. Hangers will touch the doors or back.`);
+     if(depth<HANGING.minDepthMm)sinks?.warn(`Hanging ${label}: ${Math.round(depth)} mm clear depth is under the ${HANGING.minDepthMm} mm that coat hangers need. Hangers will touch the doors or back.`,sid);
      const drop=rod.positionMm[1]-sy;
-     if(drop<HANGING.shortDropMm)sinks?.warn(`Hanging ${label}: ${Math.round(drop)} mm below the rail is less than ${HANGING.shortDropMm} mm, too short for shirts and jackets.`);
-     if(elevation+rod.positionMm[1]>REACH.rodMm)sinks?.warn(`Hanging ${label}: the rail is ${Math.round(elevation+rod.positionMm[1])} mm above the floor, beyond comfortable reach (${REACH.rodMm} mm). Consider a pull-down rail.`);
+     if(drop<HANGING.shortDropMm)sinks?.warn(`Hanging ${label}: ${Math.round(drop)} mm below the rail is less than ${HANGING.shortDropMm} mm, too short for shirts and jackets.`,sid);
+     if(elevation+rod.positionMm[1]>REACH.rodMm)sinks?.warn(`Hanging ${label}: the rail is ${Math.round(elevation+rod.positionMm[1])} mm above the floor, beyond comfortable reach (${REACH.rodMm} mm). Consider a pull-down rail.`,sid);
     }
     if(sec.type==='divider')group(sec.children,rearX,sy,rearWidth,sh,sid,false,covered||(doors&&doorLeaves(comp)>0),comp.widthMm,leftInset,handle,hingedCover||(doors&&hingedLeaves(comp)>0));
     if(sec.type==='drawer'){
-     if(covered&&sec.external)error('compartments','Nested external drawers require open parent compartments. Use internal drawers or remove parent doors.');
+     if(covered&&sec.external)error('compartments','Nested external drawers require open parent compartments. Use internal drawers or remove parent doors.',sid);
      // Internal drawers behind hinged leaves sit on spacer blocks so the box clears the hinge arms.
      const hinged=!sec.external&&doors&&hingedLeaves(comp)>0,single=hingedLeaves(comp)===1?singleHingeSide(comp,ci,comps.length):undefined;
      const spaceL=hinged&&single!=='right'?HINGE_SPACER_MM:0,spaceR=hinged&&single!=='left'?HINGE_SPACER_MM:0;
-     if(!sec.external&&hingedCover&&!doors)sinks?.warn('Nested internal drawers behind doors: check that the boxes clear the hinges, or add spacer blocks.');
+     if(!sec.external&&hingedCover&&!doors)sinks?.warn('Nested internal drawers behind doors: check that the boxes clear the hinges, or add spacer blocks.',sid);
      const undermount=c.slideSystem==='undermount',ox=cx+spaceL,ow=cw-spaceL-spaceR;
      const boxW=undermount?ow-UNDERMOUNT.insideDeductMm+2*t:ow-2*sec.slideClearanceMm,sideX=undermount?(ow-boxW)/2:sec.slideClearanceMm;
-     if(undermount&&t>UNDERMOUNT.maxSideMm)sinks?.warn(`Undermount runners take drawer sides up to ${UNDERMOUNT.maxSideMm} mm. Choose a thinner board for drawer sides.`);
+     if(undermount&&t>UNDERMOUNT.maxSideMm)sinks?.warn(`Undermount runners take drawer sides up to ${UNDERMOUNT.maxSideMm} mm. Choose a thinner board for drawer sides.`,sid,'side-mount');
      // Overlay fronts span like the doors: across side and partition edges and over drawer supports.
      const faceSpan=overlay&&doors&&sec.external,faceLeft=ci===0?0:nominalX-t/2,faceRight=ci===comps.length-1?c.widthMm:nominalX+allocatedWidth+t/2;
      const regionLow=si===0&&allocation.empty===0?c.skirtingHeightMm:sy-t,regionHigh=si===comp.sections.length-1?c.heightMm:sy+sh+t;
@@ -181,9 +182,9 @@ export function buildCompartments(c:CabinetInput,add:Add,error:(field:string,mes
      for(const [di,drawer] of sec.drawers.entries()){const did=sid+'/'+drawer.id,dh=drawer.heightMm,faceFront=sec.external?(overlay?c.depthMm+g+dt:c.depthMm):c.depthMm-(overlay?0:dt+g)-g,front=faceFront-dt-g;
       // Box depth equals a standard slide length: the longest that fits the requested or automatic depth.
       const room=Math.min(drawer.depthMm||cabinetDrawerDepth(c,sec.external),front-rz-5),dd=[...SLIDE_LENGTHS_MM].reverse().find(length=>length<=room+.01)??0;
-      if(!dd)error('compartments',`Drawer ${label}.${di+1}: needs at least ${SLIDE_LENGTHS_MM[0]} mm of depth for the shortest slide.`);
+      if(!dd)error('compartments',`Drawer ${label}.${di+1}: needs at least ${SLIDE_LENGTHS_MM[0]} mm of depth for the shortest slide.`,did);
       opening?.({id:did,label:`Drawer ${label}.${di+1}`,kind:'drawer',x:ox,y:dy,widthMm:boxW,heightMm:dh});
-      if(dy+dh>sy+sh+.1||dh<bt+50||(dd&&dd<2*t+50)||dd>front-rz||boxW<2*t+50)error('compartments','Drawer boxes must fit the section width, height and usable depth.');
+      if(dy+dh>sy+sh+.1||dh<bt+50||(dd&&dd<2*t+50)||dd>front-rz||boxW<2*t+50)error('compartments','Drawer boxes must fit the section width, height and usable depth.',did);
       const z=front-dd/2,sideH=undermount?dh-UNDERMOUNT.heightDeductMm:dh-bt-DRAWER_TOP_CLEARANCE_MM,sideY=undermount?dy+sideH/2:dy+bt+sideH/2;
       if(dy>sy)add(did+'/separator','Drawer support '+label,'shelf','body',cw,SUPPORT_STRIP_MM,t,[cx+cw/2,dy-t/2,front-SUPPORT_STRIP_MM/2],[-Math.PI/2,0,0]);
       if(undermount)add(did+'/bottom','Drawer bottom '+label,'drawer','back',boxW-2*t,dd-t,bt,[ox+ow/2,dy+UNDERMOUNT.bottomRecessMm+bt/2,z-t/2],[-Math.PI/2,0,0],undefined,dd);
@@ -201,7 +202,7 @@ export function buildCompartments(c:CabinetInput,add:Add,error:(field:string,mes
       if(spaceL+spaceR)buy([{id:'cabinet/'+did+'/spacers',category:'fixing',label:'Drawer runner spacers',spec:`${HINGE_SPACER_MM} mm packer under the runner to clear the hinges`,quantity:(spaceL?1:0)+(spaceR?1:0),unit:'pcs',parentId:'cabinet/'+did}]);
       // Internal drawers behind doors keep finger-pull faces; only exposed faces get handles.
       if(sec.external||!(covered||doors&&doorLeaves(comp)>0))buy(handleItems(handle,{id:'cabinet/'+did+'/face',kind:'drawer',widthMm:fw,heightMm:fh,thicknessMm:dt,positionMm:facePosition},elevation,sinks?.warn));
-      if(elevation+dy+dh>REACH.drawerTopMm)sinks?.warn(`Drawer ${label}.${di+1}: its top is ${Math.round(elevation+dy+dh)} mm above the floor, too high to see inside (over ${REACH.drawerTopMm} mm).`);
+      if(elevation+dy+dh>REACH.drawerTopMm)sinks?.warn(`Drawer ${label}.${di+1}: its top is ${Math.round(elevation+dy+dh)} mm above the floor, too high to see inside (over ${REACH.drawerTopMm} mm).`,did);
       dy+=dh+t;
      }
     }
@@ -212,7 +213,7 @@ export function buildCompartments(c:CabinetInput,add:Add,error:(field:string,mes
    if(doors&&leaves){
     const sliding=comp.doorKind==='sliding';
     const left=overlay?(ci===0?0:nominalX-t/2):cx,right=overlay?(ci===comps.length-1?c.widthMm:nominalX+allocatedWidth+t/2):cx+cw;
-    if(sliding&&leaves!==2){error('compartments',`Compartment ${ci+1}: sliding doors run as two overlapping leaves. Set 2 doors or choose hinged doors.`);nominalX+=allocatedWidth+t;return;}
+    if(sliding&&leaves!==2){error('compartments',`Compartment ${ci+1}: sliding doors run as two overlapping leaves. Set 2 doors or choose hinged doors.`,id);nominalX+=allocatedWidth+t;return;}
     const doorW=sliding?(right-left-2*g+SLIDING.overlapMm)/2:(right-left-(leaves+1)*g)/leaves;
     const rearLane=c.depthMm+g+dt/2,frontLane=rearLane+dt+SLIDING.trackGapMm;
     spans.forEach((span,index)=>{
@@ -232,7 +233,7 @@ export function buildCompartments(c:CabinetInput,add:Add,error:(field:string,mes
       if(glazed){
        sinks?.glass(glassPart(leafId,(type==='glass-alu'?'Aluminium glass ':'Glazed ')+label.toLowerCase(),'door',type==='glass-alu'?'alu-frame':'wood-frame',doorW,leafH,th,position,[0,0,0],{...(hingeSide?{hingeSide}:{}),...(source?{hingeSource:source}:{}),...more}));
        const items=glazedLeafItems('cabinet/'+leafId,type,doorW,leafH);
-       if(!items.some(item=>item.category==='glass'))error('compartments',`Compartment ${ci+1}: glazed door ${k+1} is too small for a glass pane after its frame.`);
+       if(!items.some(item=>item.category==='glass'))error('compartments',`Compartment ${ci+1}: glazed door ${k+1} is too small for a glass pane after its frame.`,id);
        buy(items);
       }else add(leafId,label,'door','front',doorW,leafH,dt,position,[0,0,0],hingeSide,undefined,source,undefined,more);
       buy(hingeItems({id:'cabinet/'+leafId,widthMm:doorW,heightMm:leafH,positionMm:position,thicknessMm:th,hingeSide,doorType:type,sliding,overlay,hingeSource:source}));

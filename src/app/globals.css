@@ -460,3 +460,23 @@ main { flex: 1; min-width: 0; }
 .home-fill label {display:flex;flex-direction:column;gap:4px;}
 .home-fill :is(select,input) {min-height:34px;border:1px solid var(--border);border-radius:6px;background:var(--bg-surface);color:var(--text-primary);padding:0 8px;font-size:12px;}
 @media(max-width:760px) {.home-elevation {padding:60px 8px 50px;}}
+/* Cabinet form: design checks, inline errors, card issue states and reveal flash. */
+.cad-field-error {color:var(--danger-text);font-size:11px;line-height:1.35;margin-top:4px;}
+.cad-field-hint {color:var(--text-muted);font-size:10px;margin-top:3px;font-variant-numeric:tabular-nums;}
+.cad-issues .cad-issue {padding-left:8px;border-left:2px solid var(--config-warning);}
+.cad-issues .cad-issue[data-severity=error] {border-left-color:var(--danger-text);}
+.cad-issue-action {display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:2px 8px;border:1px solid var(--border);border-radius:5px;font-size:11px;color:var(--accent-text);background:transparent;}
+.cad-issue-action:hover:not(:disabled) {border-color:var(--accent);}
+.cad-card[data-issue=warning] {border-color:var(--config-warning);}
+.cad-card[data-issue=error] {border-color:var(--danger-text);}
+.cad-card-issues {margin:6px 0;display:grid;gap:4px;font-size:11px;line-height:1.4;}
+.cad-card-issues li {padding-left:6px;border-left:2px solid var(--config-warning);color:var(--text-muted);}
+.cad-card-issues li[data-severity=error] {border-left-color:var(--danger-text);color:var(--danger-text);}
+@keyframes cad-flash {from {box-shadow:0 0 0 3px var(--accent);} to {box-shadow:0 0 0 3px transparent;}}
+.cad-flash {animation:cad-flash 1.2s ease-out;}
+@media(prefers-reduced-motion:reduce) {.cad-flash {animation:none;outline:2px solid var(--accent);}}
+.cad-template {display:grid;gap:2px;width:100%;text-align:left;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:transparent;}
+.cad-template:hover,.cad-template:focus-visible {border-color:var(--accent);}
+.cad-template-title {font-size:12px;font-weight:600;}
+.cad-template-size {font-size:11px;color:var(--accent-text);font-variant-numeric:tabular-nums;}
+.cad-template-text {font-size:11px;line-height:1.4;color:var(--text-muted);}
