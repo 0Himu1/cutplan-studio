@@ -40,6 +40,7 @@ test('framed nested content and internal drawers fit the reduced opening without
  comp.sections=[{...sectionDefault('nested'),type:'divider',children:[compartmentDefault('a',width,0),compartmentDefault('b',width,0)]},{...sectionDefault('drawer'),heightMm:350,type:'drawer'}];
  const r=valid(c),frame=r.panels.find(p=>p.label.startsWith('Door frame')),box=r.panels.find(p=>p.componentId.endsWith('/drawer/drawer-1/bottom'));
  assert.ok(r.panels.filter(p=>p!==frame).every(p=>!overlaps(frame,p)));
- assert.equal(box.widthMm,comp.widthMm-9-25.4);
+ // Internal drawers behind two hinged leaves sit on a 25 mm hinge spacer each side.
+ assert.equal(box.widthMm,comp.widthMm-9-25.4-50);
  assert.equal(doorFrameLayout(c.compartments,cabinetInterior(c).height,18,c.doorGapMm)[1].leftFrame,true);
 });

@@ -41,7 +41,7 @@ export function CabinetReview() {
             <summary className="flex min-h-14 cursor-pointer list-none items-center gap-4 rounded-[7px] px-2 py-3 hover:bg-surface [&::-webkit-details-marker]:hidden">
               <span className="flex min-w-0 flex-1 items-center justify-between gap-3 [@media(width<=540px)]:flex-col [@media(width<=540px)]:items-start [@media(width<=540px)]:gap-1">
                 <span className="text-[length:13px] font-[550]">{panel.label}</span>
-                <span className="whitespace-nowrap text-[length:13px] tabular-nums">{mm(panel.widthMm)} × {mm(panel.heightMm)} × {mm(panel.thicknessMm)}</span>
+                <span className="whitespace-nowrap text-[length:13px] tabular-nums">{mm(panel.cutMm?.width ?? panel.widthMm)} × {mm(panel.cutMm?.height ?? panel.heightMm)} × {mm(panel.thicknessMm)}</span>
               </span><ChevronDown size={16} className="shrink-0 text-muted group-open:rotate-180" aria-hidden="true" />
             </summary>
             <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-5 gap-y-2 px-2 pb-4 pt-2 text-[length:12px] leading-[1.7] [@media(width<=540px)]:grid-cols-1 [@media(width<=540px)]:gap-y-1">
@@ -66,7 +66,7 @@ export function CabinetReview() {
         <li>A raised bottom includes one front plinth recessed {c.plinthSetbackMm} mm. Fixings and additional supports need approval.</li>
         <li>Stock is illustrative: {c.stockWidthMm} × {c.stockHeightMm} mm with {c.stockMarginMm} mm margins per side. Each cut face must be at least 50 mm; thickness is exempt. Stock fit is checked per panel; this is not nesting.</li>
         <li>Coordinates use left-to-right X, bottom-to-top Y and back-to-front Z. Positions are panel centers; local cut faces lie on X/Y before rotation.</li>
-        <li>No drawer, joint, hinge hole, wall fixing, pricing or CNC calculation is included. Changing examples does not save dimensions or create project revisions.</li>
+        <li>Hinge, shelf-pin, slide and joint drilling is listed for review only. No pricing or CNC output is produced. Changing examples does not save dimensions or create project revisions.</li>
       </ul>
     </details>
   </section>;

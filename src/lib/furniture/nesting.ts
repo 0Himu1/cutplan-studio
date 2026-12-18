@@ -1,10 +1,10 @@
 import {materialForPanel} from './materials.ts';
 import { calculateFurniture, furnitureInput, type FurnitureInput } from './families.ts';
-import type { Panel } from './cabinet.ts';
+import { cutSize, type Panel } from './cabinet.ts';
 export type Placement={panelId:string;x:number;y:number;width:number;height:number;rotation:0|90};
 export type Sheet={id:string;groupId:string;stockKey:string;width:number;height:number;placements:Placement[]};
 export type NestingPlan={schemaVersion:1;manufacturingApproved:false;algorithm:'shelf-first-fit-1';inputKey:string;kerf:number;margin:number;sheets:Sheet[];unplaced:{panelId:string;reason:string}[];groups:{id:string;stockKey:string;label:string}[];utilization:number;nonPanelArea:number;errors:string[]};
-/** Deterministic rectangular preview; spacing is applied once between finished panel bounds. */
+/** Deterministic rectangular preview; spacing is applied once between cut panel bounds (finished size less any deducted edge banding). */
 export function nestFurniture(input:FurnitureInput,kerf=4,margin=input.stockMarginMm):NestingPlan {
  const plan:NestingPlan={schemaVersion:1,manufacturingApproved:false,algorithm:'shelf-first-fit-1',inputKey:JSON.stringify(furnitureInput(input)),kerf,margin,sheets:[],unplaced:[],groups:[],utilization:0,nonPanelArea:0,errors:[]};
  const calc=calculateFurniture(input);
@@ -18,8 +18,9 @@ export function nestFurniture(input:FurnitureInput,kerf=4,margin=input.stockMarg
  let area=0;
  for(const [key,g] of [...groups].sort(([a],[b])=>a.localeCompare(b))){const id='group-'+(plan.groups.length+1);const spec=JSON.parse(key);plan.groups.push({id,stockKey:key,label:`${spec[0]==='unassigned'?'Unassigned board':spec[0]} · ${spec[1]} mm · ${g.width} × ${g.height} · ${spec[6]} grain`});
   const bins:{sheet:Sheet;rows:{y:number;height:number;x:number}[]}[]=[];
-  for(const p of g.panels.sort((a,b)=>b.widthMm*b.heightMm-a.widthMm*a.heightMm||a.panelId.localeCompare(b.panelId))){
-   const orientations=p.allowedRotationsDeg.map(rotation=>({rotation,width:rotation===0?p.widthMm:p.heightMm,height:rotation===0?p.heightMm:p.widthMm})).filter(o=>o.width<=g.width-2*margin&&o.height<=g.height-2*margin);
+  const area2=(p:Panel)=>cutSize(p).width*cutSize(p).height;
+  for(const p of g.panels.sort((a,b)=>area2(b)-area2(a)||a.panelId.localeCompare(b.panelId))){
+   const cut=cutSize(p),orientations=p.allowedRotationsDeg.map(rotation=>({rotation,width:rotation===0?cut.width:cut.height,height:rotation===0?cut.height:cut.width})).filter(o=>o.width<=g.width-2*margin&&o.height<=g.height-2*margin);
    if(!orientations.length){plan.unplaced.push({panelId:p.panelId,reason:'Panel does not fit usable stock in an allowed grain orientation.'});continue;}
    let placed=false;
    for(let n=0;n<=bins.length&&!placed;n++){
@@ -27,7 +28,7 @@ export function nestFurniture(input:FurnitureInput,kerf=4,margin=input.stockMarg
     const bin=bins[n];
     for(const o of orientations){let row=bin.rows.find(row=>o.height<=row.height&&row.x+o.width<=g.width-margin);
      if(!row){const last=bin.rows.at(-1),y=last?last.y+last.height+kerf:margin;if(y+o.height>g.height-margin)continue;row={y,height:o.height,x:margin};bin.rows.push(row);}
-     bin.sheet.placements.push({panelId:p.panelId,x:row.x,y:row.y,width:o.width,height:o.height,rotation:o.rotation});row.x+=o.width+kerf;area+=p.widthMm*p.heightMm;placed=true;break;
+     bin.sheet.placements.push({panelId:p.panelId,x:row.x,y:row.y,width:o.width,height:o.height,rotation:o.rotation});row.x+=o.width+kerf;area+=cut.width*cut.height;placed=true;break;
     }
    }
   }
@@ -40,7 +41,8 @@ export function validateNesting(plan:NestingPlan,panels:Panel[],input?:Furniture
  const errors:string[]=[],seen=new Set<string>(),byId=new Map(panels.map(p=>[p.panelId,p]));
  for(const sheet of plan.sheets)for(const a of sheet.placements){const p=byId.get(a.panelId);if(seen.has(a.panelId)||!p){errors.push('Duplicate or unknown panel.');continue;}seen.add(a.panelId);
   if(input){const assignment=materialForPanel(input,p),width=assignment?.stockWidthMm??input.stockWidthMm,height=assignment?.stockHeightMm??input.stockHeightMm;const expected=JSON.stringify([assignment?.boardId??'unassigned',p.thicknessMm,width,height,assignment?.frontFinishId??null,assignment?.backFinishId??null,p.grainAxis]);if(sheet.stockKey!==expected||sheet.width!==width||sheet.height!==height||!plan.groups.some(g=>g.id===sheet.groupId&&g.stockKey===expected))errors.push('Panel is assigned to incompatible stock.');}
-  if(!p.allowedRotationsDeg.includes(a.rotation)||a.width!==(a.rotation===0?p.widthMm:p.heightMm)||a.height!==(a.rotation===0?p.heightMm:p.widthMm))errors.push('Invalid panel orientation or dimensions.');
+  const cut=cutSize(p);
+  if(!p.allowedRotationsDeg.includes(a.rotation)||a.width!==(a.rotation===0?cut.width:cut.height)||a.height!==(a.rotation===0?cut.height:cut.width))errors.push('Invalid panel orientation or dimensions.');
   if(a.x<plan.margin||a.y<plan.margin||a.x+a.width>sheet.width-plan.margin||a.y+a.height>sheet.height-plan.margin)errors.push('Placement exceeds usable stock.');
   for(const b of sheet.placements)if(a!==b&&a.x<b.x+b.width+plan.kerf&&b.x<a.x+a.width+plan.kerf&&a.y<b.y+b.height+plan.kerf&&b.y<a.y+a.height+plan.kerf)errors.push('Panel collision or insufficient spacing.');
  }

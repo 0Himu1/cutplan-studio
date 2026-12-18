@@ -3,6 +3,8 @@ export type PanelMaterial = {
   boardId?: string; thicknessMm?: number; stockWidthMm?: number; stockHeightMm?: number;
   frontFinishId?: string; backFinishId?: string;
   edges?: Partial<Record<typeof EDGES[number],string>>;
+  /** Band thickness snapshot per banded edge, taken from the edging item when it is chosen. */
+  edgeThicknessMm?: Partial<Record<typeof EDGES[number],number>>;
   grainAxis?: 'none'|'width'|'height';
 };
 export type PanelOverrides = Record<string,PanelMaterial>;
@@ -14,8 +16,8 @@ export function parseOverrides(value:unknown):PanelOverrides|null {
   for(const id of Object.keys(value).sort()){
     const item=value[id];
     const layoutId=/^cabinet\/layout\/(?:[a-zA-Z0-9_-]{1,32}\/){1,12}(?:partition|separator|shelf-(?:[1-9]|1\d|20)|door-[12]|bottom|left|right|back|front|face)$/.test(id);
-    if((!layoutId&&!/^(?:cabinet|shoe_rack|bookshelf)\/(side-left|side-right|top|bottom|back|plinth-front|shelf-(?:[1-9]|1\d|20)|door-[12])$|^table\/(top|side-left|side-right|back)$/.test(id))||!record(item))return null;
-    if(Object.keys(item).some(key=>!['boardId','thicknessMm','stockWidthMm','stockHeightMm','frontFinishId','backFinishId','edges','grainAxis'].includes(key)))return null;
+    if((!layoutId&&!/^(?:cabinet|shoe_rack|bookshelf)\/(side-left|side-right|top|bottom|back|back-(?:[1-9]|1\d)|plinth-front|plinth-rear|plinth-rail-[1-6]|shelf-(?:[1-9]|1\d|20)|door-[12])$|^table\/(top|side-left|side-right|back)$/.test(id))||!record(item))return null;
+    if(Object.keys(item).some(key=>!['boardId','thicknessMm','stockWidthMm','stockHeightMm','frontFinishId','backFinishId','edges','edgeThicknessMm','grainAxis'].includes(key)))return null;
     const next:PanelMaterial={};
     for(const key of ['boardId','frontFinishId','backFinishId'] as const){if(item[key]!==undefined){if(typeof item[key]!=='string'||!uuid.test(item[key]))return null;next[key]=item[key];}}
     for(const key of ['thicknessMm','stockWidthMm','stockHeightMm'] as const){if(item[key]!==undefined){if(typeof item[key]!=='number'||!Number.isFinite(item[key])||item[key]<=0||item[key]>100000)return null;next[key]=item[key];}}
@@ -23,6 +25,7 @@ export function parseOverrides(value:unknown):PanelOverrides|null {
     if(!next.boardId&&(next.thicknessMm!==undefined||next.stockWidthMm!==undefined||next.stockHeightMm!==undefined||next.frontFinishId||next.backFinishId))return null;
     if(item.grainAxis!==undefined){if(!['none','width','height'].includes(String(item.grainAxis)))return null;next.grainAxis=item.grainAxis as PanelMaterial['grainAxis'];}
     if(item.edges!==undefined){if(!record(item.edges)||Object.keys(item.edges).some(key=>!EDGES.includes(key as typeof EDGES[number])))return null;next.edges={};for(const edge of EDGES){const edgeId=item.edges[edge];if(edgeId!==undefined){if(typeof edgeId!=='string'||!uuid.test(edgeId))return null;next.edges[edge]=edgeId;}}}
+    if(item.edgeThicknessMm!==undefined){if(!record(item.edgeThicknessMm))return null;const bands:Partial<Record<typeof EDGES[number],number>>={};for(const [edge,value] of Object.entries(item.edgeThicknessMm)){if(!EDGES.includes(edge as typeof EDGES[number])||typeof value!=='number'||!Number.isFinite(value)||value<=0||value>5||!next.edges?.[edge as typeof EDGES[number]])return null;bands[edge as typeof EDGES[number]]=value;}next.edgeThicknessMm=bands;}
     result[id]=next;
   }
   return result;
@@ -71,9 +74,10 @@ export function parseMaterialDefaults(value:unknown):MaterialDefaults|null{
 }
 /** A separate board override replaces inherited board/finish data; partial edging/grain edits retain the group board. */
 export function materialForPanel(input:MaterialSource,panel:{panelId:string;materialSlot:MaterialSlot}):MaterialDefault{
- const base=input.materialDefaults?.[panel.materialSlot]??{},override=input.panelOverrides?.[panel.panelId];
+ // A split back's pieces inherit the whole-back assignment unless a piece has its own.
+ const base=input.materialDefaults?.[panel.materialSlot]??{},override=input.panelOverrides?.[panel.panelId]??input.panelOverrides?.[panel.panelId.replace(/\/back-\d+$/,'/back')];
  if(override?.boardId)return {...(override.boardId===base.boardId&&base.previewColor?{previewColor:base.previewColor}:{}),...override};
- return {...base,...override,edges:{...base.edges,...override?.edges}};
+ return {...base,...override,edges:{...base.edges,...override?.edges},...(base.edgeThicknessMm||override?.edgeThicknessMm?{edgeThicknessMm:{...base.edgeThicknessMm,...override?.edgeThicknessMm}}:{})};
 }
 export function materialAssignments(input:MaterialSource,panels:{panelId:string;materialSlot:MaterialSlot}[]):PanelOverrides{
  return {...Object.fromEntries(Object.entries(input.materialDefaults??{}).map(([slot,value])=>['default/'+slot,value])),...Object.fromEntries(panels.map(panel=>[panel.panelId,materialForPanel(input,panel)]))};

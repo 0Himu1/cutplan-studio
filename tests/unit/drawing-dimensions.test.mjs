@@ -13,7 +13,8 @@ test('2D openings use construction allocation, frame clearances and drawer heigh
  assert.equal(drawer.heightMm+open.heightMm+input.bodyThicknessMm,cabinetInterior(input).height);
  const box=result.openings.find(o=>o.kind==='drawer'),face=result.panels.find(p=>p.panelId.endsWith('/box/face'));
  assert.equal(box.heightMm,150);assert.equal(face.heightMm,box.heightMm-2*input.doorGapMm);
- assert.equal(box.widthMm,drawer.widthMm-25.4);
+ // Behind two hinged leaves: side-mount clearance plus a 25 mm hinge spacer each side.
+ assert.equal(box.widthMm,drawer.widthMm-25.4-50);
  const rodInput={...input,compartments:input.compartments.map(c=>({...c,sections:[{...sectionDefault('hanging'),type:'hanging'}]}))};
  const rodResult=calculateFurniture(rodInput);assert.deepEqual(rodResult.blockingErrors,[]);
  for(const comp of rodResult.openings.filter(o=>o.kind==='compartment'))assert.equal(rodResult.hardware.find(rod=>rod.id.startsWith(comp.id+'/')).lengthMm,comp.widthMm);

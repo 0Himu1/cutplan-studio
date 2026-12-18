@@ -36,7 +36,7 @@ Latest UI: [Compact help icons and colored space summaries](delivery/config-hint
 
 Latest fix: [Dimension editing and stock-fit warnings](delivery/dimension-stock-followup.md).
 
-Latest UI: [Guided cabinet configuration](delivery/guided-cabinet-followup.md), including the [sourcebook calculation review](design/cabinet-sourcebook-review.md).
+Latest UI: [Guided cabinet configuration](delivery/guided-cabinet-followup.md), including the [sourcebook calculation review](design/cabinet-sourcebook-review.md) and the [December construction rules](design/cabinet-rules-research.md).
 
 Previous UI: [Scrollable inspectors, axis gizmo and full cutting workspace](delivery/cutting-workspace-followup.md).
 

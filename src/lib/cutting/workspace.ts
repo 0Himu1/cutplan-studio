@@ -1,4 +1,5 @@
 import {materialForPanel} from '../furniture/materials.ts';
+import {cutSize} from '../furniture/cabinet.ts';
 import {calculateFurniture,type FurnitureInput} from '../furniture/families.ts';
 import {nestPanels,type PackingAlgorithm} from './legacy/nesting/nesting-engine.ts';
 import {generateGCode} from './legacy/gcode/gcode-generator.ts';
@@ -26,7 +27,7 @@ export function cuttingJob(input:FurnitureInput,s:CuttingSettings):CuttingJob{
  const grouped=new Map<string,JobPart[]>();
  for(const p of calc.panels){const a=materialForPanel(input,p),stock={width:a?.stockWidthMm??input.stockWidthMm,height:a?.stockHeightMm??input.stockHeightMm,thickness:p.thicknessMm};
   const key=JSON.stringify([a?.boardId??'unassigned',stock.width,stock.height,stock.thickness,a?.frontFinishId??'',a?.backFinishId??'',p.grainAxis,p.materialSlot]);
-  const part:JobPart={id:p.panelId,sourceId:p.panelId,name:p.label,width:p.widthMm,height:p.heightMm,quantity:1,boardType:key,thickness:p.thicknessMm,grain:p.grainAxis,category:p.materialSlot,...(p.notches?{notches:structuredClone(p.notches)}:{}),...s.parts[p.panelId]};
+  const cut=cutSize(p),part:JobPart={id:p.panelId,sourceId:p.panelId,name:p.label,width:cut.width,height:cut.height,quantity:1,boardType:key,thickness:p.thicknessMm,grain:p.grainAxis,category:p.materialSlot,...(p.notches?{notches:structuredClone(p.notches)}:{}),...s.parts[p.panelId]};
   if(!finite(part.width,1,10000)||!finite(part.height,1,10000)||!Number.isInteger(part.quantity)||part.quantity<0||part.quantity>100){job.errors.push(`Invalid worksheet dimensions or quantity for ${p.label}.`);continue;}
   job.parts.push(part);grouped.set(key,[...(grouped.get(key)??[]),part]);
  }

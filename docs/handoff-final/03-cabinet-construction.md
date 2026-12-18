@@ -83,6 +83,26 @@ Frame-side shelves regain rear width to the partition face and have a front corn
 
 One `panelContour` feeds extruded 3D meshes, floor-plan polygons, Sheets, assembly notch schedules, nesting and manual contour G-code. Removed corners are absent from picking/collision solids. Packing still reserves rectangular envelopes, not interlocking notch yield. Notched parts retain orientation. One by one is the supported notch cut order; incompatible orders fail visibly. Frozen rectangle-only production review rejects notches instead of silently omitting them.
 
+## December 2026 construction rules
+
+Trade rules now live in `src/lib/furniture/construction-rules.ts`. The [rules research record](../design/cabinet-rules-research.md) lists each rule, its source, and whether it blocks or warns. The changes:
+
+- **Backs:** backs that exceed usable stock split at main partitions, or use H-profile joints. An inset back may sit in grooves (`backFitting: 'groove'`).
+- **Edge banding:** cut sizes may deduct band thickness (`edgeBandDeduct`). Banding metres are totalled.
+- **Drawers:**
+  - Box depth equals a standard slide length.
+  - Undermount runners are supported (`slideSystem`).
+  - Internal drawers behind hinged leaves sit on 25 mm spacers.
+  - External drawer fronts follow the door line.
+- **Checks:**
+  - Shelf sag, hinge count by height and weight, and hinge heights clear of fixed shelves.
+  - Wide and tall leaves.
+  - Rail centre supports, hanging depth and drop.
+  - Anti-tip fixing and plinth rails.
+- **Schedules:** `overallMm` gives the size including fronts. `edgeBanding` totals the banding. `boring` is a review-only drilling schedule.
+
+`ENGINE_VERSION` is unchanged, because the database validators pin it. Bumping it needs a migration and a re-issued commerce policy.
+
 ## Validation and compatibility
 
 Invalid construction blocks Apply. **Stock-fit/grain warnings do not block ordinary dimension editing/saving**; oversized backs may be valid designs with unsuitable selected stock. Nesting/quotes/production must still resolve infeasible stock. Recalculation follows dimension changes automatically; durable account revision save remains explicit.

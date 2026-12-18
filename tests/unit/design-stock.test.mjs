@@ -15,11 +15,15 @@ test('oversized designs recalculate in either edit order and save without invent
   const input=history.present,result=calculateCabinet(input);
   assert.deepEqual(result.blockingErrors,[]);assert.equal(input.widthMm,1800);assert.equal(input.heightMm,2600);assert.equal(input.depthMm,600);
   assert.equal(input.stockWidthMm,base.stockWidthMm);assert.equal(input.stockHeightMm,base.stockHeightMm);assert.equal(input.grainAxis,'height');
-  assert.ok(result.stockIssues.some(issue=>issue.field==='cabinet/back'));
-  const back=result.panels.find(panel=>panel.role==='back');assert.equal(back.widthMm,1764);assert.equal(back.heightMm,2564);
+  // Sides stay oversized; the back is split into pieces that each fit the selected stock.
+  assert.ok(result.stockIssues.some(issue=>issue.field==='cabinet/side-left'));
+  assert.ok(!result.stockIssues.some(issue=>issue.field.startsWith('cabinet/back')));
+  const backs=result.panels.filter(panel=>panel.role==='back');assert.equal(backs.length,4);
+  assert.ok(Math.abs(backs.reduce((sum,panel)=>sum+panel.widthMm*panel.heightMm,0)-1764*2564)<.01);
+  for(const panel of backs)assert.ok(panel.widthMm<=base.stockWidthMm-2*base.stockMarginMm&&panel.heightMm<=base.stockHeightMm-2*base.stockMarginMm);
   assert.deepEqual(cabinetInput(input),input);
   const snapshot=designSnapshot('Large cabinet',input),saved=saveInput({operationId:'00000000-0000-4000-8000-000000000901',sourceDraftId:'00000000-0000-4000-8000-000000000902',expectedVersion:0,snapshot});assert.ok(saved);assert.equal(saved.snapshot.cabinet.heightMm,2600);
-  assert.ok(nestFurniture(input).unplaced.some(panel=>panel.panelId==='cabinet/back'));
+  assert.ok(nestFurniture(input).unplaced.some(panel=>panel.panelId==='cabinet/side-left'));
   assert.ok(productionIssues(freezeReview(input),syntheticProfile).some(issue=>issue.includes('incomplete')));
  }
 });

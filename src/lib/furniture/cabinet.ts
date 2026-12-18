@@ -1,6 +1,8 @@
 import type {CornerNotch} from './panel-contour.ts';
+import {doorFrameLayout} from './door-frames.ts';
+import {BACK_FIXING_PITCH_MM,BACK_JOINT_PROFILE,EDGE_TRIM_MM,GROOVE,HINGE,MAX_LEAF_WIDTH_MM,PLINTH_RAIL_FROM_MM,STABILITY,TALL_DOOR_MM,fittingsPerJoint,hingePositions,shelfSpanLimitMm} from './construction-rules.ts';
 import { materialForPanel,parseMaterialDefaults,parseOverrides, type MaterialDefaults,type PanelOverrides } from './materials.ts';
-import {buildCompartments,cabinetRearZ,validCompartments,CABINET_OPTION_KEYS,type CabinetCompartment,type CabinetHardware,type CabinetOpening} from './compartments.ts';
+import {buildCompartments,cabinetCompartments,cabinetRearZ,validCompartments,CABINET_OPTION_KEYS,type CabinetCompartment,type CabinetHardware,type CabinetOpening} from './compartments.ts';
 import {HANDLE_TYPES,WALL_SUBSTRATES,handleItems,hingeItems,wallMountItems,type HandleType,type PurchasedItem,type WallSubstrate} from './purchased.ts';
 /** Pure cabinet mathematics. No browser, renderer, database or provider dependencies.
  * Adapted from the legacy body/door/shelf calculators; see docs/delivery/phase-06-report.md.
@@ -35,6 +37,14 @@ export type CabinetInput = {
   hingeSide?: 'left'|'right';
   /** Default handle for doors and exposed drawer faces; compartments may override. Absent means none listed. */
   handleType?: HandleType;
+  /** Inset back fitting: 'flush' (absent; cut to the opening, fixed at the rear) or 'groove' (slid into grooves in sides, top and bottom). */
+  backFitting?: 'flush'|'groove';
+  /** Groove back only: groove depth into the carcass and distance of the groove from the rear edge. */
+  grooveDepthMm?: number; grooveOffsetMm?: number;
+  /** Workshop setting: true when the edgebander does not pre-mill, so cut size = finished size − band thickness. Absent means no deduction. */
+  edgeBandDeduct?: boolean;
+  /** Drawer runner family. Absent means side-mount ball-bearing slides. */
+  slideSystem?: 'side-mount'|'undermount';
 };
 export type Panel = {
   panelId: string; componentId: string; label: string;
@@ -53,7 +63,15 @@ export type Panel = {
   slideMm?:number;
   /** Set only on bought-in glass parts (Calculation.glassParts), never on sheet parts. */
   glazing?:'alu-frame'|'wood-frame'|'glass-shelf';
+  /** Cut size before edge banding, when the workshop deducts band thickness. Absent means cut = finished (widthMm × heightMm). */
+  cutMm?:{width:number;height:number};
+  /** Review-only machining notes (back grooves). Never sent to CNC without approval. */
+  machining?:{kind:'groove';edge:'back';offsetMm:number;widthMm:number;depthMm:number}[];
 };
+/** Size to cut from the sheet. Finished size stays in widthMm × heightMm for drawings and 3D. */
+export const cutSize=(panel:Pick<Panel,'widthMm'|'heightMm'|'cutMm'>)=>({width:panel.cutMm?.width??panel.widthMm,height:panel.cutMm?.height??panel.heightMm});
+export type EdgeBandingLine={edgingId:string;thicknessMm?:number;edges:number;lengthMm:number;withTrimMm:number};
+export type BoringOperation={id:string;panelId:string;kind:'hinge-cup'|'hinge-plate'|'shelf-pin'|'slide'|'joint';diameterMm:number;depthMm:number;count:number;/** Panel-local centres (x along width, y along height) when known. */ pointsMm?:[number,number][];note:string};
 export type Calculation = {
   schemaVersion: 1; engineVersion: string; templateKey: string;
   manufacturingApproved: false; eligibleForQuote: false;
@@ -65,6 +83,12 @@ export type Calculation = {
   purchased?: PurchasedItem[];
   /** Glass doors and shelves with poses for 3D and presentation only; never sheet parts. */
   glassParts?: Panel[];
+  /** Overall envelope including fronts proud of the carcass and sliding-door lanes; handles are excluded. */
+  overallMm?: {width:number;height:number;depth:number};
+  /** Edge banding metres per edging item (finished edge length, plus trim allowance). */
+  edgeBanding?: EdgeBandingLine[];
+  /** Review-only drilling schedule: hinge cups, plates, shelf pins, slides, joint fittings. Not CNC output. */
+  boring?: BoringOperation[];
 };
 
 const numericKeys = ['widthMm', 'heightMm', 'depthMm', 'bodyThicknessMm', 'backThicknessMm', 'doorThicknessMm', 'shelfCount', 'doorCount', 'skirtingHeightMm', 'shelfSideClearanceMm', 'doorGapMm', 'plinthSetbackMm', 'stockWidthMm', 'stockHeightMm', 'stockMarginMm'] as const;
@@ -94,6 +118,11 @@ export function calculateCabinet(value: unknown, shelfFrontGapMm=25.4): Calculat
   if(record.backSetbackMm!==undefined&&!finite(record.backSetbackMm,0,150))error('backSetbackMm','Back setback must be 0 to 150 mm.');
   if(record.hingeSide!==undefined&&!['left','right'].includes(String(record.hingeSide)))error('hingeSide','Choose a left or right hinge side.');
   if(record.handleType!==undefined&&!HANDLE_TYPES.includes(record.handleType as HandleType))error('handleType','Choose knob, bar, profile, push-to-open or no handle.');
+  if(record.backFitting!==undefined&&!['flush','groove'].includes(String(record.backFitting)))error('backFitting','Choose a flush or grooved back.');
+  if(record.grooveDepthMm!==undefined&&!finite(record.grooveDepthMm,3,12))error('grooveDepthMm','Groove depth must be 3 to 12 mm.');
+  if(record.grooveOffsetMm!==undefined&&!finite(record.grooveOffsetMm,0,100))error('grooveOffsetMm','Groove offset must be 0 to 100 mm from the rear edge.');
+  if(record.edgeBandDeduct!==undefined&&typeof record.edgeBandDeduct!=='boolean')error('edgeBandDeduct','Choose whether edge banding is deducted from cut sizes.');
+  if(record.slideSystem!==undefined&&!['side-mount','undermount'].includes(String(record.slideSystem)))error('slideSystem','Choose side-mount or undermount drawer slides.');
   if (!['none', 'width', 'height'].includes(record.grainAxis as string)) error('grainAxis', 'Choose a supported grain direction.');
   if(record.panelOverrides !== undefined && !parseOverrides(record.panelOverrides)) error('panelOverrides','Panel materials are invalid.');
   if(record.materialDefaults!==undefined&&!parseMaterialDefaults(record.materialDefaults))error('materialDefaults','Invalid board defaults or preview colors.');
@@ -118,6 +147,10 @@ export function calculateCabinet(value: unknown, shelfFrontGapMm=25.4): Calculat
   const wall=c.mounting==='wall',elevation=wall?c.elevationMm??0:0;
   if(!wall&&(c.elevationMm??0)>0)error('elevationMm','Floor-standing cabinets sit on the floor. Choose wall-mounted to lift the cabinet.');
   if((c.backSetbackMm??0)>0&&c.backPosition!=='inset')error('backSetbackMm','Only an inset back can be set forward from the rear edge.');
+  const groove=c.backFitting==='groove';
+  if(groove&&c.backPosition!=='inset')error('backFitting','Only an inset back can sit in grooves.');
+  if(groove&&(c.backSetbackMm??0)>0)error('backSetbackMm','A grooved back is placed by its groove offset. Remove the back setback.');
+  if(!groove&&(c.grooveDepthMm!==undefined||c.grooveOffsetMm!==undefined))error('backFitting','Groove sizes apply only to a grooved back.');
   if(wall){
     if(c.skirtingHeightMm!==0)error('skirtingHeightMm','Wall-hung cabinets do not have a floor plinth.');
     if(c.widthMm>2400||c.heightMm>2400||c.depthMm>650)error('dimensions','Wall-hung cabinets are limited to 2400 W × 2400 H × 650 D mm pending qualification.');
@@ -160,12 +193,31 @@ export function calculateCabinet(value: unknown, shelfFrontGapMm=25.4): Calculat
   add('side-right', 'Right side', 'side', 'body', carcassD, h, rightT, [w - rightT / 2, h / 2, zStart + carcassD / 2], [0, -Math.PI / 2, 0]);
   add('top', 'Top', 'top', 'body', innerW, carcassD, topT, [centerX, h - topT / 2, zStart + carcassD / 2], [-Math.PI / 2, 0, 0]);
   add('bottom', 'Bottom', 'bottom', 'body', innerW, carcassD, bottomT, [centerX, s + bottomT / 2, zStart + carcassD / 2], [-Math.PI / 2, 0, 0]);
-  if (!noBack) add('back', 'Back', 'back', 'back', c.backPosition === 'outside' ? w : innerW, c.backPosition === 'outside' ? h : innerH, backT, [c.backPosition === 'outside'?w/2:centerX, c.backPosition === 'outside' ? h / 2 : s + bottomT + innerH / 2, rearZ - backT / 2], [0, 0, 0]);
+  const purchased:PurchasedItem[]=[],glassParts:Panel[]=[],notes=new Set<string>(),boring:BoringOperation[]=[];
+  let backSplit=false;
+  if (!noBack) {
+    const outside=c.backPosition==='outside',extra=groove?2*((c.grooveDepthMm??GROOVE.depthMm)-GROOVE.playMm):0;
+    const bw=outside?w:innerW+extra,bh=outside?h:innerH+extra,bx=outside?0:leftT-extra/2,by=outside?0:s+bottomT-extra/2;
+    const material=materialForPanel(c,{panelId:'cabinet/back',materialSlot:'back'}),rotate=(material.grainAxis??c.grainAxis)==='none';
+    const pieces=splitBack(bw,bh,(material.stockWidthMm??c.stockWidthMm)-2*c.stockMarginMm,(material.stockHeightMm??c.stockHeightMm)-2*c.stockMarginMm,rotate,advanced?partitionCentres(c,leftT,innerH,t).map(x=>x-bx):[]);
+    backSplit=pieces.length>1;
+    pieces.forEach((piece,i)=>add(backSplit?`back-${i+1}`:'back',backSplit?`Back ${i+1}`:'Back','back','back',piece.width,piece.height,backT,[bx+piece.x+piece.width/2,by+piece.y+piece.height/2,rearZ-backT/2],[0,0,0]));
+    if(backSplit){
+      const profiles=pieces.flatMap(piece=>piece.joints.filter(joint=>!joint.onPartition));
+      notes.add(`Back split into ${pieces.length} pieces to fit the sheet.${profiles.length?' Joints without a partition behind them use H-profile joiners.':' Every joint lands on a partition.'}`);
+      for(const [i,joint]of profiles.entries())purchased.push({id:`cabinet/back/joint-${i+1}`,category:'fixing',label:'Back joining profile',spec:BACK_JOINT_PROFILE,quantity:1,unit:'pcs',lengthMm:Math.round(joint.lengthMm)});
+    }
+    if(groove){
+      const offset=c.grooveOffsetMm??GROOVE.offsetMm,depth=c.grooveDepthMm??GROOVE.depthMm;
+      if(depth>=Math.min(leftT,rightT,topT,bottomT)/2+.001)error('grooveDepthMm','The back groove may cut at most half the carcass board thickness.');
+      for(const panel of panels)if(['side','top','bottom'].includes(panel.role))panel.machining=[{kind:'groove',edge:'back',offsetMm:offset,widthMm:backT+.5,depthMm:depth}];
+    }
+  }
+  if(!advanced&&c.shelfCount){const limit=Math.min(...shelfThicknesses.map(value=>shelfSpanLimitMm('particleboard',value)));if(shelfW>limit)notes.add(`Shelves span ${Math.round(shelfW)} mm, more than about ${limit} mm for general storage. Add a divider or use a thicker or stiffer board.`);}
   for (let i = 0; !advanced&&i < c.shelfCount; i++) {
     add(`shelf-${i + 1}`, `Shelf ${i + 1}`, 'shelf', 'body', shelfW, shelfD, shelfThicknesses[i], [centerX, s + bottomT + opening * (i + 1) + shelfThicknesses.slice(0,i).reduce((sum,value)=>sum+value,0) + shelfThicknesses[i] / 2, rearZ + shelfD / 2], [-Math.PI / 2, 0, 0]);
   }
   const doorW = ((overlay?w:innerW) - (c.doorCount + 1) * c.doorGapMm) / (c.doorCount || 1);
-  const purchased:PurchasedItem[]=[],glassParts:Panel[]=[],notes=new Set<string>();
   for (let i = 0; !advanced&&i < c.doorCount; i++) {
     const leafT=thickness('door-'+(i+1),dt),leafH=(overlay?h-s:innerH) - 2 * c.doorGapMm,position:[number,number,number]=[(overlay?0:leftT) + c.doorGapMm + doorW / 2 + i * (doorW + c.doorGapMm), overlay?s+(h-s)/2:s + bottomT + innerH / 2, overlay?d+c.doorGapMm+leafT/2:d - leafT / 2];
     const chosen=c.doorCount===1?c.hingeSide:undefined,side=chosen??(c.doorCount===1||i===0?'left':'right');
@@ -174,8 +226,7 @@ export function calculateCabinet(value: unknown, shelfFrontGapMm=25.4): Calculat
     purchased.push(...handleItems(c.handleType??'none',{id:`cabinet/door-${i+1}`,kind:'door',widthMm:doorW,heightMm:leafH,positionMm:position,thicknessMm:leafT,hingeSide:side},elevation));
   }
   const openings:CabinetOpening[]=[];
-  const hardware=advanced?buildCompartments(c,add,error,value=>openings.push(value),{buy:item=>purchased.push(item),glass:part=>glassParts.push(part),warn:message=>notes.add(message)}):[];
-  result.warnings.push(...notes);
+  const hardware=advanced?buildCompartments(c,add,error,value=>openings.push(value),{buy:item=>purchased.push(item),glass:part=>glassParts.push(part),warn:message=>notes.add(message),bore:operation=>boring.push(operation)}):[];
   if(wall){
     // Steel rail under the top, behind the back when the setback leaves a service void.
     const railPosition:[number,number,number]=[centerX,h-topT-30,(c.backSetbackMm??0)>=15?(c.backSetbackMm??0)/2:rearZ+10];
@@ -184,22 +235,131 @@ export function calculateCabinet(value: unknown, shelfFrontGapMm=25.4): Calculat
   }
   if(panels.length>256)error('compartments','This review supports at most 256 sheet parts. Reduce sections or drawers.');
   if (s > 0) add('plinth-front', 'Recessed plinth', 'plinth', 'body', innerW, s, thickness('plinth-front',t), [centerX, s / 2, d - c.plinthSetbackMm - thickness('plinth-front',t) / 2], [0, 0, 0]);
+  if(s>0&&innerW>PLINTH_RAIL_FROM_MM){
+    // Wide plinths: a rear rail plus cross rails under main partitions (or evenly spaced) carry the bottom panel.
+    const plinthT=thickness('plinth-front',t),front=d-c.plinthSetbackMm-plinthT,length=front-zStart-t;
+    add('plinth-rear','Plinth rear rail','plinth','body',innerW,s,thickness('plinth-rear',t),[centerX,s/2,zStart+t/2],[0,0,0]);
+    const centres=advanced?partitionCentres(c,leftT,innerH,t):[],count=Math.ceil(innerW/PLINTH_RAIL_FROM_MM)-1;
+    const xs=(centres.length?centres:Array.from({length:count},(_,i)=>leftT+innerW*(i+1)/(count+1))).slice(0,6);
+    if(length>=50)xs.forEach((x,i)=>add(`plinth-rail-${i+1}`,`Plinth cross rail ${i+1}`,'plinth','body',length,s,thickness(`plinth-rail-${i+1}`,t),[x,s/2,zStart+t+length/2],[0,-Math.PI/2,0]));
+  }
+  hingeAndDoorChecks(c,panels,glassParts,purchased,boring,notes,error);
+  if(!wall&&(h>STABILITY.heightMm||h/d>STABILITY.ratio)){
+    notes.add(`Floor unit ${Math.round(h)} mm high and ${Math.round(d)} mm deep can tip forward. Fix it to the wall with anti-tip straps.`);
+    purchased.push({id:'cabinet/mounting/anti-tip',category:'fixing',label:'Anti-tip wall straps',spec:'Steel strap or bracket from the cabinet top to the wall, with wall plugs',quantity:2,unit:'pcs'});
+  }
+  jointSchedule(panels,purchased,boring);
+  result.warnings.push(...notes);
+  const banding=new Map<string,EdgeBandingLine>();
   for (const panel of panels) {
     if (!Number.isFinite(panel.widthMm)||!Number.isFinite(panel.heightMm)||!Number.isFinite(panel.thicknessMm)||panel.thicknessMm<=0||panel.widthMm < 50 || panel.heightMm < 50) error(panel.panelId, `${panel.label} has an invalid cut face or a face below 50 mm.`);
     const assignment=materialForPanel(c,panel);
+    // Edge banding: left/right bands run along the height and shorten the width; top/bottom shorten the height.
+    const band=(edge:'top'|'bottom'|'left'|'right')=>assignment.edges?.[edge]?assignment.edgeThicknessMm?.[edge]??0:0;
+    for(const edge of ['top','bottom','left','right'] as const){const edgingId=assignment.edges?.[edge];if(!edgingId)continue;
+      const length=edge==='top'||edge==='bottom'?panel.widthMm:panel.heightMm,key=edgingId+'|'+(assignment.edgeThicknessMm?.[edge]??'');
+      const line=banding.get(key)??{edgingId,...(assignment.edgeThicknessMm?.[edge]!==undefined?{thicknessMm:assignment.edgeThicknessMm[edge]}:{}),edges:0,lengthMm:0,withTrimMm:0};
+      line.edges++;line.lengthMm+=length;line.withTrimMm+=length+EDGE_TRIM_MM;banding.set(key,line);}
+    if(c.edgeBandDeduct){const cutW=panel.widthMm-band('left')-band('right'),cutH=panel.heightMm-band('top')-band('bottom');if(cutW!==panel.widthMm||cutH!==panel.heightMm)panel.cutMm={width:cutW,height:cutH};}
+    const cut=cutSize(panel);
     const panelStockW=assignment?.stockWidthMm?assignment.stockWidthMm-2*c.stockMarginMm:usableW;
     const panelStockH=assignment?.stockHeightMm?assignment.stockHeightMm-2*c.stockMarginMm:usableH;
-    const fits = panel.widthMm <= panelStockW && panel.heightMm <= panelStockH;
-    const rotatedFits = panel.allowedRotationsDeg.includes(90) && panel.heightMm <= panelStockW && panel.widthMm <= panelStockH;
+    const fits = cut.width <= panelStockW && cut.height <= panelStockH;
+    const rotatedFits = panel.allowedRotationsDeg.includes(90) && cut.height <= panelStockW && cut.width <= panelStockH;
     if (!fits && !rotatedFits) {
       const message=`${panel.label}: ${Number(panel.widthMm.toFixed(2))} × ${Number(panel.heightMm.toFixed(2))} mm does not fit usable stock ${Number(panelStockW.toFixed(2))} × ${Number(panelStockH.toFixed(2))} mm (${panel.grainAxis} grain). Choose larger stock in Sheets or a suitable board in Materials before cutting.`;
       (result.stockIssues??=[]).push({field:panel.panelId,message});
       result.warnings.push(message);
     }
   }
-  for(const id of Object.keys(overrides)) if(!panels.some(panel=>panel.panelId===id)) error('panelOverrides','Remove materials from deleted panels before applying this construction change.');
-  if (!result.blockingErrors.length) {result.panels = panels;if(openings.length)result.openings=openings;if(hardware.length)result.hardware=hardware;if(purchased.length)result.purchased=purchased;if(glassParts.length)result.glassParts=glassParts;}
+  for(const id of Object.keys(overrides)) if(!panels.some(panel=>panel.panelId===id)&&!(backSplit&&id==='cabinet/back')) error('panelOverrides','Remove materials from deleted panels before applying this construction change.');
+  if (!result.blockingErrors.length) {result.panels = panels;if(openings.length)result.openings=openings;if(hardware.length)result.hardware=hardware;if(purchased.length)result.purchased=purchased;if(glassParts.length)result.glassParts=glassParts;if(boring.length)result.boring=boring;if(banding.size)result.edgeBanding=[...banding.values()].map(line=>({...line,lengthMm:Math.round(line.lengthMm),withTrimMm:Math.round(line.withTrimMm)}));result.overallMm=envelope([...panels,...glassParts]);}
   return result;
 }
 
+/** Back pieces that each fit usable stock. Cuts prefer partition centres; other joints need a joining profile. */
+export function splitBack(width:number,height:number,stockW:number,stockH:number,rotate:boolean,partitions:number[]){
+  const fits=(pw:number,ph:number)=>(pw<=stockW+.01&&ph<=stockH+.01)||(rotate&&ph<=stockW+.01&&pw<=stockH+.01);
+  if(fits(width,height)||stockW<=0||stockH<=0)return [{x:0,y:0,width,height,joints:[] as {onPartition:boolean;lengthMm:number}[]}];
+  const longSide=rotate?Math.max(stockW,stockH):stockH,rows=Math.max(1,Math.ceil(height/longSide-1e-9)),rowH=height/rows;
+  const maxW=Math.max(rowH<=stockH+.01?stockW:0,rotate&&rowH<=stockW+.01?stockH:0);
+  const cuts:{x:number;onPartition:boolean}[]=[];
+  if(maxW>0){
+    let start=0;
+    while(width-start>maxW+.01){
+      const candidates=partitions.filter(x=>x>start+50&&x-start<=maxW+.01&&width-x>=50);
+      const next=candidates.length?{x:Math.max(...candidates),onPartition:true}:{x:start+(width-start)/Math.ceil((width-start)/maxW),onPartition:false};
+      cuts.push(next);start=next.x;
+    }
+  }
+  const columns=[0,...cuts.map(cut=>cut.x),width];
+  const pieces:{x:number;y:number;width:number;height:number;joints:{onPartition:boolean;lengthMm:number}[]}[]=[];
+  for(let r=0;r<rows;r++)for(let k=0;k+1<columns.length;k++){
+    const joints=[...(k+1<columns.length-1?[{onPartition:cuts[k].onPartition,lengthMm:rowH}]:[]),...(r+1<rows?[{onPartition:false,lengthMm:columns[k+1]-columns[k]}]:[])];
+    pieces.push({x:columns[k],y:r*rowH,width:columns[k+1]-columns[k],height:rowH,joints});
+  }
+  return pieces;
+}
+/** X centres of the main compartment partitions, matching buildCompartments' door-frame shift. */
+export function partitionCentres(c:CabinetInput,innerX:number,innerH:number,t:number){
+  const comps=cabinetCompartments(c),frames=doorFrameLayout(comps,innerH,t,c.doorGapMm),centres:number[]=[];
+  let x=innerX;
+  comps.forEach((comp,i)=>{if(i)centres.push(x-t/2-(frames[i].leftFrame?t/2:0));x+=comp.widthMm+t;});
+  return centres;
+}
+/** Axis-aligned extents of posed panels in cabinet coordinates (origin at the rear-left base corner). */
+export function envelope(panels:Pick<Panel,'widthMm'|'heightMm'|'thicknessMm'|'pose'>[]){
+  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  for(const p of panels){
+    const [rx,ry,rz]=p.pose.rotationRad,cx=Math.cos(rx),sx=Math.sin(rx),cy=Math.cos(ry),sy=Math.sin(ry),cz=Math.cos(rz),sz=Math.sin(rz);
+    // Rotation matrix for Euler XYZ (three.js default order).
+    const m=[[cy*cz,-cy*sz,sy],[cx*sz+sx*sy*cz,cx*cz-sx*sy*sz,-sx*cy],[sx*sz-cx*sy*cz,sx*cz+cx*sy*sz,cx*cy]];
+    const half=[p.widthMm/2,p.heightMm/2,p.thicknessMm/2];
+    for(let a=0;a<3;a++){const e=Math.abs(m[a][0])*half[0]+Math.abs(m[a][1])*half[1]+Math.abs(m[a][2])*half[2];lo[a]=Math.min(lo[a],p.pose.positionMm[a]-e);hi[a]=Math.max(hi[a],p.pose.positionMm[a]+e);}
+  }
+  if(!panels.length)return {width:0,height:0,depth:0};
+  const r=(v:number)=>Math.round(v*10)/10;
+  return {width:r(hi[0]-Math.min(lo[0],0)),height:r(hi[1]-Math.min(lo[1],0)),depth:r(hi[2]-Math.min(lo[2],0))};
+}
+
+const horizontal=(p:Panel)=>Math.abs(p.pose.rotationRad[0]+Math.PI/2)<1e-9&&p.pose.rotationRad[1]===0;
+/** Hinge heights per hinged leaf, moved clear of fixed shelves on the hinge side; leaf size warnings; hinge boring. */
+export function hingeAndDoorChecks(c:CabinetInput,panels:Panel[],glassParts:Panel[],purchased:PurchasedItem[],boring:BoringOperation[],notes:Set<string>,error:(field:string,message:string)=>void){
+  const fixed=panels.filter(p=>horizontal(p)&&['shelf','top','bottom'].includes(p.role)&&!p.label.startsWith('Adjustable'));
+  for(const leaf of [...panels,...glassParts].filter(p=>p.role==='door')){
+    if(leaf.doorKind!=='sliding'&&leaf.widthMm>MAX_LEAF_WIDTH_MM)notes.add(`${leaf.label}: ${Math.round(leaf.widthMm)} mm wide. Hinged leaves over ${MAX_LEAF_WIDTH_MM} mm sag and strain the hinges; add a leaf or narrow the compartment.`);
+    if(!leaf.glazing&&leaf.heightMm>TALL_DOOR_MM){
+      notes.add(`Doors over ${TALL_DOOR_MM} mm tall can warp. A concealed door straightener is listed for each tall board leaf.`);
+      purchased.push({id:leaf.panelId+'/straightener',category:'fixing',label:'Door straightener',spec:`Concealed aluminium straightener routed into the back of a ${Math.round(leaf.heightMm)} mm leaf`,quantity:1,unit:'pcs',parentId:leaf.panelId});
+    }
+    const hinges=purchased.find(item=>item.parentId===leaf.panelId&&item.category==='hinge');
+    if(!hinges||!leaf.hingeSide)continue;
+    const bottom=leaf.pose.positionMm[1]-leaf.heightMm/2,edge=leaf.pose.positionMm[0]+(leaf.hingeSide==='left'?-1:1)*leaf.widthMm/2;
+    const blockers=fixed.filter(p=>{const lo=p.pose.positionMm[0]-p.widthMm/2,hi=p.pose.positionMm[0]+p.widthMm/2;return leaf.hingeSide==='left'?lo<=edge+50&&hi>=edge+1:hi>=edge-50&&lo<=edge-1;});
+    const clear=(y:number)=>blockers.every(p=>Math.abs(bottom+y-p.pose.positionMm[1])>=p.thicknessMm/2+HINGE.shelfClearanceMm);
+    const placed:number[]=[];
+    for(const ideal of hingePositions(leaf.heightMm,hinges.quantity)){
+      const options=[0,...Array.from({length:8},(_,i)=>[(i+1)*16,-(i+1)*16]).flat()].map(delta=>ideal+delta).filter(y=>y>=HINGE.cupDiameterMm&&y<=leaf.heightMm-HINGE.cupDiameterMm&&placed.every(other=>Math.abs(other-y)>=2*HINGE.cupDiameterMm));
+      const y=options.find(clear);
+      if(y===undefined){error(leaf.panelId,`${leaf.label}: a hinge near ${Math.round(ideal)} mm meets a fixed shelf. Move the shelf or use an adjustable shelf.`);continue;}
+      placed.push(y);
+    }
+    const x=leaf.hingeSide==='left'?HINGE.cupEdgeMm+HINGE.cupDiameterMm/2:leaf.widthMm-HINGE.cupEdgeMm-HINGE.cupDiameterMm/2,points=placed.map(y=>[Math.round(x*10)/10,Math.round(y*10)/10] as [number,number]);
+    if(!leaf.glazing)boring.push({id:leaf.componentId+'/hinge-cups',panelId:leaf.panelId,kind:'hinge-cup',diameterMm:HINGE.cupDiameterMm,depthMm:HINGE.cupDepthMm,count:points.length,pointsMm:points,note:`${HINGE.cupDiameterMm} mm cups, ${HINGE.cupEdgeMm} mm from the ${leaf.hingeSide} edge.`});
+    boring.push({id:leaf.componentId+'/hinge-plates',panelId:leaf.panelId,kind:'hinge-plate',diameterMm:5,depthMm:10,count:2*points.length,pointsMm:points,note:`Mounting plates on the carcass at the same heights (measured from the leaf bottom), screw holes ${HINGE.plateSetbackMm} mm from the front edge${c.doorPosition==='overlay'?'':' plus the door thickness for inset doors'}.`});
+  }
+}
+/** Cam-and-dowel fittings per carcass joint and back fixings by perimeter. Review quantities only. */
+export function jointSchedule(panels:Panel[],purchased:PurchasedItem[],boring:BoringOperation[]){
+  let fittings=0,backFixings=0;
+  for(const p of panels){
+    if(p.role==='back'){backFixings+=Math.ceil(2*(p.widthMm+p.heightMm)/BACK_FIXING_PITCH_MM);continue;}
+    if(p.role==='drawer'||p.role==='door'||p.label.startsWith('Adjustable')||p.role==='side')continue;
+    const length=horizontal(p)?p.heightMm:p.role==='plinth'?p.heightMm:p.widthMm,count=2*fittingsPerJoint(length);
+    fittings+=count;
+    boring.push({id:p.componentId+'/joints',panelId:p.panelId,kind:'joint',diameterMm:15,depthMm:12.5,count,note:`${count/2} cam-and-dowel fittings at each end (${Math.round(length)} mm joint).`});
+  }
+  if(fittings)purchased.push({id:'cabinet/fittings/cams',category:'fixing',label:'Cam fittings with 8 mm dowels',spec:'15 mm cam housing, connecting bolt and 8 × 30 mm dowel',quantity:fittings,unit:'set'});
+  if(backFixings)purchased.push({id:'cabinet/fittings/back',category:'fixing',label:'Back panel fixings',spec:`Screws or nails every ${BACK_FIXING_PITCH_MM} mm around the back`,quantity:backFixings,unit:'pcs'});
+}
 

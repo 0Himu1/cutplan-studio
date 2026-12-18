@@ -1,3 +1,4 @@
+import {DENSITY_KG_M3,hingeCountFor} from './construction-rules.ts';
 /** Bought-in items: glass, aluminium/timber door frames, hinges, handles, slides, tracks, rails and fixings.
  * These never become sheet parts and never reach nesting or CNC. Pure module, millimetres throughout.
  * Sizes follow common trade practice and are proposals pending supplier confirmation.
@@ -36,7 +37,12 @@ export const SLIDING={overlapMm:30,trackGapMm:6} as const;
 export const HANDLE_HEIGHT_MM=1050;
 
 /** Concealed-hinge count by leaf height (trade rule of thumb; confirm with the hinge maker). */
-export function hingeCount(heightMm:number){return heightMm<=900?2:heightMm<=1500?3:heightMm<=2000?4:5;}
+export function hingeCount(heightMm:number,weightKg=0){return hingeCountFor(heightMm,weightKg);}
+/** Leaf weight: board slab, or 5 mm glass plus its frame for glazed leaves. */
+export function leafWeightKg(leaf:{widthMm:number;heightMm:number;thicknessMm:number;doorType:DoorType}){
+  const area=leaf.widthMm*leaf.heightMm/1e6;
+  return leaf.doorType==='glass-alu'||leaf.doorType==='glass-wood'?area*5e-3*DENSITY_KG_M3.glass+2*(leaf.widthMm+leaf.heightMm)/1000*(leaf.doorType==='glass-alu'?.6:1.2):area*leaf.thicknessMm/1000*DENSITY_KG_M3.particleboard;
+}
 
 /** Glass pane cut size for a framed leaf. Returns null when the frame leaves no usable pane. */
 export function glassPane(type:'glass-alu'|'glass-wood',leafW:number,leafH:number){
@@ -60,7 +66,7 @@ export type Leaf={id:string;widthMm:number;heightMm:number;positionMm:[number,nu
 /** Hinges for one hinged leaf. Sliding leaves use rollers listed with the track. */
 export function hingeItems(leaf:Leaf):PurchasedItem[]{
   if(leaf.sliding)return [];
-  const count=hingeCount(leaf.heightMm),mount=leaf.overlay?(leaf.hingeSource==='side'?'full overlay':'half overlay'):'inset';
+  const count=hingeCount(leaf.heightMm,leafWeightKg(leaf)),mount=leaf.overlay?(leaf.hingeSource==='side'?'full overlay':'half overlay'):'inset';
   const label=leaf.doorType==='glass-alu'?'Aluminium-frame hinge':'35 mm concealed hinge, soft-close';
   return [{id:leaf.id+'/hinges',category:'hinge',label,spec:`${mount}, ${leaf.hingeSide??'auto'}-hand, leaf ${Math.round(leaf.heightMm)} mm high`,quantity:count,unit:'pcs',parentId:leaf.id}];
 }
@@ -90,9 +96,10 @@ export function handleItems(type:HandleType,front:{id:string;kind:'door'|'drawer
 }
 
 /** Drawer slide pair at the longest standard length that fits the drawer box. */
-export function slideItems(id:string,boxDepthMm:number,push:boolean):PurchasedItem[]{
+export function slideItems(id:string,boxDepthMm:number,push:boolean,system:'side-mount'|'undermount'='side-mount'):PurchasedItem[]{
   const length=Math.max(250,Math.min(600,Math.floor(boxDepthMm/50)*50));
-  return [{id:id+'/slides',category:'slide',label:push?'Drawer slides, push-to-open':'Drawer slides, soft-close',spec:`${length} mm side-mount, full extension`,quantity:1,unit:'pair',lengthMm:length,parentId:id}];
+  const kind=system==='undermount'?'undermount concealed, full extension (inside box width = opening − 42 mm)':'side-mount ball-bearing, full extension';
+  return [{id:id+'/slides',category:'slide',label:push?'Drawer slides, push-to-open':'Drawer slides, soft-close',spec:`${length} mm ${kind}`,quantity:1,unit:'pair',lengthMm:length,parentId:id}];
 }
 
 /** Wall-hung fixings for the cabinet family: steel hanging rail, adjustable hangers and anchors. */

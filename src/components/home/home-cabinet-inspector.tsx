@@ -135,10 +135,13 @@ export function CabinetInspector({ home, f, unit, onCommit }: { home: HomeData; 
     </>}
 
     {step === 'Review' && review && <>
+      {review.overall && <p className="cad-help">Overall with fronts: {formatMeasurement(review.overall.width, unit)} × {formatMeasurement(review.overall.height, unit)} × {formatMeasurement(review.overall.depth, unit)}.</p>}
       <p className="cad-help">{review.panels} board panels go to the cut list. Bought-in items:</p>
       {review.purchased.length ? <table className="home-schedule"><thead><tr><th>Item</th><th>Spec</th><th>Qty</th></tr></thead><tbody>
         {scheduleTotals(review.purchased).map((row, i) => <tr key={i}><td>{row.label}</td><td>{row.spec}{row.widthMm ? ` · ${formatMeasurement(row.widthMm, unit)} × ${formatMeasurement(row.heightMm ?? 0, unit)}` : ''}{row.totalLengthMm ? ` · ${formatMeasurement(row.totalLengthMm, unit)}` : ''}</td><td>{row.quantity} {row.unit}</td></tr>)}
       </tbody></table> : <p className="cad-help">None — board only.</p>}
+      {review.edgeBanding.length > 0 && <p className="cad-help">Edge banding: {review.edgeBanding.map(line => `${line.edges} edges, ${(line.withTrimMm / 1000).toFixed(1)} m with trim${line.thicknessMm ? ` (${line.thicknessMm} mm band)` : ''}`).join('; ')}.</p>}
+      {review.boring.length > 0 && <p className="cad-help">Drilling for review (not machine output): {review.boring.map(b => `${b.holes} ${b.kind === 'hinge-cup' ? 'hinge cups' : b.kind === 'hinge-plate' ? 'hinge plate holes' : b.kind === 'shelf-pin' ? 'shelf-pin holes' : b.kind === 'slide' ? 'slide screw holes' : 'joint fittings'}`).join(', ')}.</p>}
       {review.warnings.length > 0 && <ul className="home-hints">{review.warnings.map(w => <li key={w}>{w}</li>)}</ul>}
     </>}
 

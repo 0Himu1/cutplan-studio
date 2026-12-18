@@ -111,7 +111,7 @@ export function cabinetPreset(id:CabinetPresetId,size:PresetSize={}):FurnitureIn
       return {...shell({plinth:PLINTH,overlay:true,handle:'bar'}),compartments:[comp('main',innerW,2,[
         sec('base','shelf',{heightMm:lowH,shelfCount:1}),
         sec('drawer-row','drawer',{external:true,heightMm:150,drawers:drawers(150)}),
-        sec('display','shelf',{shelfCount:3,shelfMaterial:'glass',doorType:'glass-alu'}),
+        sec('display','shelf',{shelfCount:3,shelfMaterial:'glass',shelfLoad:'light',doorType:'glass-alu'}),
       ])]};
     }
     case 'crockery-unit':{

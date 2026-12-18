@@ -28,7 +28,9 @@ test('old fixtures and saved inputs are unchanged by P1 options',()=>{
  // Legacy doors keep their automatic hinge side (no field) and now list hinges only.
  const legacy=calculateCabinet(base);
  assert.ok(legacy.panels.filter(p=>p.role==='door').every(p=>p.hingeSide===undefined));
- assert.deepEqual(legacy.purchased.map(i=>[i.category,i.quantity]),[['hinge',3],['hinge',3]]);
+ assert.deepEqual(legacy.purchased.filter(i=>i.category==='hinge').map(i=>[i.category,i.quantity]),[['hinge',3],['hinge',3]]);
+ // The fastener schedule adds carcass cam fittings and back fixings only.
+ assert.deepEqual(legacy.purchased.filter(i=>i.category!=='hinge').map(i=>i.id),['cabinet/fittings/cams','cabinet/fittings/back']);
  for(const shape of [defaultFurniture('shoe_rack'),defaultFurniture('bookshelf'),defaultFurniture('table')])assert.deepEqual(calculateFurniture(shape).blockingErrors,[]);
  // Compartment trees saved before P1 still validate and keep their keys.
  const old=one();assert.ok(validCompartments(old.compartments));assert.deepEqual(cabinetInput(old).compartments,old.compartments);

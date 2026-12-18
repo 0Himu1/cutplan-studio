@@ -127,7 +127,11 @@ export function cabinetFront(input: FurnitureInput): FrontRect[] {
 /** Everything the inspector's Review step shows. */
 export function cabinetReview(input: FurnitureInput) {
   const calc = calculateFurniture(input);
-  return { panels: calc.panels.length, purchased: calc.purchased ?? [], warnings: calc.warnings.filter(w => !w.startsWith('Proposed construction')), errors: calc.blockingErrors.map(e => e.message) };
+  const boring = new Map<string, number>();
+  for (const op of calc.boring ?? []) boring.set(op.kind, (boring.get(op.kind) ?? 0) + op.count);
+  const proud = calc.overallMm ? calc.overallMm.depth - input.depthMm : 0;
+  return { panels: calc.panels.length, purchased: calc.purchased ?? [], warnings: [...calc.warnings.filter(w => !w.startsWith('Proposed construction')), ...(proud > .1 ? [`Fronts stand ${Math.round(proud)} mm in front of the ${Math.round(input.depthMm)} mm carcass. Keep that space clear in front of the unit.`] : [])], errors: calc.blockingErrors.map(e => e.message),
+    overall: calc.overallMm, edgeBanding: calc.edgeBanding ?? [], boring: [...boring].map(([kind, holes]) => ({ kind, holes })) };
 }
 
 export { CABINET_PRESETS };
