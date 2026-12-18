@@ -25,8 +25,8 @@ function paintDimension(canvas:HTMLCanvasElement,panel:Panel,unit:MeasurementUni
  const context=canvas.getContext('2d');if(!context)return;
  context.clearRect(0,0,768,256);context.textAlign='center';context.fillStyle='#ffffff';context.strokeStyle='#151827b3';context.lineWidth=4;context.lineJoin='round';
  const text=(value:string,y:number)=>{context.strokeText(value,384,y,720);context.fillText(value,384,y,720);};
- context.font='42px sans-serif';text(panel.label,unit==='in'?50:82);context.font='bold 56px sans-serif';
- if(unit==='in'){text(`W ${formatMeasurement(panel.widthMm,unit)}`,128);text(`H ${formatMeasurement(panel.heightMm,unit)}`,206);}else text(`${Number(panel.widthMm.toFixed(2))} × ${Number(panel.heightMm.toFixed(2))} mm`,170);
+ context.font='42px sans-serif';text(panel.label,unit!=='mm'?50:82);context.font='bold 56px sans-serif';
+ if(unit!=='mm'){text(`W ${formatMeasurement(panel.widthMm,unit)}`,128);text(`H ${formatMeasurement(panel.heightMm,unit)}`,206);}else text(`${Number(panel.widthMm.toFixed(2))} × ${Number(panel.heightMm.toFixed(2))} mm`,170);
 }
 
 export function CabinetViewport({onPanelContext,axes,input,selected,onSelect,catalog,embedded=false,cameraCommand,onUnavailable,memory,exploded,doorsOpen=false,showDimensions=false,xray=false,hideDoors=false,hideBack=false}:{onPanelContext?:(id:string,position:{x:number;y:number})=>void;hideDoors?:boolean;hideBack?:boolean;axes?:RefObject<GizmoAxes>;doorsOpen?:boolean;showDimensions?:boolean;xray?:boolean;memory?:RefObject<{position:number[];target:number[]}|null>;exploded?:boolean;embedded?:boolean;cameraCommand?:{view:string;serial:number;zoom:number};onUnavailable?:()=>void;input:CabinetInput;selected:string;onSelect:(id:string)=>void;catalog:MaterialCatalog}) {

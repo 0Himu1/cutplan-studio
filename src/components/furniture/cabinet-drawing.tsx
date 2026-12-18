@@ -26,7 +26,7 @@ export function CabinetDrawing({input,view,selected,onSelect,zoom=1}:{input:Cabi
       <g aria-label="Internal dimensions" fill="currentColor" stroke="var(--bg-elevated)" strokeWidth="3" paintOrder="stroke" strokeLinejoin="round" fontSize="10" textAnchor="middle" pointerEvents="none">
         {view!=='right'&&compartments.map((comp,index)=><g key={comp.id} aria-label={`Compartment ${index+1} clear width ${measure(comp.widthMm)}`}>
           <path d={`M${comp.x*scale} ${height+10}v8h${comp.widthMm*scale}v-8`} fill="none" stroke="currentColor" strokeWidth=".7"/>
-          <text x={(comp.x+comp.widthMm/2)*scale} y={height+31} fontSize={Math.min(10,comp.widthMm*scale/(unit==='in'?15:10))}>C{index+1} · W {measure(comp.widthMm)}</text>
+          <text x={(comp.x+comp.widthMm/2)*scale} y={height+31} fontSize={Math.min(10,comp.widthMm*scale/(unit==='mm'?10:15))}>C{index+1} · W {measure(comp.widthMm)}</text>
         </g>)}
         {view==='front'&&sections.map(section=><g key={section.id} aria-label={`${section.label}: clear width ${measure(section.widthMm)}, height ${measure(section.heightMm)}`}>
           <rect x={section.x*scale} y={(vertical-section.y-section.heightMm)*scale} width={section.widthMm*scale} height={section.heightMm*scale} stroke="var(--diagram-stroke)" strokeWidth=".6" strokeDasharray="3 3" fill="none"/>

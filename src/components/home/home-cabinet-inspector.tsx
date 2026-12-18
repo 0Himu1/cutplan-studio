@@ -1,0 +1,159 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { Check, RotateCcw, TriangleAlert } from 'lucide-react';
+import { MeasurementInput } from '@/components/measurement/measurement-input';
+import { CabinetConfig } from '@/components/furniture/cabinet-config';
+import { CATALOG, catalogItem, reconcile } from '@/lib/home/catalog';
+import { DOOR_STYLES, HANDLES, cabinetFront, cabinetHints, cabinetReview, isCabinetProduct, layoutsFor, presetIdOf, syncCabinet, type DoorStyle, type HandleStyle } from '@/lib/home/cabinetry';
+import { cabinetPreset, presetById, type CabinetPresetId } from '@/lib/furniture/presets';
+import { scheduleTotals } from '@/lib/furniture/purchased';
+import { updateElement, wallClearances } from '@/lib/home/geometry';
+import { homeData, type Furniture, type HomeData } from '@/lib/home/model';
+import { layoutWarnings } from '@/lib/home/clearances';
+import { nextTag } from '@/lib/home/placement';
+import type { FurnitureInput } from '@/lib/furniture/families';
+import { formatMeasurement, measurementNumber, type MeasurementUnit } from '@/lib/measurement';
+
+const STEPS = ['Type', 'Size', 'Doors', 'Review', 'Advanced'] as const;
+type Step = typeof STEPS[number];
+
+/** Front elevation of a cabinet: carcass, fronts, glass and rods, scaled to fit. */
+export function CabinetFrontView({ input, height = 150, labels = false, unit = 'mm' }: { input: FurnitureInput; height?: number; labels?: boolean; unit?: MeasurementUnit }) {
+  const rects = cabinetFront(input), w = input.widthMm, h = input.heightMm, pad = Math.max(w, h) * (labels ? 0.14 : 0.04);
+  const fill = { body: 'var(--home-furniture-soft)', back: 'var(--bg-elevated)', front: 'var(--home-cab-front)', glass: 'var(--home-cab-glass)', rod: 'var(--home-furniture-ink)' } as const;
+  const stroke = Math.max(w, h) / 220, text = Math.max(w, h) / 22;
+  return <svg className="home-cabinet-front" viewBox={`${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}`} style={{ height }} role="img" aria-label={`Front view, ${Math.round(w)} × ${Math.round(h)} mm`}>
+    <g transform={`translate(0 ${h}) scale(1 -1)`}>
+      {rects.map((r, i) => <rect key={i} x={r.x} y={r.y} width={Math.max(1, r.w)} height={Math.max(1, r.h)} fill={fill[r.role]} stroke="var(--home-furniture-ink)" strokeWidth={r.role === 'rod' ? 0 : stroke} opacity={r.role === 'glass' ? 0.85 : 1} />)}
+    </g>
+    {labels && <g fill="var(--text-muted)" fontSize={text} textAnchor="middle">
+      <text x={w / 2} y={h + pad * 0.7}>{formatMeasurement(w, unit)}</text>
+      <text x={-pad * 0.5} y={h / 2} transform={`rotate(-90 ${-pad * 0.5} ${h / 2})`}>{formatMeasurement(h, unit)}</text>
+    </g>}
+  </svg>;
+}
+
+function Length({ label, mm, onCommit }: { label: string; mm: number; onCommit: (mm: number) => void }) {
+  const [raw, setRaw] = useState<string | null>(null);
+  const commit = () => { if (raw === null) return; const next = measurementNumber(raw); setRaw(null); if (Number.isFinite(next) && next !== mm) onCommit(next); };
+  return <div onBlur={commit} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }}><MeasurementInput label={label} value={raw ?? String(Math.round(mm * 10) / 10)} onChange={setRaw} /></div>;
+}
+
+/** Step-by-step guide for a cabinet placed in the home; every step starts from working defaults. */
+export function CabinetInspector({ home, f, unit, onCommit }: { home: HomeData; f: Furniture; unit: MeasurementUnit; onCommit: (next: HomeData) => void }) {
+  const [step, setStep] = useState<Step>('Type');
+  const [errors, setErrors] = useState<string[]>([]);
+  const [draft, setDraft] = useState<FurnitureInput | null>(null);
+  const item = catalogItem(f.product), presetId = presetIdOf(f.product), preset = presetById(presetId);
+  const review = useMemo(() => f.cabinet ? cabinetReview(f.cabinet) : null, [f.cabinet]);
+  const warnings = useMemo(() => layoutWarnings(home).filter(w => w.id === f.id), [home, f.id]);
+  if (!item || !preset || !f.cabinet) return <p className="cad-help">This cabinet is not in the catalog.</p>;
+  const custom = f.params.custom === 'yes';
+  const hasDoors = (f.cabinet.compartments ?? []).some(c => c.doorCount > 0) || f.cabinet.doorCount > 0;
+  const hints = cabinetHints(presetId, f.cabinet);
+
+  /** Apply a change; blocking engine errors keep the previous design and explain why. */
+  const change = (next: Furniture) => {
+    const synced = syncCabinet(next);
+    if (synced.errors.length) { setErrors(synced.errors); return; }
+    const result = updateElement(home, synced.item);
+    if (!homeData(result)) { setErrors(['That size is outside what this cabinet allows.']); return; }
+    setErrors([]);
+    onCommit(result);
+  };
+  const size = (patch: Partial<Pick<Furniture, 'width' | 'height' | 'depth' | 'elevation'>>) => change(reconcile(item, { ...f, ...patch }, 'size'));
+  const option = (key: string, value: string) => {
+    // Sliding needs paired doors: hop to the sliding layout of the same product when there is one.
+    const slidingLayout = layoutsFor(presetId).find(id => id.endsWith('-sliding'));
+    if (key === 'doorKind' && value === 'sliding' && slidingLayout && slidingLayout !== presetId && !(f.cabinet?.compartments ?? []).some(c => c.doorCount === 2)) { switchLayout(slidingLayout); return; }
+    change({ ...f, params: { ...f.params, [key]: value } });
+  };
+  const switchLayout = (id: CabinetPresetId) => {
+    const target = CATALOG.find(entry => entry.cabinet === id);
+    if (!target || id === presetId) return;
+    const tag = target.tagPrefix === item.tagPrefix ? f.tag : nextTag(home, target.tagPrefix);
+    change(reconcile(target, { ...f, product: target.id, tag, params: { ...f.params, custom: 'no', doorKind: 'preset' } }, 'size'));
+  };
+  const fitWall = () => {
+    const side = wallClearances(home, f), room = side.left.distance + side.right.distance + f.width;
+    if (Number.isFinite(room)) size({ width: Math.min(room, item.limits.width.max) });
+  };
+
+  return <div className="home-inspector home-cabinet">
+    <div className="home-cabinet-preview">
+      <CabinetFrontView input={f.cabinet} labels unit={unit} />
+      <p>{preset.label}{custom ? ' · custom layout' : ''} · made in our workshop</p>
+    </div>
+    <nav className="home-steps" aria-label="Cabinet steps">
+      {STEPS.map((name, i) => <button key={name} type="button" aria-current={step === name ? 'step' : undefined} onClick={() => setStep(name)}><span>{i + 1}</span>{name}</button>)}
+    </nav>
+    {warnings.length > 0 && <ul className="home-warnings" aria-label="Layout warnings">{warnings.map((w, i) => <li key={i}><TriangleAlert size={13} aria-hidden="true" />{w.message}</li>)}</ul>}
+
+    {step === 'Type' && <>
+      <p className="cad-help">What is this cabinet for? Each layout starts with sensible sizes and inside fittings.</p>
+      <div className="home-layout-cards">
+        {layoutsFor(presetId).map(id => { const p = presetById(id)!; return <button key={id} type="button" className="home-layout-card" aria-pressed={id === presetId} onClick={() => switchLayout(id)}>
+          <CabinetFrontView input={cabinetPreset(id)} height={86} /><strong>{p.label}</strong><small>{p.description}</small>{id === presetId && <Check size={14} className="home-layout-check" aria-hidden="true" />}
+        </button>; })}
+      </div>
+      <details className="home-other-cabinets"><summary>Change to a different cabinet</summary>
+        <div className="home-chip-row">{CATALOG.filter(entry => entry.cabinet && !layoutsFor(presetId).includes(entry.cabinet)).map(entry => <button key={entry.id} type="button" onClick={() => switchLayout(entry.cabinet!)}>{entry.label}</button>)}</div>
+      </details>
+    </>}
+
+    {step === 'Size' && <>
+      <p className="cad-help">Sizes are checked against what this cabinet can be built at. Type any unit, e.g. 1.2m or 4&apos; 6&quot;.</p>
+      <fieldset className="cad-fields">
+        <Length label="Width" mm={f.width} onCommit={width => size({ width })} />
+        <Length label="Height" mm={f.height} onCommit={height => size({ height })} />
+        <Length label="Depth" mm={f.depth} onCommit={depth => size({ depth })} />
+        {item.liftable && <Length label="Height above floor" mm={f.elevation} onCommit={elevation => size({ elevation })} />}
+        <p className="cad-readonly">Allowed: W {formatMeasurement(item.limits.width.min, unit)}–{formatMeasurement(item.limits.width.max, unit)} · H {formatMeasurement(item.limits.height.min, unit)}–{formatMeasurement(item.limits.height.max, unit)} · D {formatMeasurement(item.limits.depth.min, unit)}–{formatMeasurement(item.limits.depth.max, unit)}</p>
+      </fieldset>
+      {f.anchor && <div className="cad-dialog-actions"><button type="button" onClick={fitWall}>Fit to the free wall width</button></div>}
+      {hints.length > 0 && <ul className="home-hints">{hints.map(hint => <li key={hint}>{hint}</li>)}</ul>}
+    </>}
+
+    {step === 'Doors' && <>
+      {!hasDoors && <p className="cad-help">This layout is open-fronted. Pick a layout with doors in step 1 to add doors.</p>}
+      {hasDoors && <>
+        <fieldset className="home-choice-list" aria-label="Door style">
+          {DOOR_STYLES.map(style => <label key={style.value} className="home-choice"><input type="radio" name={`doors-${f.id}`} checked={(f.params.doors ?? 'preset') === style.value} onChange={() => option('doors', style.value as DoorStyle)} /><span><strong>{style.label}</strong><small>{style.hint}</small></span></label>)}
+        </fieldset>
+        <div className="home-segment" role="group" aria-label="How the doors open">
+          {(['preset', 'hinged', 'sliding'] as const).map(kind => <button key={kind} type="button" aria-pressed={(f.params.doorKind ?? 'preset') === kind} onClick={() => option('doorKind', kind)}>{kind === 'preset' ? 'As designed' : kind === 'hinged' ? 'Hinged' : 'Sliding'}</button>)}
+        </div>
+        <div className="home-segment" role="group" aria-label="Hinge side">
+          {(['auto', 'left', 'right'] as const).map(side => <button key={side} type="button" aria-pressed={(f.params.hinge ?? 'auto') === side} onClick={() => option('hinge', side)}>{side === 'auto' ? 'Hinges: automatic' : `Hinges on the ${side}`}</button>)}
+        </div>
+        <div className="home-chip-row" role="group" aria-label="Handles">
+          <span>Handles</span>{HANDLES.map(handle => <button key={handle.value} type="button" aria-pressed={(f.params.handle ?? 'preset') === handle.value} onClick={() => option('handle', handle.value as HandleStyle)}>{handle.label}</button>)}
+        </div>
+        <p className="cad-help">Glass doors and glass shelves are bought in and listed in the glass &amp; hardware schedule; the cabinet body still goes to the CNC.</p>
+      </>}
+    </>}
+
+    {step === 'Review' && review && <>
+      <p className="cad-help">{review.panels} board panels go to the cut list. Bought-in items:</p>
+      {review.purchased.length ? <table className="home-schedule"><thead><tr><th>Item</th><th>Spec</th><th>Qty</th></tr></thead><tbody>
+        {scheduleTotals(review.purchased).map((row, i) => <tr key={i}><td>{row.label}</td><td>{row.spec}{row.widthMm ? ` · ${formatMeasurement(row.widthMm, unit)} × ${formatMeasurement(row.heightMm ?? 0, unit)}` : ''}{row.totalLengthMm ? ` · ${formatMeasurement(row.totalLengthMm, unit)}` : ''}</td><td>{row.quantity} {row.unit}</td></tr>)}
+      </tbody></table> : <p className="cad-help">None — board only.</p>}
+      {review.warnings.length > 0 && <ul className="home-hints">{review.warnings.map(w => <li key={w}>{w}</li>)}</ul>}
+    </>}
+
+    {step === 'Advanced' && <>
+      <p className="cad-help">Edit compartments, shelves, hanging and drawers directly. Saving here keeps your layout as a custom design; resizing later keeps it.</p>
+      {custom && <div className="cad-dialog-actions"><button type="button" onClick={() => change({ ...f, params: { ...f.params, custom: 'no' } })}><RotateCcw size={14} />Back to the designed layout</button></div>}
+      {isCabinetProduct(f.product) && <CabinetConfig input={draft ?? f.cabinet} disabled={false} onChange={value => setDraft(value as FurnitureInput)}
+        onCancel={() => setDraft(null)}
+        onApply={() => {
+          if (!draft) return;
+          setDraft(null);
+          change({ ...f, width: draft.widthMm, height: draft.heightMm, depth: draft.depthMm, ...(item.liftable && draft.elevationMm !== undefined ? { elevation: draft.elevationMm } : {}), cabinet: draft, params: { ...f.params, custom: 'yes' } });
+        }} />}
+    </>}
+
+    {errors.length > 0 && <div role="alert" className="cad-error">{errors.map(e => <p key={e}>{e}</p>)}</div>}
+  </div>;
+}

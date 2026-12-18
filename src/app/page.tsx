@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type {Metadata} from 'next';
 import {ArrowDown,ArrowUpRight,ArrowRight,DoorOpen,Footprints,BookOpen,Table2,Ruler,Box,Layers} from 'lucide-react';
 import {RecentDrafts} from '@/components/drafts/project-dashboard';
+import {HomeProjects} from '@/components/home/home-cards';
 import {Blueprint} from '@/components/marketing/blueprint';
 import {LandingMotion} from '@/components/marketing/landing-motion';
 
@@ -27,6 +28,7 @@ export default function Home(){return <LandingMotion><div className="mx-auto max
   </div>
   <div className="min-w-0"><Blueprint/></div>
  </section>
+ <div className="mt-[38px]"><HomeProjects limit={3} heading="Recent homes"/></div>
  <RecentDrafts/>
  <section className="border-t border-[var(--border)] py-12 lg:py-16" aria-labelledby="family-title">
   <div data-scroll-reveal className="mb-9 flex flex-wrap items-end justify-between gap-4"><div><p className="mb-3 text-[10px] uppercase tracking-[.18em] text-accent-ink">Find your starting point</p><h2 id="family-title" className="text-2xl font-medium tracking-[-.035em] sm:text-3xl">Make room for what matters.</h2></div><p className="text-xs text-muted">Four ways to make it yours.</p></div>

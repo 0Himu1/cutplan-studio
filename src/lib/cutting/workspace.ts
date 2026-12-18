@@ -67,8 +67,10 @@ export function validateOperations(pocket:PocketEngraving|undefined,notches:Notc
  if((notches?.length??0)>4)throw new Error('At most four corner notches per panel.');
  for(const n of notches??[])if(!['top-left','top-right','bottom-left','bottom-right'].includes(n.side)||!finite(n.width,tool,w/2)||!finite(n.height,tool,h/2))throw new Error('Notch must fit within half the panel width and height.');
 }
-export function partsCsv(parts:JobPart[],unit:'mm'|'in'){
- const scale=unit==='in'?25.4:1,escape=(v:string)=>'"'+(/^[=+@\t\r-]/.test(v)?"'":'')+v.replaceAll('"','""')+'"';
+/** Panel list for cutting software. Imperial units export decimal inches; metric exports the chosen unit. */
+export function partsCsv(parts:JobPart[],displayUnit:'mm'|'cm'|'m'|'inch'|'ft'|'in'){
+ const unit=displayUnit==='inch'||displayUnit==='ft'?'in':displayUnit;
+ const scale=unit==='in'?25.4:unit==='cm'?10:unit==='m'?1000:1,escape=(v:string)=>'"'+(/^[=+@\t\r-]/.test(v)?"'":'')+v.replaceAll('"','""')+'"';
  return `Name,Type,Width (${unit}),Height (${unit}),Quantity,Material,Thickness (mm),Corner notches (mm)\n`+parts.map(p=>[escape(p.name),'Panel',p.width/scale,p.height/scale,p.quantity,escape(p.category),p.thickness,escape((p.notches??[]).map(n=>`${n.side}: ${Number(n.width.toFixed(4))} x ${Number(n.height.toFixed(4))}`).join('; '))].join(',')).join('\n');
 }
 export type {Circle,Notch,PocketEngraving,GCodeAlgorithm,PackingAlgorithm};

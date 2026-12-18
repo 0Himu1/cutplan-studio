@@ -3,6 +3,7 @@ import { calculateCabinet, type CabinetInput, type Panel } from './cabinet.ts';
 import { furnitureInput, type FurnitureInput } from './families.ts';
 import { CABINET_FIXTURES } from './cabinet-fixtures.ts';
 import {cabinetExtras} from './compartments.ts';
+import { historyOf, pushHistory, redoHistory, undoHistory, type HistoryOf } from '../history.ts';
 
 export const DEFAULT_CABINET: CabinetInput = { ...CABINET_FIXTURES[0].input };
 export type Unit = 'mm' | 'in';
@@ -16,21 +17,15 @@ export function cabinetInput(value: unknown): CabinetInput | null {
   return {...Object.fromEntries(Object.keys(DEFAULT_CABINET).map(key => [key, record[key as keyof CabinetInput]])),...cabinetExtras(record),...(record.panelOverrides?{panelOverrides:parseOverrides(record.panelOverrides)!}:{})} as CabinetInput;
 }
 export const configurationKey = (input: FurnitureInput) => JSON.stringify(furnitureInput(input));
-export type History = { past: FurnitureInput[]; present: FurnitureInput; future: FurnitureInput[] };
-export const initialHistory = (input: FurnitureInput): History => ({ past: [], present: { ...input }, future: [] });
+export type History = HistoryOf<FurnitureInput>;
+export const initialHistory = (input: FurnitureInput): History => historyOf({ ...input });
 export function edit(history: History, input: FurnitureInput): History {
   const valid = furnitureInput(input);
-  if (!valid || configurationKey(valid) === configurationKey(history.present)) return history;
-  return { past: [...history.past, history.present].slice(-100), present: valid, future: [] };
+  if (!valid) return history;
+  return pushHistory(history, valid, configurationKey);
 }
-export function undo(history: History): History {
-  if (!history.past.length) return history;
-  return { past: history.past.slice(0,-1), present: history.past.at(-1)!, future: [history.present, ...history.future].slice(0,100) };
-}
-export function redo(history: History): History {
-  if (!history.future.length) return history;
-  return { past: [...history.past, history.present].slice(-100), present: history.future[0], future: history.future.slice(1) };
-}
+export const undo = (history: History): History => undoHistory(history);
+export const redo = (history: History): History => redoHistory(history);
 
 /** Project all eight transformed vertices; front/floor and future 3D share physical poses. */
 export function panelBounds(panel: Panel): { min: [number,number,number]; max: [number,number,number] } {

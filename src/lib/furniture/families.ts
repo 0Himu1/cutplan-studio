@@ -67,7 +67,11 @@ export function calculateFurniture(value:unknown):Calculation {
     const shelves=panels.filter(panel=>['bottom','shelf','top'].includes(panel.role)).sort((a,b)=>a.pose.positionMm[1]-b.pose.positionMm[1]);
     for(let i=1;i<shelves.length;i++)if(shelves[i].pose.positionMm[1]-shelves[i-1].pose.positionMm[1]-(shelves[i].thicknessMm+shelves[i-1].thicknessMm)/2<50)error('shelfCount','Shelf positions must leave at least 50 mm clear openings.');
   }
-  if(!result.blockingErrors.length)result.panels=panels;
+  if(!result.blockingErrors.length){
+    result.panels=panels;
+    const rename=(id:string)=>id.replace('cabinet/',family+'/');
+    if(calculated.purchased?.length)result.purchased=calculated.purchased.map(item=>({...item,id:rename(item.id),...(item.parentId?{parentId:rename(item.parentId)}:{})}));
+  }
   return result;
 }
 

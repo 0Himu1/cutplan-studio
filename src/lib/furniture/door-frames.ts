@@ -2,9 +2,15 @@ import type {CabinetCompartment} from './compartments.ts';
 import {allocateHeight} from './cabinet-allocation.ts';
 export const DOOR_FRAME_DEPTH_MM=76.2;
 export type DoorSpan={bottom:number;top:number};
+/** Door leaves actually fitted; `doorType: 'none'` keeps a saved count but removes the fronts. */
+export const doorLeaves=(comp:CabinetCompartment)=>comp.doorType==='none'?0:comp.doorCount;
+/** Hinged leaves need hinge booking (frames, hinge drilling); sliding leaves run on tracks. */
+export const hingedLeaves=(comp:CabinetCompartment)=>comp.doorKind==='sliding'?0:doorLeaves(comp);
+/** Hinge side of a single hinged leaf: the saved choice, else the legacy automatic side. */
+export const singleHingeSide=(comp:CabinetCompartment,index:number,count:number):'left'|'right'=>comp.hingeSide??(index===count-1?'right':'left');
 /** Continuous door coverage, excluding external drawer allocations and their separators. */
 export function compartmentDoorSpans(comp:CabinetCompartment,y:number,h:number,t:number,g:number,low=y,high=y+h):DoorSpan[]{
- if(!comp.doorCount)return [];
+ if(!doorLeaves(comp))return [];
  const allocation=allocateHeight(comp.sections.map(s=>s.heightMm),h,t);
  if(!allocation.valid)return [];
  let sy=y+allocation.empty,bottom=low;const spans:DoorSpan[]=[];
@@ -22,9 +28,9 @@ export function compartmentDoorSpans(comp:CabinetCompartment,y:number,h:number,t
 }
 /** Legacy hinge booking: an occupied shared partition gets one parallel body-board strip. */
 export function doorFrameLayout(comps:CabinetCompartment[],height:number,t:number,g:number){
- const active=comps.map(comp=>compartmentDoorSpans(comp,0,height,t,g).length>0);
- const left=comps.map((comp,i)=>active[i]&&(comp.doorCount===2||i<comps.length-1));
- const right=comps.map((comp,i)=>active[i]&&(comp.doorCount===2||i===comps.length-1));
+ const active=comps.map(comp=>hingedLeaves(comp)>0&&compartmentDoorSpans(comp,0,height,t,g).length>0);
+ const left=comps.map((comp,i)=>active[i]&&(hingedLeaves(comp)===2||singleHingeSide(comp,i,comps.length)==='left'));
+ const right=comps.map((comp,i)=>active[i]&&(hingedLeaves(comp)===2||singleHingeSide(comp,i,comps.length)==='right'));
  return comps.map((_,i)=>({
   leftFrame:i>0&&left[i]&&right[i-1],
   rightFrame:i+1<comps.length&&right[i]&&left[i+1],

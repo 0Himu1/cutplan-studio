@@ -6,6 +6,8 @@ Customer furniture configuration and flat-pack ordering for Dhaka. The project i
 
 The 22 planned software/review increments are implemented. Launch remains **NOT READY** pending approvals and activation in the [current handoff](docs/delivery/HANDOFF.md). Latest work: [guided cabinet configuration](docs/delivery/guided-cabinet-followup.md) and the [cutting workspace](docs/delivery/cutting-workspace-followup.md).
 
+**Home floor layout:** projects can now be whole homes. New project → Home opens an empty CAD canvas for walls, doors, windows, columns, beams and balconies, with room detection, a 3D dollhouse and a walk-through. Homes are saved on the browser only, with no database schema yet. Existing cabinet drafts are listed as furniture items. See [the design record](docs/design/home-floor-layout.md).
+
 Local source-snapshot ZIP files, generated review artifacts and credentials are excluded from Git. Documentation backup records remain in `project-records/`.
 
 ## Start locally

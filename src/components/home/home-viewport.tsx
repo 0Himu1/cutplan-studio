@@ -1,0 +1,260 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { useTheme } from 'next-themes';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from 'lucide-react';
+import { homeBounds } from '@/lib/home/geometry';
+import { meshPlan } from '@/lib/home/mesh-plan';
+import type { HomeData, Vec } from '@/lib/home/model';
+import type { Room } from '@/lib/home/rooms';
+import { BODY_RADIUS, EYE_HEIGHT, obstacles, resolveMove } from '@/lib/home/walk';
+import { buildHomeGroup, disposeObject, HOME_PALETTES, type Mover } from './home-scene';
+import { advancePresentation } from '@/lib/furniture/presentation';
+import type { ViewCommand } from './home-plan';
+
+const CUT_HEIGHT = 1200;
+const WALK_SPEED = 1400; // mm/s
+
+type Props = {
+  home: HomeData; rooms: Room[]; mode: 'orbit' | 'walk'; cutaway: boolean; bright: boolean; openAll: boolean;
+  selectedId: string | null; walkStart: Vec | null; viewCommand: ViewCommand;
+  onSelect: (id: string | null) => void; onUnavailable: () => void;
+};
+
+/** 3D dollhouse (orbit) and first-person walk view of the home. */
+export function HomeViewport({ home, rooms, mode, cutaway, bright, openAll, selectedId, walkStart, viewCommand, onSelect, onUnavailable }: Props) {
+  const host = useRef<HTMLDivElement>(null);
+  const { resolvedTheme } = useTheme();
+  const palette = HOME_PALETTES[resolvedTheme === 'light' ? 'light' : 'dark'];
+  const [failed, setFailed] = useState(false);
+  const runtime = useRef<{
+    renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; controls: OrbitControls;
+    sun: THREE.DirectionalLight; hemi: THREE.HemisphereLight; ground: THREE.Mesh; content: THREE.Group | null;
+    keys: Set<string>; look: { yaw: number; pitch: number }; mode: 'orbit' | 'walk'; solids: ReturnType<typeof obstacles>;
+    movers: Mover[]; progress: Map<string, number>; overrides: Map<string, boolean>; openAll: boolean;
+  } | null>(null);
+  const onSelectRef = useRef(onSelect), onUnavailableRef = useRef(onUnavailable);
+  useEffect(() => { onSelectRef.current = onSelect; onUnavailableRef.current = onUnavailable; }, [onSelect, onUnavailable]);
+
+  const primitives = useMemo(() => meshPlan(home, rooms, { cut: mode === 'orbit' && cutaway ? CUT_HEIGHT : undefined }), [home, rooms, mode, cutaway]);
+  const bounds = useMemo(() => homeBounds(home), [home]);
+
+  // Renderer, camera, controls and the animation loop live for the component's lifetime.
+  useEffect(() => {
+    const element = host.current;
+    if (!element || failed) return;
+    let renderer: THREE.WebGLRenderer;
+    try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false }); }
+    catch { window.setTimeout(() => { setFailed(true); onUnavailableRef.current(); }); return; }
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    element.appendChild(renderer.domElement);
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(40, 1, 10, 400_000);
+    camera.position.set(9000, 11000, 14000);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.maxPolarAngle = Math.PI / 2 - 0.05;
+    controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x8a8f99, 1.6);
+    const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0005;
+    scene.add(hemi, sun, sun.target, new THREE.AmbientLight(0xffffff, 0.25));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 1 }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+    const state = { renderer, scene, camera, controls, sun, hemi, ground, content: null as THREE.Group | null, keys: new Set<string>(), look: { yaw: 0, pitch: 0 }, mode: 'orbit' as 'orbit' | 'walk', solids: [] as ReturnType<typeof obstacles>, movers: [] as Mover[], progress: new Map<string, number>(), overrides: new Map<string, boolean>(), openAll: false };
+    runtime.current = state;
+
+    const resize = () => {
+      const { width, height } = element.getBoundingClientRect();
+      renderer.setSize(Math.max(1, width), Math.max(1, height), false);
+      camera.aspect = Math.max(1, width) / Math.max(1, height);
+      camera.updateProjectionMatrix();
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(element);
+    resize();
+
+    renderer.domElement.addEventListener('webglcontextlost', () => { setFailed(true); onUnavailableRef.current(); });
+
+    // Picking (orbit) and drag-to-look (walk).
+    let down: { x: number; y: number; yaw: number; pitch: number } | null = null;
+    const pointerDown = (event: PointerEvent) => { down = { x: event.clientX, y: event.clientY, yaw: state.look.yaw, pitch: state.look.pitch }; if (state.mode === 'walk') renderer.domElement.setPointerCapture(event.pointerId); };
+    const pointerMove = (event: PointerEvent) => {
+      if (state.mode !== 'walk' || !down || !(event.buttons & 1)) return;
+      state.look.yaw = down.yaw - (event.clientX - down.x) * 0.004;
+      state.look.pitch = Math.max(-1.2, Math.min(1.2, down.pitch - (event.clientY - down.y) * 0.004));
+    };
+    const pick = (event: MouseEvent) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1), camera);
+      // Recursive: door leaves and sashes sit inside animation holders.
+      return state.content ? ray.intersectObjects(state.content.children, true)[0]?.object.userData.elementId as string | undefined : undefined;
+    };
+    /** Open or close one door/window, independently of the global toggle. */
+    const toggleOpening = (id: string | undefined) => {
+      if (!id || !state.movers.some(mover => mover.elementId === id)) return false;
+      state.overrides.set(id, !(state.overrides.get(id) ?? state.openAll));
+      return true;
+    };
+    const pointerUp = (event: PointerEvent) => {
+      const start = down;
+      down = null;
+      if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5 || event.button !== 0) return;
+      const id = pick(event);
+      if (state.mode === 'walk') { toggleOpening(id); return; }
+      onSelectRef.current(id ?? null);
+    };
+    const doubleClick = (event: MouseEvent) => { if (state.mode === 'orbit') toggleOpening(pick(event)); };
+    renderer.domElement.addEventListener('pointerdown', pointerDown);
+    renderer.domElement.addEventListener('pointermove', pointerMove);
+    renderer.domElement.addEventListener('pointerup', pointerUp);
+    renderer.domElement.addEventListener('dblclick', doubleClick);
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+    const keyDown = (event: KeyboardEvent) => {
+      if (state.mode !== 'walk' || (event.target as HTMLElement)?.closest?.('input,select,textarea')) return;
+      const key = event.key.toLowerCase();
+      if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift'].includes(key)) { state.keys.add(key); if (key.startsWith('arrow')) event.preventDefault(); }
+    };
+    const keyUp = (event: KeyboardEvent) => state.keys.delete(event.key.toLowerCase());
+    const blur = () => state.keys.clear();
+    window.addEventListener('keydown', keyDown);
+    window.addEventListener('keyup', keyUp);
+    window.addEventListener('blur', blur);
+
+    const clock = new THREE.Clock();
+    renderer.setAnimationLoop(() => {
+      const dt = Math.min(0.05, clock.getDelta());
+      if (state.mode === 'walk') {
+        const k = state.keys, forward = (k.has('w') || k.has('arrowup') ? 1 : 0) - (k.has('s') || k.has('arrowdown') ? 1 : 0);
+        const strafe = (k.has('d') ? 1 : 0) - (k.has('a') ? 1 : 0), turn = (k.has('arrowleft') ? 1 : 0) - (k.has('arrowright') ? 1 : 0);
+        state.look.yaw += turn * dt * 1.6;
+        if (forward || strafe) {
+          const speed = WALK_SPEED * (k.has('shift') ? 2 : 1) * dt, yaw = state.look.yaw;
+          // Camera looks along -z at yaw 0; plan y maps to world z.
+          const dx = (-Math.sin(yaw) * forward + Math.cos(yaw) * strafe) * speed, dz = (-Math.cos(yaw) * forward - Math.sin(yaw) * strafe) * speed;
+          const next = resolveMove({ x: camera.position.x, y: camera.position.z }, { x: dx, y: dz }, state.solids, BODY_RADIUS);
+          camera.position.x = next.x; camera.position.z = next.y;
+        }
+        camera.position.y = EYE_HEIGHT;
+        camera.rotation.set(state.look.pitch, state.look.yaw, 0, 'YXZ');
+      } else controls.update();
+      // Ease every door/window towards its target; reduced motion snaps straight there.
+      let open = 0;
+      for (const id of new Set(state.movers.map(mover => mover.elementId))) {
+        const target = (state.overrides.get(id) ?? state.openAll) ? 1 : 0, current = state.progress.get(id) ?? target;
+        const next = advancePresentation(current, target, dt * 0.6, reducedMotion.matches);
+        state.progress.set(id, next);
+        if (next > 0.5) open++;
+      }
+      for (const mover of state.movers) mover.pose(state.progress.get(mover.elementId) ?? 0);
+      if (element.dataset.openCount !== String(open)) element.dataset.openCount = String(open);
+      renderer.render(scene, camera);
+    });
+
+    return () => {
+      renderer.setAnimationLoop(null);
+      observer.disconnect();
+      renderer.domElement.removeEventListener('pointerdown', pointerDown);
+      renderer.domElement.removeEventListener('pointermove', pointerMove);
+      renderer.domElement.removeEventListener('pointerup', pointerUp);
+      renderer.domElement.removeEventListener('dblclick', doubleClick);
+      window.removeEventListener('keydown', keyDown);
+      window.removeEventListener('keyup', keyUp);
+      window.removeEventListener('blur', blur);
+      controls.dispose();
+      disposeObject(scene);
+      renderer.dispose();
+      renderer.domElement.remove();
+      runtime.current = null;
+    };
+  }, [failed]);
+
+  // Rebuild the model whenever the plan, theme or selection changes.
+  useEffect(() => {
+    const state = runtime.current;
+    if (!state) return;
+    if (state.content) { state.scene.remove(state.content); disposeObject(state.content); }
+    const built = buildHomeGroup(primitives, palette, selectedId);
+    state.content = built.group;
+    state.movers = built.movers;
+    // Keep progress for existing openings so rebuilds do not restart animations; pose immediately.
+    for (const mover of built.movers) mover.pose(state.progress.get(mover.elementId) ?? ((state.overrides.get(mover.elementId) ?? state.openAll) ? 1 : 0));
+    state.scene.add(state.content);
+    state.scene.background = new THREE.Color(palette.background);
+    (state.ground.material as THREE.MeshStandardMaterial).color.set(palette.ground);
+    state.hemi.intensity = bright ? 1.9 : 1.1;
+    state.sun.intensity = bright ? 2.4 : 1.4;
+    state.solids = obstacles(home);
+    const span = bounds ? Math.max(bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y, 6000) : 12_000;
+    const cx = bounds ? (bounds.min.x + bounds.max.x) / 2 : 5000, cz = bounds ? (bounds.min.y + bounds.max.y) / 2 : 4000;
+    state.ground.scale.set(span * 6, span * 6, 1);
+    state.ground.position.set(cx, -Math.max(20, home.level.slabThickness), cz);
+    state.sun.position.set(cx - span * 0.6, span * 1.4, cz + span * 0.8);
+    state.sun.target.position.set(cx, 0, cz);
+    Object.assign(state.sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 100, far: span * 5 });
+    state.sun.shadow.camera.updateProjectionMatrix();
+  }, [primitives, palette, selectedId, home, bounds, bright]);
+
+  // The rail toggle opens or closes everything and clears per-opening choices.
+  useEffect(() => {
+    const state = runtime.current;
+    if (!state) return;
+    state.openAll = openAll;
+    state.overrides.clear();
+  }, [openAll, failed]);
+
+  // Camera framing: on mode change and on Fit / zoom commands.
+  const lastCommand = useRef(-1);
+  useEffect(() => {
+    const state = runtime.current;
+    if (!state) return;
+    const command = lastCommand.current !== viewCommand.serial ? viewCommand.kind : 'fit';
+    lastCommand.current = viewCommand.serial;
+    state.mode = mode;
+    state.keys.clear();
+    state.controls.enabled = mode === 'orbit';
+    const span = bounds ? Math.max(bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y, 6000) : 12_000;
+    const center = new THREE.Vector3(bounds ? (bounds.min.x + bounds.max.x) / 2 : 5000, 0, bounds ? (bounds.min.y + bounds.max.y) / 2 : 4000);
+    if (mode === 'walk') {
+      const start = walkStart ?? { x: center.x, y: center.z };
+      state.camera.position.set(start.x, EYE_HEIGHT, start.y);
+      state.look = { yaw: Math.PI / 4, pitch: -0.05 };
+      state.camera.fov = 70;
+      state.camera.updateProjectionMatrix();
+      return;
+    }
+    state.camera.fov = 40;
+    state.camera.updateProjectionMatrix();
+    if (command === 'fit') {
+      state.controls.target.copy(center);
+      state.camera.position.set(center.x + span * 0.75, span * 1.05, center.z + span * 1.05);
+    } else {
+      const offset = state.camera.position.clone().sub(state.controls.target).multiplyScalar(command === 'in' ? 0.8 : 1.25);
+      state.camera.position.copy(state.controls.target).add(offset);
+    }
+    state.controls.update();
+  }, [mode, viewCommand, walkStart, bounds]);
+
+  const press = (key: string, on: boolean) => { const keys = runtime.current?.keys; if (keys) { if (on) keys.add(key); else keys.delete(key); } };
+  const pad = (key: string, label: string, Icon: typeof ArrowUp) => <button type="button" aria-label={label} onPointerDown={() => press(key, true)} onPointerUp={() => press(key, false)} onPointerLeave={() => press(key, false)} onPointerCancel={() => press(key, false)}><Icon size={18} aria-hidden="true" /></button>;
+
+  if (failed) return <p className="cad-center" role="status">3D is unavailable on this device. The measured plan remains available.</p>;
+  return <>
+    <div ref={host} className="home-webgl" data-mode={mode} aria-label={mode === 'walk' ? 'Walk-through view. Drag to look around; use W A S D or the arrow keys to move.' : '3D view. Drag to orbit, right-drag to pan, scroll to zoom. Click an element to select it.'} role="img" />
+    {mode === 'walk' && <div className="home-walk-pad" role="group" aria-label="Walk controls">
+      <span />{pad('arrowup', 'Walk forward', ArrowUp)}<span />
+      {pad('arrowleft', 'Turn left', ArrowLeft)}{pad('arrowdown', 'Walk back', ArrowDown)}{pad('arrowright', 'Turn right', ArrowRight)}
+    </div>}
+  </>;
+}

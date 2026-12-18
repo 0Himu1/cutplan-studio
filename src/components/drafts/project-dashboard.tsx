@@ -8,6 +8,7 @@ import { FurnitureDiagram } from '@/components/furniture-diagram';
 import { StorageNotice } from './storage-notice';
 import { ProjectActions } from './project-actions';
 import { AccountProjects } from '@/components/projects/account-projects';
+import { HomeProjects } from '@/components/home/home-cards';
 
 export function NewProjectLink() {
 	const { status } = useGuestDrafts();
@@ -140,17 +141,18 @@ export function ProjectsWorkspace() {
 			<section className="page-heading flex items-center justify-between gap-6 mb-[34px] [@media(width<=760px)]:items-start [@media(width<=420px)]:gap-[18px] [@media(width<=760px)]:mb-[26px] [@media(width<=420px)]:flex-col [&_h1]:text-[length:27px] [&_h1]:leading-[1.25] [&_h1]:font-[580] [&_h1]:tracking-[-.035em] [@media(width<=760px)]:[&_h1]:text-[length:24px] [&_p]:text-muted [&_p]:mt-2 [&_p]:text-[length:13px] [@media(width<=760px)]:[&_p]:text-[length:12px] [@media(width<=760px)]:[&_p]:max-w-[30ch] [@media(width<=760px)]:[&_.button]:min-h-11 [@media(width<=760px)]:[&_.button]:pt-[10px] [@media(width<=760px)]:[&_.button]:pr-3 [@media(width<=760px)]:[&_.button]:pb-[10px] [@media(width<=760px)]:[&_.button]:pl-3">
 				<div>
 					<h1>Your projects</h1>
-					<p>Browser drafts and signed-in account copies.</p>
+					<p>Home layouts, furniture items and signed-in account copies.</p>
 				</div>
 				<NewProjectLink />
 			</section>
+			<HomeProjects />
 			<AccountProjects />
 			<section aria-labelledby="browser-drafts-title">
 				<h2
 					id="browser-drafts-title"
 					className="mb-5 text-[length:15px] font-[550] tracking-[-.02em]"
 				>
-					Browser drafts
+					Furniture items
 				</h2>
 				<StorageNotice status={state.status} />
 				{state.status === 'loading' && (
