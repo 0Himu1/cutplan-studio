@@ -14,6 +14,7 @@ import { materialAssignments,validateMaterials, type MaterialCatalog } from '@/l
 import Link from 'next/link';
 import { ArrowLeft, Box, Check, FileText, ImagePlus, Expand, DoorOpen, DoorClosed, PanelTop, Palette, Eye, FolderOpen, Layers, SwatchBook, MousePointer2, Redo2, Ruler, Save, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { EditorDialog } from './editor-dialog';
+import {ModelExportMenu} from './model-export-menu';
 import {ViewGizmo,type GizmoAxes} from './view-gizmo';
 import { SheetPreview } from './sheet-preview';
 import { CabinetDrawing } from './cabinet-drawing';
@@ -190,6 +191,7 @@ export function CabinetEditor({ commerce, family='cabinet', projectName='Furnitu
         <button type="button" aria-label={`Redo ${title.toLowerCase()} change`} title="Redo" disabled={locked||Boolean(task)||!history.future.length} onClick={()=>travel('redo')}><Redo2 size={18}/><span>Redo</span></button>
         {!readOnly&&<button type="button" className="cad-primary" title={saveLabel} disabled={locked||Boolean(task)||(!dirty&&Boolean(initial))} onClick={()=>void save()}><Save size={17}/><span>{working?'Saving…':saveLabel}</span></button>}
         <button type="button" aria-label="Photo suggestions" title="Photo suggestions" onClick={()=>openTask('photo')}><ImagePlus size={19}/></button>
+        <ModelExportMenu input={preview} catalog={catalog} name={projectName} disabled={!ready||(readOnly&&!initial)}/>
         <button type="button" aria-label="Quote and order" title="Quote and order" onClick={()=>openTask('quote')}><FileText size={19}/></button>
         <button type="button" aria-label="Project and history" title="Project and history" onClick={()=>openTask('project')}><FolderOpen size={19}/></button>
       </div>
