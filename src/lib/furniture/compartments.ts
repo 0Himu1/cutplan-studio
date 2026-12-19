@@ -14,7 +14,10 @@ export type CabinetSection={id:string;heightMm:number;type:'open'|'shelf'|'hangi
  shelfLoad?:ShelfLoad;
  /** Optional, P1 (top-level sections): front type for the door span that starts at this section,
   * e.g. glass above an external drawer row and slab below. Absent uses the compartment door type. */
- doorType?:Exclude<DoorType,'none'>};
+ doorType?:Exclude<DoorType,'none'>;
+ /** Optional (top-level sections): no door over this section even when the compartment has doors,
+  * e.g. open display shelves above a two-door base. Doors then cover only the remaining sections. */
+ openFront?:boolean};
 export type CabinetCompartment={id:string;widthMm:number;doorCount:number;sections:CabinetSection[];
  /** Optional, P1 (top-level compartments only). Absent means slab, hinged, automatic hinge side, cabinet handle. */
  doorType?:DoorType;doorKind?:DoorKind;hingeSide?:'left'|'right';handleType?:HandleType};
@@ -29,7 +32,7 @@ export const CABINET_OPTION_KEYS=['mounting','elevationMm','wallSubstrate','fixi
 const COMPARTMENT_OPTION_KEYS=['doorType','doorKind','hingeSide','handleType'] as const;
 export function cabinetExtras(c:CabinetInput){
  const pick=<T extends object>(v:T,keys:readonly string[])=>Object.fromEntries(keys.filter(k=>(v as Record<string,unknown>)[k]!==undefined).map(k=>[k,(v as Record<string,unknown>)[k]]));
- const normalize=(v:CabinetCompartment):CabinetCompartment=>({id:v.id,widthMm:v.widthMm,doorCount:v.doorCount,sections:v.sections.map(s=>({id:s.id,heightMm:s.heightMm,type:s.type,shelfCount:s.shelfCount,shelfMode:s.shelfMode,external:s.external,rodOffsetMm:s.rodOffsetMm,slideClearanceMm:s.slideClearanceMm,drawers:s.drawers.map(d=>({id:d.id,heightMm:d.heightMm,depthMm:d.depthMm})),children:s.children.map(normalize),...(s.shelfMaterial?{shelfMaterial:s.shelfMaterial}:{}),...(s.shelfLoad?{shelfLoad:s.shelfLoad}:{}),...(s.doorType?{doorType:s.doorType}:{})})),...pick(v,COMPARTMENT_OPTION_KEYS)});
+ const normalize=(v:CabinetCompartment):CabinetCompartment=>({id:v.id,widthMm:v.widthMm,doorCount:v.doorCount,sections:v.sections.map(s=>({id:s.id,heightMm:s.heightMm,type:s.type,shelfCount:s.shelfCount,shelfMode:s.shelfMode,external:s.external,rodOffsetMm:s.rodOffsetMm,slideClearanceMm:s.slideClearanceMm,drawers:s.drawers.map(d=>({id:d.id,heightMm:d.heightMm,depthMm:d.depthMm})),children:s.children.map(normalize),...(s.shelfMaterial?{shelfMaterial:s.shelfMaterial}:{}),...(s.shelfLoad?{shelfLoad:s.shelfLoad}:{}),...(s.doorType?{doorType:s.doorType}:{}),...(s.openFront?{openFront:true}:{})})),...pick(v,COMPARTMENT_OPTION_KEYS)});
  return {...pick(c,CABINET_OPTION_KEYS),...(c.materialDefaults?{materialDefaults:parseMaterialDefaults(c.materialDefaults)!}:{}),...(c.doorPosition?{doorPosition:c.doorPosition}:{}),...(c.compartmentMode?{compartmentMode:c.compartmentMode}:{}),...(c.compartments?{compartments:c.compartments.map(normalize)}:{})};
 }
 export function cabinetInterior(c:CabinetInput){const o=c.panelOverrides??{},t=(id:string,n:number)=>o['cabinet/'+id]?.thicknessMm??n;return {width:c.widthMm-t('side-left',c.bodyThicknessMm)-t('side-right',c.bodyThicknessMm),height:c.heightMm-c.skirtingHeightMm-t('top',c.bodyThicknessMm)-t('bottom',c.bodyThicknessMm),x:t('side-left',c.bodyThicknessMm),y:c.skirtingHeightMm+t('bottom',c.bodyThicknessMm)};}
@@ -72,7 +75,7 @@ export function validCompartments(value:unknown):value is CabinetCompartment[]{
  const list=(v:unknown,depth:number,path:string):boolean=>Array.isArray(v)&&v.length>0&&v.length<=6&&depth<=3&&v.every(c=>{
   if(++nodes>64||!obj(c)||Object.keys(c).some(k=>!['id','widthMm','doorCount','sections',...COMPARTMENT_OPTION_KEYS].includes(k))||(c.doorType!==undefined&&!DOOR_TYPES.includes(c.doorType as DoorType))||(c.doorKind!==undefined&&!DOOR_KINDS.includes(c.doorKind as DoorKind))||(c.hingeSide!==undefined&&!['left','right'].includes(String(c.hingeSide)))||(c.handleType!==undefined&&!HANDLE_TYPES.includes(c.handleType as HandleType))||(depth>0&&COMPARTMENT_OPTION_KEYS.some(k=>c[k]!==undefined))||!id(c.id,path)||!num(c.widthMm)||!num(c.doorCount,0,2)||!Number.isInteger(c.doorCount)||(depth>0&&c.doorCount!==0)||!Array.isArray(c.sections)||!c.sections.length||c.sections.length>8)return false;
   return c.sections.every(s=>{
-   if(++nodes>64||!obj(s)||Object.keys(s).some(k=>!['id','heightMm','type','shelfCount','shelfMode','external','rodOffsetMm','slideClearanceMm','drawers','children','shelfMaterial','shelfLoad','doorType'].includes(k))||(s.shelfLoad!==undefined&&!['light','general','books'].includes(String(s.shelfLoad)))||(s.shelfMaterial!==undefined&&!['board','glass'].includes(String(s.shelfMaterial)))||(s.doorType!==undefined&&(depth>0||!['slab','glass-alu','glass-wood'].includes(String(s.doorType))))||!id(s.id,path+'/'+c.id)||!num(s.heightMm)||!['open','shelf','hanging','drawer','divider'].includes(String(s.type))||!num(s.shelfCount,0,20)||!Number.isInteger(s.shelfCount)||!['fixed','adjustable'].includes(String(s.shelfMode))||typeof s.external!=='boolean'||!num(s.rodOffsetMm)||!num(s.slideClearanceMm,0,30)||!Array.isArray(s.drawers)||s.drawers.length>6||!Array.isArray(s.children))return false;
+   if(++nodes>64||!obj(s)||Object.keys(s).some(k=>!['id','heightMm','type','shelfCount','shelfMode','external','rodOffsetMm','slideClearanceMm','drawers','children','shelfMaterial','shelfLoad','doorType','openFront'].includes(k))||(s.openFront!==undefined&&(depth>0||typeof s.openFront!=='boolean'))||(s.shelfLoad!==undefined&&!['light','general','books'].includes(String(s.shelfLoad)))||(s.shelfMaterial!==undefined&&!['board','glass'].includes(String(s.shelfMaterial)))||(s.doorType!==undefined&&(depth>0||!['slab','glass-alu','glass-wood'].includes(String(s.doorType))))||!id(s.id,path+'/'+c.id)||!num(s.heightMm)||!['open','shelf','hanging','drawer','divider'].includes(String(s.type))||!num(s.shelfCount,0,20)||!Number.isInteger(s.shelfCount)||!['fixed','adjustable'].includes(String(s.shelfMode))||typeof s.external!=='boolean'||!num(s.rodOffsetMm)||!num(s.slideClearanceMm,0,30)||!Array.isArray(s.drawers)||s.drawers.length>6||!Array.isArray(s.children))return false;
    if(s.type==='drawer'&&!s.drawers.length)return false;
    if(!s.drawers.every(d=>obj(d)&&!Object.keys(d).some(k=>!['id','heightMm','depthMm'].includes(k))&&id(d.id,path+'/'+c.id+'/'+s.id)&&num(d.heightMm,50)&&num(d.depthMm)))return false;
    return s.type==='divider'?list(s.children,depth+1,path+'/'+c.id+'/'+s.id):s.children.length===0;
@@ -144,7 +147,7 @@ export function buildCompartments(c:CabinetInput,add:Add,error:(field:string,mes
     if(adjustable)buy([{id:'cabinet/'+sid+'/pins',category:'support',label:'Shelf pins',spec:`${BORING.pinDiameterMm} mm shelf support pin`,quantity:SHELF_PINS_PER_SHELF,unit:'pcs',parentId:'cabinet/'+sid}]);
    };
    comp.sections.forEach((sec,si)=>{
-    const sh=allocation.resolved[si],sid=id+'/'+sec.id,label=`${ci+1}.${comp.sections.length-si}`;
+    const sh=allocation.resolved[si],sid=id+'/'+sec.id,label=`${ci+1}.${comp.sections.length-si}`,fronted=doors&&doorLeaves(comp)>0&&!sec.openFront;
     if(sh<50){error('compartments','Every section needs at least 50 mm clear height.',sid);return;}
     opening?.({id:sid,label:`${sec.type==='drawer'?'Drawer':sec.type==='hanging'?'Hanging':sec.type==='divider'?'Divided':sec.type==='shelf'?'Shelf':'Open'} section ${label}`,kind:'section',x:cx,y:sy,widthMm:cw,heightMm:sh});
     if(si)shelf(sid+'/separator','Section separator '+label,sy-t/2);
@@ -165,11 +168,11 @@ export function buildCompartments(c:CabinetInput,add:Add,error:(field:string,mes
      if(drop<HANGING.shortDropMm)sinks?.warn(`Hanging ${label}: ${Math.round(drop)} mm below the rail is less than ${HANGING.shortDropMm} mm, too short for shirts and jackets.`,sid);
      if(elevation+rod.positionMm[1]>REACH.rodMm)sinks?.warn(`Hanging ${label}: the rail is ${Math.round(elevation+rod.positionMm[1])} mm above the floor, beyond comfortable reach (${REACH.rodMm} mm). Consider a pull-down rail.`,sid);
     }
-    if(sec.type==='divider')group(sec.children,rearX,sy,rearWidth,sh,sid,false,covered||(doors&&doorLeaves(comp)>0),comp.widthMm,leftInset,handle,hingedCover||(doors&&hingedLeaves(comp)>0));
+    if(sec.type==='divider')group(sec.children,rearX,sy,rearWidth,sh,sid,false,covered||fronted,comp.widthMm,leftInset,handle,hingedCover||(fronted&&hingedLeaves(comp)>0));
     if(sec.type==='drawer'){
      if(covered&&sec.external)error('compartments','Nested external drawers require open parent compartments. Use internal drawers or remove parent doors.',sid);
      // Internal drawers behind hinged leaves sit on spacer blocks so the box clears the hinge arms.
-     const hinged=!sec.external&&doors&&hingedLeaves(comp)>0,single=hingedLeaves(comp)===1?singleHingeSide(comp,ci,comps.length):undefined;
+     const hinged=!sec.external&&fronted&&hingedLeaves(comp)>0,single=hingedLeaves(comp)===1?singleHingeSide(comp,ci,comps.length):undefined;
      const spaceL=hinged&&single!=='right'?HINGE_SPACER_MM:0,spaceR=hinged&&single!=='left'?HINGE_SPACER_MM:0;
      if(!sec.external&&hingedCover&&!doors)sinks?.warn('Nested internal drawers behind doors: check that the boxes clear the hinges, or add spacer blocks.',sid);
      const undermount=c.slideSystem==='undermount',ox=cx+spaceL,ow=cw-spaceL-spaceR;
@@ -201,7 +204,7 @@ export function buildCompartments(c:CabinetInput,add:Add,error:(field:string,mes
       if(dd){buy(slideItems('cabinet/'+did,dd,handle==='push',c.slideSystem??'side-mount'));sinks?.bore?.({id:did+'/slide-holes',panelId:'cabinet/'+did,kind:'slide',diameterMm:BORING.pinDiameterMm,depthMm:BORING.pinDepthMm,count:4,note:`${dd} mm ${c.slideSystem==='undermount'?'undermount runner':'side-mount slide'}: 2 carcass screws per side at ${BORING.setbackMm} mm from the front, on the System-32 row nearest ${Math.round(dy-y+(undermount?UNDERMOUNT.bottomRecessMm:sideH/2+bt))} mm above the compartment floor.`});}
       if(spaceL+spaceR)buy([{id:'cabinet/'+did+'/spacers',category:'fixing',label:'Drawer runner spacers',spec:`${HINGE_SPACER_MM} mm packer under the runner to clear the hinges`,quantity:(spaceL?1:0)+(spaceR?1:0),unit:'pcs',parentId:'cabinet/'+did}]);
       // Internal drawers behind doors keep finger-pull faces; only exposed faces get handles.
-      if(sec.external||!(covered||doors&&doorLeaves(comp)>0))buy(handleItems(handle,{id:'cabinet/'+did+'/face',kind:'drawer',widthMm:fw,heightMm:fh,thicknessMm:dt,positionMm:facePosition},elevation,sinks?.warn));
+      if(sec.external||!(covered||fronted))buy(handleItems(handle,{id:'cabinet/'+did+'/face',kind:'drawer',widthMm:fw,heightMm:fh,thicknessMm:dt,positionMm:facePosition},elevation,sinks?.warn));
       if(elevation+dy+dh>REACH.drawerTopMm)sinks?.warn(`Drawer ${label}.${di+1}: its top is ${Math.round(elevation+dy+dh)} mm above the floor, too high to see inside (over ${REACH.drawerTopMm} mm).`,did);
       dy+=dh+t;
      }

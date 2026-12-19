@@ -8,7 +8,7 @@ export const doorLeaves=(comp:CabinetCompartment)=>comp.doorType==='none'?0:comp
 export const hingedLeaves=(comp:CabinetCompartment)=>comp.doorKind==='sliding'?0:doorLeaves(comp);
 /** Hinge side of a single hinged leaf: the saved choice, else the legacy automatic side. */
 export const singleHingeSide=(comp:CabinetCompartment,index:number,count:number):'left'|'right'=>comp.hingeSide??(index===count-1?'right':'left');
-/** Continuous door coverage, excluding external drawer allocations and their separators. */
+/** Continuous door coverage, excluding external drawer allocations, open-front sections and their separators. */
 export function compartmentDoorSpans(comp:CabinetCompartment,y:number,h:number,t:number,g:number,low=y,high=y+h):DoorSpan[]{
  if(!doorLeaves(comp))return [];
  const allocation=allocateHeight(comp.sections.map(s=>s.heightMm),h,t);
@@ -16,7 +16,8 @@ export function compartmentDoorSpans(comp:CabinetCompartment,y:number,h:number,t
  let sy=y+allocation.empty,bottom=low;const spans:DoorSpan[]=[];
  comp.sections.forEach((sec,i)=>{
   const sh=allocation.resolved[i];
-  if(sec.type==='drawer'&&sec.external){
+  // An open-front section is left without a door: leaves stop at its separators, like an external drawer row.
+  if((sec.type==='drawer'&&sec.external)||sec.openFront){
    const start=i===0&&allocation.empty===0?low:sy-t,end=i===comp.sections.length-1?high:sy+sh+t;
    if(start-bottom>2*g)spans.push({bottom,top:start});
    bottom=Math.max(bottom,end);
