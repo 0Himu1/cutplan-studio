@@ -12,6 +12,7 @@ import type { Room } from '@/lib/home/rooms';
 import { BODY_RADIUS, EYE_HEIGHT, obstacles, resolveMove } from '@/lib/home/walk';
 import { buildHomeGroup, disposeObject, HOME_PALETTES, type Mover } from './home-scene';
 import { advancePresentation } from '@/lib/furniture/presentation';
+import { applyStudioLighting } from '@/components/three/studio-lighting';
 import type { ViewCommand } from './home-plan';
 
 const CUT_HEIGHT = 1200;
@@ -51,9 +52,9 @@ export function HomeViewport({ home, rooms, mode, cutaway, bright, openAll, sele
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
     element.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
+    const disposeLighting = applyStudioLighting(renderer, scene, 0.5);
     const camera = new THREE.PerspectiveCamera(40, 1, 10, 400_000);
     camera.position.set(9000, 11000, 14000);
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -174,6 +175,7 @@ export function HomeViewport({ home, rooms, mode, cutaway, bright, openAll, sele
       window.removeEventListener('blur', blur);
       controls.dispose();
       disposeObject(scene);
+      disposeLighting();
       renderer.dispose();
       renderer.domElement.remove();
       runtime.current = null;
@@ -193,7 +195,7 @@ export function HomeViewport({ home, rooms, mode, cutaway, bright, openAll, sele
     state.scene.add(state.content);
     state.scene.background = new THREE.Color(palette.background);
     (state.ground.material as THREE.MeshStandardMaterial).color.set(palette.ground);
-    state.hemi.intensity = bright ? 1.9 : 1.1;
+    state.hemi.intensity = bright ? 1.3 : 0.8;
     state.sun.intensity = bright ? 2.4 : 1.4;
     state.solids = obstacles(home);
     const span = bounds ? Math.max(bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y, 6000) : 12_000;
