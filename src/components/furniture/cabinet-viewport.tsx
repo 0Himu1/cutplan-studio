@@ -3,6 +3,7 @@ import {materialForPanel,previewPanelColor,previewBoardColor} from '@/lib/furnit
 import {findPanelClashes} from '@/lib/furniture/collisions';
 import {panelGeometry} from './panel-geometry';
 import {finishMapping} from '@/lib/furniture/finish-mapping';
+import {applyStudioLighting} from '@/components/three/studio-lighting';
 
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import * as THREE from 'three';
@@ -68,7 +69,7 @@ export function CabinetViewport({onPanelContext,axes,input,selected,onSelect,cat
     queueMicrotask(()=>{if(active)setTextureFailed(false);});
     let renderer:THREE.WebGLRenderer;
     try{renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});}catch{queueMicrotask(()=>setFailed(true));return;}
-    renderer.setPixelRatio(Math.min(devicePixelRatio,2));element.appendChild(renderer.domElement);
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;element.appendChild(renderer.domElement);
     renderer.domElement.setAttribute('aria-label','Interactive furniture. Drag to orbit, middle-drag to pan, wheel to zoom. Use the panel list for keyboard selection.');
     const scene=new THREE.Scene();const camera=new THREE.PerspectiveCamera(45,Math.max(1,element.clientWidth)/Math.max(1,element.clientHeight),1,30000);
     const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.mouseButtons={LEFT:THREE.MOUSE.ROTATE,MIDDLE:THREE.MOUSE.PAN,RIGHT:null};
@@ -78,14 +79,19 @@ export function CabinetViewport({onPanelContext,axes,input,selected,onSelect,cat
     const gizmoInverse=new THREE.Quaternion(),gizmoVector=new THREE.Vector3();
     const grid=new THREE.GridHelper(Math.max(input.widthMm,input.depthMm)*6,40,0x29293e,0x181827);scene.add(grid);
 
-    scene.add(new THREE.HemisphereLight(0xffffff,0x555566,2));const light=new THREE.DirectionalLight(0xffffff,2);light.position.set(1000,2000,1500);scene.add(light);
+    const disposeLighting=applyStudioLighting(renderer,scene,.45);
+    // Key light with soft shadows framed to the model (with room for exploded parts), plus a shadow-only floor.
+    const modelSize=Math.max(input.widthMm,input.heightMm,input.depthMm),centre=new THREE.Vector3(input.widthMm/2,input.heightMm/2,input.depthMm/2);
+    scene.add(new THREE.HemisphereLight(0xffffff,0x555566,.35));const light=new THREE.DirectionalLight(0xffffff,2.4);light.position.copy(centre).add(new THREE.Vector3(-.7,1.4,1).multiplyScalar(modelSize*2));light.target.position.copy(centre);
+    light.castShadow=true;light.shadow.mapSize.set(2048,2048);light.shadow.radius=4;light.shadow.bias=-.0002;light.shadow.normalBias=1.5;Object.assign(light.shadow.camera,{left:-modelSize*1.6,right:modelSize*1.6,top:modelSize*1.6,bottom:-modelSize*1.6,near:modelSize*.5,far:modelSize*6});light.shadow.camera.updateProjectionMatrix();scene.add(light,light.target);
+    const floor=new THREE.Mesh(new THREE.PlaneGeometry(modelSize*8,modelSize*8),new THREE.ShadowMaterial({opacity:.22}));floor.rotation.x=-Math.PI/2;floor.position.set(centre.x,-.5,centre.z);floor.receiveShadow=true;scene.add(floor);
     const meshes:THREE.Mesh[]=[];
     labelTextures.current=[];
     for(const panel of panels){
       const mesh:THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial|THREE.MeshStandardMaterial[]>=new THREE.Mesh(panelGeometry(panel),new THREE.MeshStandardMaterial({color:0xaaa7a0,roughness:.8}));
       mesh.position.fromArray(panel.pose.positionMm);mesh.rotation.fromArray([...panel.pose.rotationRad,'XYZ']);
 
-      mesh.userData.panelId=panel.panelId;mesh.userData.panel=panel;scene.add(mesh);meshes.push(mesh);
+      mesh.userData.panelId=panel.panelId;mesh.userData.panel=panel;mesh.castShadow=mesh.receiveShadow=true;scene.add(mesh);meshes.push(mesh);
       const assignment=materialForPanel(input,panel);
       const front=new THREE.MeshStandardMaterial({color:previewPanelColor(input,panel,catalog,'front'),roughness:.8});
       const back=new THREE.MeshStandardMaterial({color:previewPanelColor(input,panel,catalog,'back'),roughness:.8});
@@ -95,7 +101,7 @@ export function CabinetViewport({onPanelContext,axes,input,selected,onSelect,cat
       const loader=new THREE.TextureLoader();
       for(const [finishId,material] of [[assignment?.frontFinishId,front],[assignment?.backFinishId,back]] as const){const url=catalog.items.find(item=>item.id===finishId)?.finish_skus?.texture_url;if(typeof url==='string'&&url.startsWith('https://'))loader.load(url,texture=>{if(!active){texture.dispose();return;}texture.colorSpace=THREE.SRGBColorSpace;texture.matrixAutoUpdate=false;texture.matrix.set(...finishMapping(panel.widthMm,panel.heightMm,texture.image.width,texture.image.height,assignment?.stockWidthMm,assignment?.stockHeightMm,assignment?.grainAxis==='height'));texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());material.map=texture;material.color.set('#ffffff');material.needsUpdate=true;},undefined,()=>{if(active)setTextureFailed(true);});}
       const textCanvas=document.createElement('canvas');textCanvas.width=768;textCanvas.height=256;paintDimension(textCanvas,panel,labelUnit.current);
-      {const texture=new THREE.CanvasTexture(textCanvas);labelTextures.current.push({canvas:textCanvas,panel,texture});texture.colorSpace=THREE.SRGBColorSpace;const labelWidth=Math.min(panel.widthMm*.92,panel.heightMm*2.5,600);const label=new THREE.Mesh(new THREE.PlaneGeometry(labelWidth,labelWidth/3),new THREE.MeshBasicMaterial({map:texture,transparent:true,side:THREE.FrontSide,depthWrite:false}));label.position.z=panel.thicknessMm/2+1;label.userData.dimensionLabel=true;label.visible=presentation.current.showDimensions;mesh.add(label);const reverse=new THREE.Mesh(label.geometry.clone(),(label.material as THREE.MeshBasicMaterial).clone());reverse.rotation.y=Math.PI;reverse.position.z=-panel.thicknessMm/2-1;reverse.userData.dimensionLabel=true;reverse.visible=label.visible;mesh.add(reverse);}
+      {const texture=new THREE.CanvasTexture(textCanvas);labelTextures.current.push({canvas:textCanvas,panel,texture});texture.colorSpace=THREE.SRGBColorSpace;const labelWidth=Math.min(panel.widthMm*.92,panel.heightMm*2.5,600);const label=new THREE.Mesh(new THREE.PlaneGeometry(labelWidth,labelWidth/3),new THREE.MeshBasicMaterial({map:texture,transparent:true,side:THREE.FrontSide,depthWrite:false,toneMapped:false}));label.position.z=panel.thicknessMm/2+1;label.userData.dimensionLabel=true;label.visible=presentation.current.showDimensions;mesh.add(label);const reverse=new THREE.Mesh(label.geometry.clone(),(label.material as THREE.MeshBasicMaterial).clone());reverse.rotation.y=Math.PI;reverse.position.z=-panel.thicknessMm/2-1;reverse.userData.dimensionLabel=true;reverse.visible=label.visible;mesh.add(reverse);}
       const edges=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry),new THREE.LineBasicMaterial({color:0x444455}));mesh.add(edges);
     }
     const clashLayer=new THREE.Group();scene.add(clashLayer);
@@ -109,7 +115,7 @@ export function CabinetViewport({onPanelContext,axes,input,selected,onSelect,cat
     };
     updateClashes.current=rebuildClashes;rebuildClashes();
     meshRef.current=meshes;
-    const rods=(calculated.hardware??[]).map(item=>{const rod=new THREE.Mesh(new THREE.CylinderGeometry(item.diameterMm/2,item.diameterMm/2,item.lengthMm,16),new THREE.MeshStandardMaterial({color:0xb8c2cc,metalness:.85,roughness:.25}));rod.rotation.z=Math.PI/2;rod.position.fromArray(item.positionMm);scene.add(rod);return {rod,item};});
+    const rods=(calculated.hardware??[]).map(item=>{const rod=new THREE.Mesh(new THREE.CylinderGeometry(item.diameterMm/2,item.diameterMm/2,item.lengthMm,16),new THREE.MeshStandardMaterial({color:0xb8c2cc,metalness:.85,roughness:.25}));rod.rotation.z=Math.PI/2;rod.position.fromArray(item.positionMm);rod.castShadow=rod.receiveShadow=true;scene.add(rod);return {rod,item};});
     element.dataset.hardwareCount=String(rods.length);
     const ray=new THREE.Raycaster();const pointer=new THREE.Vector2();let down=[0,0];
     const start=(event:PointerEvent)=>{down=[event.clientX,event.clientY];};
@@ -133,16 +139,18 @@ export function CabinetViewport({onPanelContext,axes,input,selected,onSelect,cat
       for(const mesh of meshes){mesh.visible=panelVisible(mesh.userData.panel,state.hideDoors,state.hideBack);const pose=panelPresentation(mesh.userData.panel,[input.widthMm/2,input.heightMm/2,input.depthMm/2],progress.current.explode,progress.current.doors);mesh.position.fromArray(pose.position);mesh.rotation.fromArray([...pose.rotation,'XYZ']);
         const materials=Array.isArray(mesh.material)?mesh.material:[mesh.material];
         if(lastXray!==state.xray)for(const material of materials){if(!(material instanceof THREE.MeshStandardMaterial))continue;material.userData.solidColor??=material.color.clone();material.color.copy(state.xray?new THREE.Color(palette.current.xrayFill):material.userData.solidColor);material.transparent=state.xray;material.opacity=state.xray?.2:1;material.depthWrite=!state.xray;material.side=state.xray?THREE.DoubleSide:THREE.FrontSide;material.needsUpdate=true;}
+        if(lastXray!==state.xray)mesh.castShadow=mesh.receiveShadow=!state.xray;
         for(const child of mesh.children)if(child instanceof THREE.LineSegments)(child.material as THREE.LineBasicMaterial).color.set(state.xray?palette.current.xrayEdge:palette.current.edge);
         for(const child of mesh.children)if(child instanceof THREE.Mesh&&child.userData.dimensionLabel){child.visible=state.showDimensions;(child.material as THREE.MeshBasicMaterial).depthTest=!state.xray;}
       }
       clashLayer.visible=state.xray&&!(embedded?state.exploded:explode)&&!state.doorsOpen&&progress.current.explode===0&&progress.current.doors===0;
       element.dataset.collisionOverlayVisible=String(clashLayer.visible);element.dataset.visibleClashRegions=String(clashLayer.visible?clashLayer.children.length:0);
       lastXray=state.xray;element.dataset.explodeProgress=progress.current.explode.toFixed(3);element.dataset.doorProgress=progress.current.doors.toFixed(3);element.dataset.xray=String(state.xray);element.dataset.hideDoors=String(state.hideDoors);element.dataset.hideBack=String(state.hideBack);element.dataset.visibleDoors=String(meshes.filter(mesh=>mesh.visible&&mesh.userData.panel.role==='door').length);element.dataset.visibleBacks=String(meshes.filter(mesh=>mesh.visible&&mesh.userData.panel.role==='back').length);
-      for(const {rod,item} of rods){rod.position.fromArray(item.positionMm.map((v,i)=>v+(v-[input.widthMm/2,input.heightMm/2,input.depthMm/2][i])*.5*progress.current.explode));rod.material.transparent=state.xray;rod.material.opacity=state.xray?.45:1;}
+      for(const {rod,item} of rods){rod.position.fromArray(item.positionMm.map((v,i)=>v+(v-[input.widthMm/2,input.heightMm/2,input.depthMm/2][i])*.5*progress.current.explode));rod.material.transparent=state.xray;rod.material.opacity=state.xray?.45:1;rod.castShadow=!state.xray;}
+      floor.visible=!state.xray;
       controls.update();if(axes){gizmoInverse.copy(camera.quaternion).invert();for(const [key,x,y,z] of [['x',1,0,0],['y',0,1,0],['z',0,0,1]] as const){gizmoVector.set(x,y,z).applyQuaternion(gizmoInverse);axes.current[key]=[gizmoVector.x,gizmoVector.y,gizmoVector.z];}}renderer.render(scene,camera);
     });
-    return ()=>{cameraMemory.current={position:camera.position.toArray(),target:controls.target.toArray()};active=false;updateClashes.current=()=>{};updateTheme.current=()=>{};observer.disconnect();renderer.setAnimationLoop(null);controls.dispose();renderer.domElement.removeEventListener('pointerdown',start);renderer.domElement.removeEventListener('pointerup',pick);renderer.domElement.removeEventListener('contextmenu',contextPick);renderer.domElement.removeEventListener('webglcontextlost',lost);scene.traverse(object=>{if(object instanceof THREE.Mesh||object instanceof THREE.LineSegments){object.geometry.dispose();const materials=Array.isArray(object.material)?object.material:[object.material];materials.forEach(material=>{if(material instanceof THREE.MeshStandardMaterial||material instanceof THREE.MeshBasicMaterial)material.map?.dispose();material.dispose();});}});renderer.dispose();renderer.domElement.remove();};
+    return ()=>{cameraMemory.current={position:camera.position.toArray(),target:controls.target.toArray()};active=false;updateClashes.current=()=>{};updateTheme.current=()=>{};observer.disconnect();renderer.setAnimationLoop(null);controls.dispose();disposeLighting();renderer.domElement.removeEventListener('pointerdown',start);renderer.domElement.removeEventListener('pointerup',pick);renderer.domElement.removeEventListener('contextmenu',contextPick);renderer.domElement.removeEventListener('webglcontextlost',lost);scene.traverse(object=>{if(object instanceof THREE.Mesh||object instanceof THREE.LineSegments){object.geometry.dispose();const materials=Array.isArray(object.material)?object.material:[object.material];materials.forEach(material=>{if(material instanceof THREE.MeshStandardMaterial||material instanceof THREE.MeshBasicMaterial)material.map?.dispose();material.dispose();});}});renderer.dispose();renderer.domElement.remove();};
   // Panel identity and geometry are supplied by the shared calculator.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[input,explode,catalog,onSelect,failed,cameraMemory,embedded,axes]);
