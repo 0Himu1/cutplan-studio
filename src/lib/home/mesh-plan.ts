@@ -2,6 +2,7 @@
  * Turns the home model into renderer-agnostic primitives (prisms, boxes, cylinders).
  * Plan (x, y) maps to three.js (x, z); `z` here is height above the finished floor.
  */
+import { buildKitchen } from './kitchen-parts.ts';
 import { add, angleOf, balconyOutline, cross, dist, fromWallLocal, norm, perp, pointInPolygon, scale, sub, toWallLocal, wallLength, wallOutline, walls } from './geometry.ts';
 import { childrenOf, isOpening, type Balcony, type Door, type HomeData, type Opening, type Vec, type Wall, type Window } from './model.ts';
 import type { Room } from './rooms.ts';
@@ -9,19 +10,19 @@ import { furniturePrimitives } from './furniture-models.ts';
 
 export type MeshMaterial = 'wall' | 'wall-cap' | 'floor-wood' | 'floor-tile' | 'floor-stone' | 'slab' | 'door' | 'frame' | 'glass' | 'metal' | 'column' | 'beam' | 'parapet'
   | 'fabric' | 'cushion' | 'wood' | 'wood-dark' | 'screen' | 'mattress' | 'linen' | 'leaf' | 'pot' | 'rug'
-  | 'cab-body' | 'cab-front' | 'cab-back';
+  | 'cab-body' | 'cab-front' | 'cab-back' | 'blush' | 'sage' | 'strip';
 export type Prism = { type: 'prism'; elementId: string; polygon: Vec[]; z0: number; z1: number; material: MeshMaterial; cap?: MeshMaterial };
 /**
  * How a moving part (door leaf, window sash, sliding panel) reaches its fully open pose from the closed pose it is built in.
  * swing: rotate by `angle` (plan radians, positive = towards increasing atan2 angle) about a vertical axis through `pivot`.
  * slide: translate by `offset` (plan mm).
  */
-export type Motion = { kind: 'swing'; pivot: Vec; angle: number } | { kind: 'slide'; offset: Vec };
+export type Motion = ({ kind: 'swing'; pivot: Vec; angle: number; fold?:Vec } | { kind: 'slide'; offset: Vec }) & {start?:number;end?:number; drawer?:number};
 /** size.x runs along `angle` (radians, plan), size.y across it, size.z vertical. Boxes with `motion` are built closed. */
 export type Box = { type: 'box'; elementId: string; center: { x: number; y: number; z: number }; size: { x: number; y: number; z: number }; angle: number; material: MeshMaterial; motion?: Motion };
 export type Cylinder = { type: 'cylinder'; elementId: string; center: { x: number; y: number; z: number }; radius: number; height: number; material: MeshMaterial };
 export type Primitive = Prism | Box | Cylinder;
-export interface MeshOptions { /** Cut-away height (dollhouse); walls, columns and openings above it are trimmed. */ cut?: number; /** Fully open angle for swing doors. */ doorAngleDeg?: number; /** Fully open angle for casement sashes. */ windowAngleDeg?: number }
+export interface MeshOptions { drawer?:number; /** Cut-away height (dollhouse); walls, columns and openings above it are trimmed. */ cut?: number; /** Fully open angle for swing doors. */ doorAngleDeg?: number; /** Fully open angle for casement sashes. */ windowAngleDeg?: number }
 
 /** Sutherland–Hodgman clip of a polygon to u ∈ [u0, u1] in a wall's local frame. */
 export function clipToSpan(home: HomeData, wall: Wall, polygon: Vec[], u0: number, u1: number): Vec[] {
@@ -161,6 +162,7 @@ function balconyPrimitives(home: HomeData, balcony: Balcony): Primitive[] {
 
 export function meshPlan(home: HomeData, rooms: Room[], options: MeshOptions = {}): Primitive[] {
   const top = options.cut ?? Infinity, openDeg = options.doorAngleDeg ?? 90, windowDeg = options.windowAngleDeg ?? 70, out: Primitive[] = [];
+  for (const kitchen of home.kitchens??[]) out.push(...buildKitchen(kitchen,options.drawer).parts);
   for (const room of rooms) out.push({ type: 'prism', elementId: `room:${room.key}`, polygon: room.inner, z0: -20, z1: 0, material: `floor-${room.floor}` as MeshMaterial });
   for (const wall of walls(home)) {
     if (wallLength(home, wall) < 1) continue;

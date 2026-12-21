@@ -3,6 +3,7 @@
  * Resizing changes parameters (seat span, mattress size), never scales the model, so arms, legs and
  * cushions keep believable sizes. Pure; plan (x, y) and height z in mm.
  */
+import { roundedOutline } from '../furniture/detail-profiles.ts';
 import { furnitureToPlan } from './geometry.ts';
 import type { Furniture } from './model.ts';
 import type { Box, Cylinder, MeshMaterial, Primitive } from './mesh-plan.ts';
@@ -99,7 +100,10 @@ const CABINET_MATERIAL: Record<CabinetBox['role'], MeshMaterial> = { body: 'cab-
 export function furniturePrimitives(f: Furniture): Primitive[] {
   const p: Pose = { id: f.id, x: f.x, y: f.y, rotation: f.rotation, elevation: f.elevation };
   // Cabinet boxes already include the height above the floor, so pose them from the floor.
-  if (isCabinetProduct(f.product)) return cabinetBoxes(f).map(b => lbox({ ...p, elevation: 0 }, b.lx, b.ly, b.w, b.d, b.z0, b.z1, CABINET_MATERIAL[b.role]));
+  if (isCabinetProduct(f.product)) return cabinetBoxes(f).map((b): Primitive => b.round ? {
+    type: 'prism', elementId: p.id, material: CABINET_MATERIAL[b.role], z0: b.z0, z1: b.z1,
+    polygon: roundedOutline(b.w,b.d,b.round==='left').map(([x,z]) => furnitureToPlan(p,b.lx+x-b.w/2,b.ly+z-b.d/2))
+  } : lbox({ ...p, elevation: 0 }, b.lx, b.ly, b.w, b.d, b.z0, b.z1, CABINET_MATERIAL[b.role]));
   switch (f.product) {
     case 'bed': return bedModel(p, f);
     case 'sofa': case 'armchair': return sofaModel(p, f.product === 'armchair' ? { ...f, params: { seats: 1, shape: 'straight' } } : f);

@@ -6,12 +6,17 @@ export type Sheet={id:string;groupId:string;stockKey:string;width:number;height:
 export type NestingPlan={schemaVersion:1;manufacturingApproved:false;algorithm:'shelf-first-fit-1';inputKey:string;kerf:number;margin:number;sheets:Sheet[];unplaced:{panelId:string;reason:string}[];groups:{id:string;stockKey:string;label:string}[];utilization:number;nonPanelArea:number;errors:string[]};
 /** Deterministic rectangular preview; spacing is applied once between cut panel bounds (finished size less any deducted edge banding). */
 export function nestFurniture(input:FurnitureInput,kerf=4,margin=input.stockMarginMm):NestingPlan {
- const plan:NestingPlan={schemaVersion:1,manufacturingApproved:false,algorithm:'shelf-first-fit-1',inputKey:JSON.stringify(furnitureInput(input)),kerf,margin,sheets:[],unplaced:[],groups:[],utilization:0,nonPanelArea:0,errors:[]};
  const calc=calculateFurniture(input);
- if(calc.blockingErrors.length){plan.errors=calc.blockingErrors.map(e=>e.message);return plan;}
+ return nestPanels(input,calc.panels,kerf,margin,calc.blockingErrors.map(e=>e.message));
+}
+
+/** Reuse stock selection, separation checks and accounting for a whole measured layout. */
+export function nestPanels(input:FurnitureInput,panels:Panel[],kerf=4,margin=input.stockMarginMm,errors:string[]=[]):NestingPlan{
+ const plan:NestingPlan={schemaVersion:1,manufacturingApproved:false,algorithm:'shelf-first-fit-1',inputKey:JSON.stringify(furnitureInput(input)),kerf,margin,sheets:[],unplaced:[],groups:[],utilization:0,nonPanelArea:0,errors:[]};
+ if(errors.length){plan.errors=errors;return plan;}
  if(!Number.isFinite(kerf)||kerf<0||kerf>30||!Number.isFinite(margin)||margin<0||margin>1000){plan.errors.push('Use spacing 0–30 mm and margin 0–1000 mm.');return plan;}
  const groups=new Map<string,{panels:Panel[];width:number;height:number}>();
- for(const panel of calc.panels){const a=materialForPanel(input,panel);const width=a?.stockWidthMm??input.stockWidthMm,height=a?.stockHeightMm??input.stockHeightMm;
+ for(const panel of panels){const a=materialForPanel(input,panel);const width=a?.stockWidthMm??input.stockWidthMm,height=a?.stockHeightMm??input.stockHeightMm;
   const key=JSON.stringify([a?.boardId??'unassigned',panel.thicknessMm,width,height,a?.frontFinishId??null,a?.backFinishId??null,panel.grainAxis]);
   const group=groups.get(key)??{panels:[],width,height};group.panels.push(panel);groups.set(key,group);
  }
@@ -34,7 +39,7 @@ export function nestFurniture(input:FurnitureInput,kerf=4,margin=input.stockMarg
   }
  }
  const purchased=plan.sheets.reduce((sum,s)=>sum+s.width*s.height,0);plan.utilization=purchased?area/purchased:0;plan.nonPanelArea=purchased-area;
- plan.errors=validateNesting(plan,calc.panels,input);return plan;
+ plan.errors=validateNesting(plan,panels,input);return plan;
 }
 /** Independent conservation, containment, orientation and separation audit. */
 export function validateNesting(plan:NestingPlan,panels:Panel[],input?:FurnitureInput):string[]{

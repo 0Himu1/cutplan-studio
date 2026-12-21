@@ -9,6 +9,8 @@ import { updateElement } from '@/lib/home/geometry';
 import { homeKey, type Furniture, type HomeData } from '@/lib/home/model';
 import { UNIT_SHORT, formatMeasurement, lengthText, parseLength, type MeasurementUnit } from '@/lib/measurement';
 
+import { KitchenWall } from './kitchen-drawings';
+
 type Drag = { kind: 'move' | 'left' | 'right' | 'top'; id: string; startX: number; startZ: number; x0: number; z0: number; width: number; height: number; base: HomeData };
 const FRONT_FILL = { body: 'var(--home-furniture-soft)', back: 'var(--bg-elevated)', front: 'var(--home-cab-front)', glass: 'var(--home-cab-glass)', rod: 'var(--home-furniture-ink)' } as const;
 
@@ -101,6 +103,7 @@ export function HomeElevation({ home, face, faces, selectedId, unit, onFace, onS
         {o.kind === 'door' ? <path d={`M ${o.x0} ${-o.z1} L ${o.x1} ${-o.z1 / 2} L ${o.x0} 0`} fill="none" stroke="var(--home-wall)" strokeWidth={px} strokeDasharray={`${6 * px} ${4 * px}`} /> : <line x1={(o.x0 + o.x1) / 2} y1={-o.z1} x2={(o.x0 + o.x1) / 2} y2={-o.z0} stroke="var(--home-wall)" strokeWidth={px} />}
         <text x={(o.x0 + o.x1) / 2} y={-o.z1 - 14 * px} {...label(10)} fill="var(--text-muted)">{o.kind === 'door' ? 'Door' : 'Window'}</text>
       </g>)}
+      <KitchenWall home={home} g={g}/>
       {/* Items on this face */}
       {g.items.map(i => {
         const selected = i.id === selectedId, item = catalogItem(i.f.product), w = i.x1 - i.x0, h = i.z1 - i.z0;

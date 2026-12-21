@@ -113,7 +113,7 @@ test('glass doors and glass shelves are purchased items, never sheet parts',()=>
  assert.equal(split.panels.filter(p=>p.role==='door').length,2);assert.equal(split.glassParts.length,2);
  assert.ok(split.glassParts.every(g=>g.pose.positionMm[1]>split.panels.find(p=>p.role==='door').pose.positionMm[1]));
  assert.equal(validCompartments([{id:'c1',widthMm:1,doorCount:1,sections:[section('s','open',{doorType:'none'})]}]),false);
- assert.equal(validCompartments([{id:'c1',widthMm:1,doorCount:1,doorType:'mirror',sections:[section('s','open')]}]),false);
+ assert.equal(validCompartments([{id:'c1',widthMm:1,doorCount:1,doorType:'mosaic',sections:[section('s','open')]}]),false);
 });
 
 test('sliding doors use an overlapping two-track layout with a track and slide motion',()=>{

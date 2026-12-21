@@ -7,6 +7,7 @@
 import { CABINET_PRESETS, cabinetPreset, presetById, type CabinetPresetId } from '../furniture/presets.ts';
 import { calculateFurniture, furnitureInput, type FurnitureInput } from '../furniture/families.ts';
 import { panelBounds } from '../furniture/editor.ts';
+import { archOutline } from '../furniture/detail-profiles.ts';
 import type { Panel } from '../furniture/cabinet.ts';
 import type { Furniture, ParamValue } from './model.ts';
 
@@ -23,12 +24,15 @@ export const isCabinetProduct = (product: string) => product.startsWith(CABINET_
 export const cabinetProductId = (preset: CabinetPresetId) => `${CABINET_PREFIX}${preset}`;
 export const presetIdOf = (product: string) => (isCabinetProduct(product) ? product.slice(CABINET_PREFIX.length) : '') as CabinetPresetId;
 
-export type DoorStyle = 'preset' | 'slab' | 'glass-alu' | 'glass-wood' | 'none';
+export type DoorStyle = 'preset' | 'slab' | 'shaker' | 'grooved' | 'mirror' | 'glass-alu' | 'glass-wood' | 'none';
 export type DoorKind = 'preset' | 'hinged' | 'sliding';
 export type HandleStyle = 'preset' | 'knob' | 'bar' | 'profile' | 'push' | 'none';
 export const DOOR_STYLES: { value: DoorStyle; label: string; hint: string }[] = [
   { value: 'preset', label: 'As designed', hint: 'The doors this product normally has.' },
   { value: 'slab', label: 'Wooden', hint: 'Solid board doors, cut on the CNC.' },
+  { value: 'shaker', label: 'Shaker', hint: 'Board doors with a routed recessed centre panel.' },
+  { value: 'grooved', label: 'Grooved', hint: 'Fluted or beadboard fronts with routed vertical grooves.' },
+  { value: 'mirror', label: 'Mirror', hint: 'Board doors with a bonded mirror.' },
   { value: 'glass-alu', label: 'Glass · aluminium frame', hint: 'Bought-in glass in an aluminium frame.' },
   { value: 'glass-wood', label: 'Glass · wooden frame', hint: 'Bought-in glass in a timber frame.' },
   { value: 'none', label: 'No doors', hint: 'Open front.' },
@@ -63,6 +67,18 @@ export function buildCabinet(product: string, size: { width: number; height: num
   const input = cabinetPreset(preset.id, { widthMm: size.width, heightMm: size.height, depthMm: size.depth, ...(preset.mounting === 'wall' ? { elevationMm: size.elevation } : {}) });
   const doors = String(params.doors ?? 'preset') as DoorStyle, kind = String(params.doorKind ?? 'preset') as DoorKind, handle = String(params.handle ?? 'preset') as HandleStyle, hinge = String(params.hinge ?? 'auto');
   const errors: string[] = [];
+  let extraDoors = false;
+  if (input.builtIn && doors !== 'preset') {
+    const style = doors === 'none' ? 'open' : doors;
+    const { upper, left, right } = input.builtIn;
+    if (upper) {
+      if (upper.style !== 'open') { upper.style = style; extraDoors = true; }
+      if (upper.outerStyle && upper.outerStyle !== 'open') { upper.outerStyle = style; extraDoors = true; }
+    }
+    for (const tower of [left, right]) {
+      if (tower && !['rounded', 'arch', 'hanging', 'open'].includes(tower.style)) { tower.style = style; extraDoors = true; }
+    }
+  }
   if (input.compartments) {
     const withDoors = input.compartments.filter(c => c.doorCount > 0);
     input.compartments = input.compartments.map(c => {
@@ -75,7 +91,7 @@ export function buildCabinet(product: string, size: { width: number; height: num
       return next;
     });
     if (kind === 'sliding' && !withDoors.some(c => c.doorCount === 2)) errors.push('Sliding doors need a bay with two doors. Pick a layout with paired doors.');
-    if (doors !== 'preset' && doors !== 'none' && !withDoors.length) errors.push('This layout is open-fronted; there are no doors to change.');
+    if (doors !== 'preset' && doors !== 'none' && !withDoors.length && !extraDoors) errors.push('This layout is open-fronted; there are no doors to change.');
   }
   if (handle !== 'preset') input.handleType = handle;
   if (hinge !== 'auto') input.hingeSide = hinge as 'left' | 'right';
@@ -98,7 +114,7 @@ export function syncCabinet(f: Furniture): { item: Furniture; errors: string[] }
 }
 
 /** Panels of a placed cabinet, in the furniture's local frame: x across (centred), y back→front (centred), z up from the floor. */
-export type CabinetBox = { lx: number; ly: number; z0: number; z1: number; w: number; d: number; role: 'body' | 'front' | 'back' | 'glass' | 'rod' };
+export type CabinetBox = { round?: 'left' | 'right'; lx: number; ly: number; z0: number; z1: number; w: number; d: number; role: 'body' | 'front' | 'back' | 'glass' | 'rod' };
 export function cabinetBoxes(f: Pick<Furniture, 'width' | 'depth' | 'elevation' | 'cabinet'>): CabinetBox[] {
   if (!f.cabinet) return [];
   const calc = calculateCached(f.cabinet), out: CabinetBox[] = [];
@@ -108,20 +124,53 @@ export function cabinetBoxes(f: Pick<Furniture, 'width' | 'depth' | 'elevation' 
   };
   for (const panel of calc.panels) box(panel, panel.role === 'door' || panel.panelId.endsWith('/face') || panel.role === 'plinth' ? 'front' : panel.role === 'back' ? 'back' : 'body');
   for (const glass of calc.glassParts ?? []) box(glass, 'glass');
-  for (const rod of calc.hardware ?? []) out.push({ lx: rod.positionMm[0] - f.width / 2, ly: rod.positionMm[2] - f.depth / 2, z0: f.elevation + rod.positionMm[1] - rod.diameterMm / 2, z1: f.elevation + rod.positionMm[1] + rod.diameterMm / 2, w: rod.lengthMm, d: rod.diameterMm, role: 'rod' });
+  for (const rod of calc.hardware ?? []) out.push({ lx: rod.positionMm[0] - f.width / 2, ly: rod.positionMm[2] - f.depth / 2, z0: f.elevation + rod.positionMm[1] - rod.diameterMm / 2, z1: f.elevation + rod.positionMm[1] + rod.diameterMm / 2, w: rod.axis==='z'?rod.diameterMm:rod.lengthMm, d: rod.axis==='z'?rod.lengthMm:rod.diameterMm, role: 'rod' });
+  for (const item of calc.purchased ?? []) {
+    if (!item.positionMm) continue;
+    if (item.category==='leg' && f.cabinet.legs && item.lengthMm && !item.directionMm) {
+      const [x,y,z]=item.positionMm, side=f.cabinet.legs.sizeMm;
+      out.push({lx:x-f.width/2, ly:z-f.depth/2, z0:f.elevation+y-item.lengthMm/2, z1:f.elevation+y+item.lengthMm/2, w:side, d:side, role:'rod'});
+    }
+    if (!item.shape) continue;
+    const [x, y, z] = item.positionMm, w = item.widthMm!, h = item.heightMm!, d = item.thicknessMm!;
+    const base: CabinetBox = { lx: x - f.width/2, ly: z - f.depth/2, z0: f.elevation+y-h/2, z1: f.elevation+y+h/2, w, d, role: item.shape === 'mirror' ? 'glass' : 'front' };
+    if (item.shape === 'arch') {
+      // The home viewer extrudes upright boxes. Slice the curved head along the profile.
+      const arc = archOutline(w, h).slice(5, -1), rim = w - arc[0][0];
+      for (const sign of [-1, 1]) out.push({...base, lx: base.lx + sign*(w-rim)/2, w: rim});
+      for (let i=1; i<arc.length; i++) {
+        const [a, ay] = arc[i-1], [b, by] = arc[i];
+        out.push({...base, lx: base.lx+(a+b-w)/2, w: a-b, z0: base.z0+(ay+by)/2});
+      }
+    } else {
+      if (item.shape === 'round-left' || item.shape === 'round-right') base.round = item.shape === 'round-left' ? 'left' : 'right';
+      out.push(base);
+    }
+  }
   return out;
 }
 
 /** Front elevation rectangles (x from the left edge, y up from the cabinet bottom) for previews and thumbnails. */
 export type FrontRect = { x: number; y: number; w: number; h: number; role: CabinetBox['role']; z: number };
 export function cabinetFront(input: FurnitureInput): FrontRect[] {
-  const calc = calculateCached(input), out: FrontRect[] = [];
-  const add = (panel: Panel, role: FrontRect['role']) => { const { min, max } = panelBounds(panel); out.push({ x: min[0], y: min[1], w: max[0] - min[0], h: max[1] - min[1], role, z: max[2] }); };
-  for (const panel of calc.panels) add(panel, panel.role === 'door' || panel.panelId.endsWith('/face') || panel.role === 'plinth' ? 'front' : panel.role === 'back' ? 'back' : 'body');
-  for (const glass of calc.glassParts ?? []) add(glass, 'glass');
-  for (const rod of calc.hardware ?? []) out.push({ x: rod.positionMm[0] - rod.lengthMm / 2, y: rod.positionMm[1] - rod.diameterMm / 2, w: rod.lengthMm, h: rod.diameterMm, role: 'rod', z: rod.positionMm[2] });
-  // Draw back to front so doors cover the interior.
-  return out.sort((a, b) => a.z - b.z);
+  const boxes = cabinetBoxes({width: input.widthMm, depth: input.depthMm, elevation: 0, cabinet: input});
+  const rects:FrontRect[] = boxes.map(b => ({
+    x: b.lx + (input.widthMm-b.w)/2, y: b.z0, w: b.w, h: b.z1-b.z0,
+    role: b.role, z: b.ly + (input.depthMm+b.d)/2
+  }));
+  for (const panel of calculateCached(input).panels) {
+    if (!panel.mirror && !panel.faceProfile) continue;
+    const {min,max}=panelBounds(panel), w=max[0]-min[0], h=max[1]-min[1];
+    if (w<80) continue;
+    const columns=panel.faceProfile==='grooved'?Math.min(12,Math.floor(w/35)):panel.faceColumns??1;
+    const rows=panel.faceDivisions??1;
+    const inset=panel.faceProfile==='grooved'?5:Math.min(42,w/columns/5,h/rows/5);
+    for(let col=0;col<columns;col++)for(let row=0;row<rows;row++){
+      rects.push({x:min[0]+col*w/columns+inset,y:min[1]+row*h/rows+inset,w:w/columns-2*inset,h:h/rows-2*inset,
+        role:panel.mirror?'glass':'front',z:max[2]+.01});
+    }
+  }
+  return rects.sort((a,b)=>a.z-b.z);
 }
 
 /** Everything the inspector's Review step shows. */

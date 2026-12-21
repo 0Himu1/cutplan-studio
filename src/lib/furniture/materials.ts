@@ -15,8 +15,10 @@ export function parseOverrides(value:unknown):PanelOverrides|null {
   const result:PanelOverrides={};
   for(const id of Object.keys(value).sort()){
     const item=value[id];
-    const layoutId=/^cabinet\/layout\/(?:[a-zA-Z0-9_-]{1,32}\/){1,12}(?:partition|separator|shelf-(?:[1-9]|1\d|20)|door-[12]|bottom|left|right|back|front|face)$/.test(id);
-    if((!layoutId&&!/^(?:cabinet|shoe_rack|bookshelf)\/(side-left|side-right|top|bottom|back|back-(?:[1-9]|1\d)|plinth-front|plinth-rear|plinth-rail-[1-6]|shelf-(?:[1-9]|1\d|20)|door-[12])$|^table\/(top|side-left|side-right|back)$/.test(id))||!record(item))return null;
+    const local=id.replace(/^cabinet\/(?:upper|left|right)-/,'cabinet/');
+    const frameId=/^cabinet\/side-(?:left|right)\/(?:front|rear|lower|upper)$/.test(local);
+    const layoutId=/^cabinet\/layout\/(?:[a-zA-Z0-9_-]{1,32}\/){1,12}(?:partition|separator|shelf-(?:[1-9]|1\d|20)|door-[12]|bottom|left|right|back|front|face)$/.test(local);
+    if((!frameId&&!layoutId&&!/^(?:cabinet|shoe_rack|bookshelf)\/(side-left|side-right|top|bottom|back|back-(?:[1-9]|1\d)|plinth-front|plinth-rear|plinth-rail-[1-6]|shelf-(?:[1-9]|1\d|20)|door-[12])$|^table\/(top|side-left|side-right|back)$/.test(local))||!record(item))return null;
     if(Object.keys(item).some(key=>!['boardId','thicknessMm','stockWidthMm','stockHeightMm','frontFinishId','backFinishId','edges','edgeThicknessMm','grainAxis'].includes(key)))return null;
     const next:PanelMaterial={};
     for(const key of ['boardId','frontFinishId','backFinishId'] as const){if(item[key]!==undefined){if(typeof item[key]!=='string'||!uuid.test(item[key]))return null;next[key]=item[key];}}
@@ -75,7 +77,7 @@ export function parseMaterialDefaults(value:unknown):MaterialDefaults|null{
 /** A separate board override replaces inherited board/finish data; partial edging/grain edits retain the group board. */
 export function materialForPanel(input:MaterialSource,panel:{panelId:string;materialSlot:MaterialSlot}):MaterialDefault{
  // A split back's pieces inherit the whole-back assignment unless a piece has its own.
- const base=input.materialDefaults?.[panel.materialSlot]??{},override=input.panelOverrides?.[panel.panelId]??input.panelOverrides?.[panel.panelId.replace(/\/back-\d+$/,'/back')];
+ const base=input.materialDefaults?.[panel.materialSlot]??{},override=input.panelOverrides?.[panel.panelId]??input.panelOverrides?.[panel.panelId.replace(/([/-])back-\d+$/,'$1back')];
  if(override?.boardId)return {...(override.boardId===base.boardId&&base.previewColor?{previewColor:base.previewColor}:{}),...override};
  return {...base,...override,edges:{...base.edges,...override?.edges},...(base.edgeThicknessMm||override?.edgeThicknessMm?{edgeThicknessMm:{...base.edgeThicknessMm,...override?.edgeThicknessMm}}:{})};
 }

@@ -5,8 +5,7 @@ import { X } from 'lucide-react';
 import { ROOM_TABS, catalogItem, itemsForRoom, type CatalogItem, type RoomTag } from '@/lib/home/catalog';
 import { planSymbol } from '@/lib/home/furniture-models';
 import type { Placing } from './home-plan';
-import { CabinetFrontView } from './home-cabinet-inspector';
-import { cabinetPreset } from '@/lib/furniture/presets';
+import {TemplateImage} from '../furniture/template-image';
 
 /** Top-down thumbnail drawn from the same plan symbol the canvas uses. */
 function Thumbnail({ item }: { item: CatalogItem }) {
@@ -25,7 +24,7 @@ function Thumbnail({ item }: { item: CatalogItem }) {
   </svg>;
 }
 
-export function HomeCatalog({ placing, onPick, onClose }: { placing: Placing; onPick: (product: string, preset?: string) => void; onClose: () => void }) {
+export function HomeCatalog({ onKitchen, placing, onPick, onClose }: { onKitchen?:()=>void; placing: Placing; onPick: (product: string, preset?: string) => void; onClose: () => void }) {
   const [room, setRoom] = useState<RoomTag>('any');
   const [query, setQuery] = useState('');
   const items = itemsForRoom(room, query), active = placing ? catalogItem(placing.product) : undefined;
@@ -33,9 +32,10 @@ export function HomeCatalog({ placing, onPick, onClose }: { placing: Placing; on
     <header>Furniture<button type="button" aria-label="Close furniture catalog" onClick={onClose}><X size={16} /></button></header>
     <div className="home-catalog-tabs" role="group" aria-label="Room">{ROOM_TABS.map(tab => <button key={tab.id} type="button" aria-pressed={room === tab.id} onClick={() => setRoom(tab.id)}>{tab.label}</button>)}</div>
     <input className="home-catalog-search" type="search" placeholder="Search furniture…" aria-label="Search furniture" value={query} onChange={event => setQuery(event.target.value)} />
+    {room==='kitchen'&&<button className="cad-primary" onClick={onKitchen}>Design a fitted kitchen</button>}
     <div className="home-catalog-grid">
       {[['Cabinetry · made to measure', items.filter(item => item.cabinet)], ['Furniture', items.filter(item => !item.cabinet)]].flatMap(([heading, group]) => (group as CatalogItem[]).length ? [<h3 key={heading as string} className="home-catalog-heading">{heading as string}</h3>, ...(group as CatalogItem[]).map(item => <button key={item.id} type="button" className="home-catalog-card" aria-pressed={placing?.product === item.id} onClick={() => onPick(item.id, placing?.product === item.id ? placing.preset : undefined)} title={item.description}>
-        {item.cabinet ? <CabinetFrontView input={cabinetPreset(item.cabinet)} height={72} /> : <Thumbnail item={item} />}<strong>{item.label}</strong><small>{item.description}</small>
+        {item.cabinet ? <TemplateImage id={item.cabinet}/> : <Thumbnail item={item} />}<strong>{item.label}</strong><small>{item.description}</small>
       </button>)] : [])}
       {!items.length && <p className="cad-help">Nothing matches “{query}”.</p>}
     </div>

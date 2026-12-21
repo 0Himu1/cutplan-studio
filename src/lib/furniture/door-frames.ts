@@ -5,7 +5,9 @@ export type DoorSpan={bottom:number;top:number};
 /** Door leaves actually fitted; `doorType: 'none'` keeps a saved count but removes the fronts. */
 export const doorLeaves=(comp:CabinetCompartment)=>comp.doorType==='none'?0:comp.doorCount;
 /** Hinged leaves need hinge booking (frames, hinge drilling); sliding leaves run on tracks. */
-export const hingedLeaves=(comp:CabinetCompartment)=>comp.doorKind==='sliding'?0:doorLeaves(comp);
+export const hingedLeaves=(comp:CabinetCompartment)=>comp.doorKind==='sliding'||comp.doorKind==='lift-up'||comp.doorKind==='drop-down'||comp.doorKind==='tilt-out'?0:doorLeaves(comp);
+/** Leaves that close inside or against the carcass front (hinged and lift-up); sliding leaves run on tracks in front. */
+export const swingLeaves=(comp:CabinetCompartment)=>comp.doorKind==='sliding'?0:doorLeaves(comp);
 /** Hinge side of a single hinged leaf: the saved choice, else the legacy automatic side. */
 export const singleHingeSide=(comp:CabinetCompartment,index:number,count:number):'left'|'right'=>comp.hingeSide??(index===count-1?'right':'left');
 /** Continuous door coverage, excluding external drawer allocations, open-front sections and their separators. */
@@ -17,6 +19,11 @@ export function compartmentDoorSpans(comp:CabinetCompartment,y:number,h:number,t
  comp.sections.forEach((sec,i)=>{
   const sh=allocation.resolved[i];
   // An open-front section is left without a door: leaves stop at its separators, like an external drawer row.
+  // A door break starts a new leaf at this section: the leaves meet over the separator below it.
+  if(sec.doorBreak&&i>0&&!(comp.sections[i-1].openFront||(comp.sections[i-1].type==='drawer'&&comp.sections[i-1].external))){
+   const split=sy-t/2;
+   if(split-bottom>2*g){spans.push({bottom,top:split});bottom=split;}
+  }
   if((sec.type==='drawer'&&sec.external)||sec.openFront){
    const start=i===0&&allocation.empty===0?low:sy-t,end=i===comp.sections.length-1?high:sy+sh+t;
    if(start-bottom>2*g)spans.push({bottom,top:start});

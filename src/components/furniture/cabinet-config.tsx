@@ -1,11 +1,12 @@
 'use client';
+import {APPLIANCES,type ApplianceKind} from '@/lib/furniture/construction-rules';
 import {materialAssignments,validateMaterials,type MaterialCatalog} from '@/lib/furniture/materials';
 import {useRef,useState,type ReactNode} from 'react';
 import {ArrowLeftRight,ArrowUpDown,CheckCircle2,Columns2,Copy,GripVertical,Info,Layers,Plus,Ruler,SlidersHorizontal,Sparkles,Trash2,TriangleAlert} from 'lucide-react';
 import {useSectionReorder} from './use-section-reorder';
 import {ConfigHint,SpaceValue} from '@/components/ui/config-hint';
-import {calculateCabinet,type CabinetInput} from '@/lib/furniture/cabinet';
-import {cabinetCompartments,cabinetInterior,cabinetDrawerDepth,sectionMinimumHeight,compartmentDefault,sectionDefault,type CabinetCompartment,type CabinetSection} from '@/lib/furniture/compartments';
+import {calculateCabinet,type CabinetCorner,type CabinetInput,type CornerReturnLayout} from '@/lib/furniture/cabinet';
+import {canLightShelves,cabinetCompartments,cabinetInterior,cabinetDrawerDepth,sectionMinimumHeight,compartmentDefault,sectionDefault,type CabinetCompartment,type CabinetSection} from '@/lib/furniture/compartments';
 import {doorFrameLayout} from '@/lib/furniture/door-frames';
 import {allocateHeight,editSectionHeight,equalWidths,fitNestedWidths} from '@/lib/furniture/cabinet-allocation';
 import {MeasurementInput} from '@/components/measurement/measurement-input';
@@ -15,8 +16,10 @@ import {ConfigNumber,ConfigSelect,ConfigValue,ConfigChoice as Choice,ConfigSwitc
 import {GROOVE} from '@/lib/furniture/construction-rules';
 import {CabinetIssues,IssueContext,issuesByPath,useCardIssues,useHighlight} from './cabinet-issues';
 import {LayoutTemplate} from 'lucide-react';
+import {BuiltInFields} from './built-in-fields';
 import {TemplatePicker} from './template-picker';
 import {defaultFurniture} from '@/lib/furniture/families';
+import type {LegStand} from '@/lib/furniture/purchased';
 
 const parse=(value:string)=>value.trim()===''?NaN:Number(value);
 const uid=(prefix:string)=>prefix+'-'+crypto.randomUUID().slice(0,8);
@@ -27,6 +30,11 @@ function CardIssues({path}:{path:string}){
  return <ul className="cad-card-issues" aria-label="Checks for this part">{issues.map((issue,i)=><li key={i} data-severity={issue.severity}>{issue.message}</li>)}</ul>;
 }
 const sectionWord=(section:CabinetSection):string=>section.type==='shelf'?`${section.shelfCount} ${section.shelfCount===1?'shelf':'shelves'}`:section.type==='drawer'?`${section.drawers.length} ${section.drawers.length===1?'drawer':'drawers'}`:section.type==='hanging'?'hanging':section.type==='divider'?`${section.children.length} slots`:'open';
+const DOOR_STYLE_OPTIONS=[['slab','Slab (board)'],['shaker','Shaker (routed frame)'],['grooved','Grooved (fluted)'],['mirror','Mirror on board'],['glass-alu','Glass, aluminium frame'],['glass-wood','Glass, timber frame']] as const;
+const DOOR_KIND_OPTIONS=[['hinged','Side-hinged'],['lift-up','Lift-up flap (1 door)'],['drop-down','Drop-down flap (1 door)'],['tilt-out','Tilt-out shoe bin (1 door)'],['sliding','Sliding (2 doors)']] as const;
+const HANDLE_OPTIONS=[['cabinet','Cabinet default'],['bar','Bar'],['knob','Knob'],['profile','Edge profile'],['push','Push to open'],['none','None']] as const;
+/** Optional compartment keys are removed, not stored as undefined, so saved trees stay minimal. */
+function withOption<K extends 'doorType'|'doorKind'|'hingeSide'|'handleType'|'faceDivisions'|'faceColumns'|'cableOutlet'>(comp:CabinetCompartment,key:K,value:CabinetCompartment[K]|undefined):CabinetCompartment{const next={...comp};if(value===undefined)delete next[key];else next[key]=value;return next;}
 /** One-line card summary: "2 doors · hanging, 3 shelves", read top to bottom. */
 const digest=(comp:CabinetCompartment,depth:number)=>[...(depth===0?[comp.doorCount?`${comp.doorCount} ${comp.doorCount===1?'door':'doors'}`:'no doors']:[]),[...comp.sections].reverse().map(sectionWord).join(', ')].join(' · ');
 const pendingHeight=(comps:CabinetCompartment[]):boolean=>comps.some(comp=>comp.sections.some(section=>!Number.isFinite(section.heightMm)||pendingHeight(section.children)));
@@ -38,7 +46,12 @@ function Compartment({comp,index,height,input,onChange,onRemove,manual,depth=0,r
  const {unit}=useMeasurementUnit(),fmt=(n:number)=>Number.isFinite(n)?formatMeasurement(n,unit):'—';
  const t=input.bodyThicknessMm,b=input.panelOverrides?.['cabinet/back']?.thicknessMm??input.backThicknessMm;
  const allocation=allocateHeight(comp.sections.map(s=>s.heightMm),height,t);
- const updateSection=(index:number,patch:Partial<CabinetSection>)=>onChange({...comp,sections:comp.sections.map((s,i)=>i===index?{...s,...patch}:s)});
+ const updateSection=(index:number,patch:Partial<CabinetSection>)=>onChange({...comp,sections:comp.sections.map((s,i)=>{
+  if(i!==index)return s;
+  const next={...s,...patch};
+  if(!canLightShelves(next))delete next.litShelves;
+  return next;
+ })});
  const canAppend=(section:CabinetSection)=>{const sections=[...comp.sections,section],next=allocateHeight(sections.map(s=>s.heightMm),height,t);return comp.sections.length<8&&allocation.valid&&next.valid&&sections.every((s,i)=>next.resolved[i]>=sectionMinimumHeight(s,t));};
  const canAdd=canAppend({...sectionDefault('new'),heightMm:50});
  // Clear height not yet claimed: manual heights and each automatic section's minimum are reserved.
@@ -51,6 +64,15 @@ function Compartment({comp,index,height,input,onChange,onRemove,manual,depth=0,r
   <div className="cad-fields mt-2">
    {manual?<MeasurementInput label="Compartment width" value={String(comp.widthMm)} onChange={v=>onChange({...comp,widthMm:parse(v)})}/>:<ConfigValue label="Width">{fmt(comp.widthMm)}</ConfigValue>}
    {depth===0&&<ConfigSelect label="Compartment doors" value={comp.doorCount} onChange={v=>onChange({...comp,doorCount:Number(v)})}>{[0,1,2].map(n=><option key={n}>{n}</option>)}</ConfigSelect>}
+   {depth===0&&comp.doorCount>0&&<>
+    <ConfigSelect label="Door style" value={comp.doorType??'slab'} onChange={v=>onChange(withOption(comp,'doorType',v==='slab'?undefined:v as CabinetCompartment['doorType']))}>{DOOR_STYLE_OPTIONS.map(([id,label])=><option key={id} value={id}>{label}</option>)}</ConfigSelect>
+    <ConfigSelect label="Door opening" value={comp.doorKind??'hinged'} onChange={v=>onChange(withOption(comp,'doorKind',v==='hinged'?undefined:v as CabinetCompartment['doorKind']))}>{DOOR_KIND_OPTIONS.map(([id,label])=><option key={id} value={id}>{label}</option>)}</ConfigSelect>
+    {comp.doorCount===1&&(comp.doorKind??'hinged')==='hinged'&&<ConfigSelect label="Hinge side" value={comp.hingeSide??'auto'} onChange={v=>onChange(withOption(comp,'hingeSide',v==='auto'?undefined:v as 'left'|'right'))}><option value="auto">Automatic</option><option value="left">Left</option><option value="right">Right</option></ConfigSelect>}
+    {(comp.doorType==='shaker'||comp.doorType==='glass-wood')&&<ConfigSelect label="Panels across" value={comp.faceColumns??1} onChange={v=>onChange(withOption(comp,'faceColumns',Number(v)>1?Number(v):undefined))}>{[1,2,3].map(n=><option key={n} value={n}>{n===1?'1 (plain)':n}</option>)}</ConfigSelect>}
+    {comp.doorType!=='mirror'&&comp.doorType!=='grooved'&&comp.doorType!=='glass-alu'&&<ConfigSelect label={comp.doorType==='glass-wood'?'Panes per door':'Panels per door'} value={comp.faceDivisions??1} onChange={v=>onChange(withOption(comp,'faceDivisions',Number(v)>1?Number(v):undefined))}>{[1,2,3,4,5].map(n=><option key={n} value={n}>{n===1?'1 (plain)':n}</option>)}</ConfigSelect>}
+    <ConfigSelect label="Handle" value={comp.handleType??'cabinet'} onChange={v=>onChange(withOption(comp,'handleType',v==='cabinet'?undefined:v as CabinetCompartment['handleType']))}>{HANDLE_OPTIONS.map(([id,label])=><option key={id} value={id}>{label}</option>)}</ConfigSelect>
+   </>}
+   {depth===0&&<div className="col-span-2"><Toggle label="Cable outlet in the back" checked={comp.cableOutlet===true} onChange={on=>onChange(withOption(comp,'cableOutlet',on?true:undefined))}/></div>}
   </div>
   {clearWidth<comp.widthMm-.1&&<div className="mt-2 flex items-center gap-1 text-xs text-[var(--accent-text)]"><span>Clear width {fmt(clearWidth)}</span><ConfigHint label="Door-frame clearance" icon={Layers}>The partition and 76.2 mm door-frame strip share a centered joint. Clear width reserves the support thickness. Shelves keep their rear width and receive front corner notches around frames. Drawer boxes fit the narrower front opening.</ConfigHint></div>}
   <div className="my-3 grid grid-cols-2 gap-x-3 gap-y-2 border-y border-[var(--border)] py-2" role="group" aria-label="Height allocation" aria-live="polite">
@@ -64,8 +86,11 @@ function Compartment({comp,index,height,input,onChange,onRemove,manual,depth=0,r
   <p className="sr-only" role="status">{announcement}</p>
   {[...comp.sections].reverse().map((section,visualIndex)=>{
    const si=comp.sections.length-1-visualIndex;
+   const below=comp.sections[si-1];
+   const startsDoor=!section.openFront&&!(section.type==='drawer'&&section.external)&&
+    (!below||section.doorBreak||below.openFront||(below.type==='drawer'&&below.external));
    const sh=allocation.resolved[si],drawers=section.drawers,drawerUsed=drawers.reduce((sum,d)=>sum+d.heightMm,0)+Math.max(0,drawers.length-1)*t,drawerRemaining=sh-drawerUsed;
-   const changeType=(type:CabinetSection['type'])=>{if(section.type==='divider')childCache.current[section.id]=section.children;updateSection(si,{type,children:type==='divider'?(childCache.current[section.id]??equalWidths([compartmentDefault('slot-1',0,0),compartmentDefault('slot-2',0,0)],comp.widthMm,t)):[]});};
+   const changeType=(type:CabinetSection['type'])=>{if(section.type==='divider')childCache.current[section.id]=section.children;updateSection(si,{type,...(type!=='open'?{appliance:undefined}:{}),children:type==='divider'?(childCache.current[section.id]??equalWidths([compartmentDefault('slot-1',0,0),compartmentDefault('slot-2',0,0)],comp.widthMm,t)):[]});};
    const sid=path+'/'+section.id,freeForCopy=sectionMinimumHeight(section,t)+t;
    return <section key={section.id} data-path={sid} onPointerOver={hover(sid)} onFocus={hover(sid)} data-section-id={section.id} data-section-dragging={marker?.id===section.id||undefined} data-drop-before={marker?.before===section.id||undefined} className="cad-reorder-section cad-section-fields" aria-label={`Section ${visualIndex+1}`}>
     <header className="cad-section-header"><button {...handle(section.id,visualIndex)} className="cad-section-grip inline-flex size-8 shrink-0 items-center justify-center p-0! text-[var(--accent-text)] max-[600px]:size-11"><GripVertical size={16} strokeWidth={1.5} aria-hidden="true"/></button><h4 className="min-w-0 flex-1 text-xs font-semibold">Section {visualIndex+1}<span className="ml-1 font-normal text-muted">· {sectionWord(section)}</span></h4><Toggle label="Automatic height" text="Auto" checked={section.heightMm===0} onChange={auto=>updateSection(si,{heightMm:auto?0:sh})}/>    <div className="inline-flex shrink-0 items-center gap-1"><ConfigHint label={'Duplicate section'} icon={Copy} disabled={!canAppend(section)} onClick={()=>onChange({...comp,sections:[...comp.sections.slice(0,si),{...structuredClone(section),id:uid('section')},...comp.sections.slice(si)]})} reason={comp.sections.length>=8?'Up to 8 sections per compartment.':`Needs ${fmt(Math.max(0,freeForCopy-freeHeight))} more clear height to copy this section and its divider.`}>Copy this section below the original, retaining its settings.</ConfigHint><ConfigHint label={`Remove section ${visualIndex+1}`} icon={Trash2} tone="danger" disabled={comp.sections.length<=1} onClick={()=>onChange({...comp,sections:comp.sections.filter((_,i)=>i!==si)})} reason="Keep at least one section in this compartment.">Remove section.</ConfigHint></div></header>
@@ -74,7 +99,21 @@ function Compartment({comp,index,height,input,onChange,onRemove,manual,depth=0,r
      <ConfigSelect label="Section type" value={section.type} onChange={v=>changeType(v as CabinetSection['type'])}>{[['open','Open space'],['shelf','Shelves'],['drawer','Drawers'],['hanging','Hanging space'],...(depth<3?[['divider','Side-by-side divider']]:[])].map(([id,label])=><option key={id} value={id}>{label}</option>)}</ConfigSelect>
      {section.heightMm===0?<ConfigValue label="Height">{fmt(sh)}</ConfigValue>:<MeasurementInput label="Section height" value={Number.isFinite(section.heightMm)?String(section.heightMm):''} autoFocus={!Number.isFinite(section.heightMm)} onChange={v=>onChange({...comp,sections:editSectionHeight(comp.sections,si,parse(v)>0?parse(v):NaN)})}/>}
     </div>
-    {depth===0&&comp.doorCount>0&&comp.doorType!=='none'&&<div className="mt-2"><Toggle label="No door over this section" checked={Boolean(section.openFront)} onChange={open=>updateSection(si,{openFront:open||undefined})}/></div>}
+    {depth===0&&comp.doorCount>0&&comp.doorType!=='none'&&<div className="mt-2 flex flex-wrap gap-x-4 gap-y-2"><Toggle label="No door over this section" checked={Boolean(section.openFront)} onChange={open=>updateSection(si,{openFront:open||undefined})}/>{si>0&&!section.openFront&&comp.doorKind!=='sliding'&&<Toggle label="Start a new door at this section" checked={Boolean(section.doorBreak)} onChange={split=>updateSection(si,{doorBreak:split||undefined})}/>}</div>}
+    {depth===0&&comp.doorCount>0&&comp.doorType!=='none'&&startsDoor&&<div className="cad-fields mt-2">
+     <ConfigSelect label="Section door style" value={section.doorType??'inherit'} onChange={v=>updateSection(si,{doorType:v==='inherit'?undefined:v as CabinetSection['doorType']})}>
+      <option value="inherit">Use compartment style</option>
+      {DOOR_STYLE_OPTIONS.map(([id,label])=><option key={id} value={id}>{label}</option>)}
+     </ConfigSelect>
+    </div>}
+    {section.type==='shelf'&&<div className="cad-fields mt-2">
+     <ConfigSelect label="Shelf material" value={section.shelfMaterial??'board'} onChange={v=>updateSection(si,{shelfMaterial:v==='glass'?'glass':undefined})}>
+      <option value="board">Board</option><option value="glass">Glass</option>
+     </ConfigSelect>
+    </div>}
+    {depth===0&&canLightShelves(section)&&<div className="mt-2"><Toggle label="LED under each fixed shelf" checked={section.litShelves===true} onChange={on=>updateSection(si,{litShelves:on?true:undefined})}/></div>}
+    {depth===0&&<div className="mt-2"><Toggle label="LED strip light" checked={section.lit===true} onChange={on=>updateSection(si,{lit:on?true:undefined})}/></div>}
+    {depth===0&&section.type==='open'&&<div className="cad-fields mt-2"><ConfigSelect label="Appliance niche" value={section.appliance??'none'} onChange={v=>{const next={...section};if(v==='none')delete next.appliance;else next.appliance=v as ApplianceKind;onChange({...comp,sections:comp.sections.map((s,i)=>i===si?next:s)});}}><option value="none">None</option>{(Object.keys(APPLIANCES) as ApplianceKind[]).map(kind=><option key={kind} value={kind}>{APPLIANCES[kind].label}</option>)}</ConfigSelect>{section.appliance&&<ConfigValue label="Needs at least">{fmt(APPLIANCES[section.appliance].niche.w)} × {fmt(APPLIANCES[section.appliance].niche.h)}</ConfigValue>}</div>}
     {section.type==='shelf'&&<div className="cad-fields mt-2"><ConfigNumber label="Section shelves" value={section.shelfCount} max={20} onChange={shelfCount=>updateSection(si,{shelfCount})}/><ConfigSelect label="Shelf support" value={section.shelfMode} onChange={v=>updateSection(si,{shelfMode:v as CabinetSection['shelfMode']})}><option value="fixed">Fixed</option><option value="adjustable">Adjustable</option></ConfigSelect><div className="col-span-2"><SpaceValue label="Opening" value={fmt((sh-section.shelfCount*t)/(section.shelfCount+1))} description="Clear height between shelves. Adjustable shelves also use the shelf-side clearance under Construction." icon={ArrowUpDown} tone="available"/></div></div>}
     {section.type==='hanging'&&<div className="cad-field-with-help mt-2"><MeasurementInput label="Rod offset from top" value={String(section.rodOffsetMm)} onChange={v=>updateSection(si,{rodOffsetMm:parse(v)})}/><span className="cad-field-help"><ConfigHint label="Hanging rod clearance" icon={Info}>Rod center below section top. Diameter 25 mm; hardware only. Keep at least 12.5 mm from top and bottom.</ConfigHint></span></div>}
     {section.type==='drawer'&&<>
@@ -83,7 +122,7 @@ function Compartment({comp,index,height,input,onChange,onRemove,manual,depth=0,r
      {drawers.map((drawer,di)=>{
       const patch=(p:Partial<typeof drawer>)=>updateSection(si,{drawers:drawers.map((d,i)=>i===di?{...d,...p}:d)});
       const did=sid+'/'+drawer.id;
-      return <details key={drawer.id} open data-path={did} onPointerOver={hover(did)} onFocus={hover(did)} className="cad-card my-2 rounded border border-[var(--border)] p-2" aria-label={`Drawer ${di+1}`}><summary className="cursor-pointer py-2 text-xs">Drawer {di+1} · {fmt(drawer.heightMm)}</summary><CardIssues path={did}/><div className="cad-fields"><MeasurementInput label="Drawer height" value={String(drawer.heightMm)} onChange={v=>patch({heightMm:parse(v)})}/><Toggle label="Automatic drawer depth" checked={drawer.depthMm===0} onChange={auto=>patch({depthMm:auto?0:cabinetDrawerDepth(input,section.external)})}/>{drawer.depthMm===0&&<ConfigValue label="Depth">{fmt(cabinetDrawerDepth(input,section.external))}</ConfigValue>}{drawer.depthMm!==0&&<MeasurementInput label="Drawer depth" value={String(drawer.depthMm)} onChange={v=>patch({depthMm:parse(v)>0?parse(v):NaN})}/>}</div><ConfigHint label={`Remove drawer ${di+1}`} icon={Trash2} tone="danger" disabled={drawers.length<=1}  onClick={()=>updateSection(si,{drawers:drawers.filter((_,i)=>i!==di)})} reason="Keep at least one drawer in a drawer section.">Remove drawer.</ConfigHint></details>;
+      return <details key={drawer.id} open data-path={did} onPointerOver={hover(did)} onFocus={hover(did)} className="cad-card my-2 rounded border border-[var(--border)] p-2" aria-label={`Drawer ${di+1}`}><summary className="cursor-pointer py-2 text-xs">Drawer {di+1} · {fmt(drawer.heightMm)}</summary><CardIssues path={did}/><div className="cad-fields"><MeasurementInput label="Drawer height" value={String(drawer.heightMm)} onChange={v=>patch({heightMm:parse(v)})}/><Toggle label="Automatic drawer depth" checked={drawer.depthMm===0} onChange={auto=>patch({depthMm:auto?0:cabinetDrawerDepth(input,section.external)})}/>{drawer.depthMm===0&&<ConfigValue label="Depth">{fmt(cabinetDrawerDepth(input,section.external))}</ConfigValue>}{drawer.depthMm!==0&&<MeasurementInput label="Drawer depth" value={String(drawer.depthMm)} onChange={v=>patch({depthMm:parse(v)>0?parse(v):NaN})}/>}<Toggle label="Suspension files" checked={drawer.files===true} onChange={on=>{const next={...drawer};if(on)next.files=true;else delete next.files;updateSection(si,{drawers:drawers.map((d,i)=>i===di?next:d)});}}/></div><ConfigHint label={`Remove drawer ${di+1}`} icon={Trash2} tone="danger" disabled={drawers.length<=1}  onClick={()=>updateSection(si,{drawers:drawers.filter((_,i)=>i!==di)})} reason="Keep at least one drawer in a drawer section.">Remove drawer.</ConfigHint></details>;
      })}
      {drawerRemaining<-.1&&<p className="cad-error" role="alert">Drawers exceed the section by {fmt(-drawerRemaining)}. Reduce drawer heights or enlarge this section.</p>}
      <div className="config-actions"><ConfigHint label={'Add drawer'} icon={Plus} disabled={drawers.length>=6||drawerRemaining<t+b+75.4} onClick={()=>updateSection(si,{drawers:[...drawers,{id:uid('drawer'),heightMm:Math.min(150,drawerRemaining-t),depthMm:0}]})} reason={drawers.length>=6?'Up to 6 drawers per section.':`${fmt(Math.max(0,drawerRemaining))} left in this section. A drawer needs ${fmt(t+b+75.4)} including its support.`}>Add drawer.</ConfigHint><ConfigHint label={'Equal drawer heights'} icon={ArrowUpDown} disabled={(sh-(drawers.length-1)*t)/drawers.length<b+75.4} onClick={()=>updateSection(si,{drawers:drawers.map(d=>({...d,heightMm:(sh-(drawers.length-1)*t)/drawers.length}))})} reason={`Each drawer would be ${fmt((sh-(drawers.length-1)*t)/drawers.length)}; a drawer needs at least ${fmt(b+75.4)}. Remove a drawer or enlarge the section.`}>Distribute section height evenly after reserving drawer supports.</ConfigHint></div>
@@ -132,7 +171,7 @@ export function CabinetConfig({input,onChange,disabled,onApply,onCancel,error:ge
  const roomForCompartment=inner.width-(base.length*t)-(base.length+1)*50;
  const addCompartmentReason=base.length>=6?'Up to 6 compartments.':`Needs ${formatMeasurement(Math.max(0,-roomForCompartment),unit)} more width. Each compartment needs 50 mm plus a ${t} mm partition.`;
  function addCompartment(){const tree=[...base,compartmentDefault(uid('comp'),0,input.doorCount?1:0)];change(input.compartmentMode==='manual'?{compartments:equalWidths(tree,inner.width,t)}:{compartmentMode:input.compartmentMode??'auto',compartments:tree});}
- const overall=calculation.overallMm,proud=overall&&overall.depth>input.depthMm+.1;
+ const overall=calculation.overallMm,proud=overall&&!input.corner&&overall.depth>input.depthMm+.1;
  const differs=overall&&(Math.abs(overall.width-input.widthMm)>.1||Math.abs(overall.height-input.heightMm)>.1||proud);
  if(picking)return <TemplatePicker current={input} customised={!pristine} onClose={()=>setPicking(false)} onPick={next=>{onChange(next);setPicking(false);requestAnimationFrame(()=>document.querySelector('.cabinet-config')?.closest('.cad-inspector-scroll')?.scrollTo({top:0}));}}/>;
  return <IssueContext.Provider value={{byPath:issuesByPath(issues),highlight:onHighlight??(()=>{})}}><form className="cabinet-config" onSubmit={e=>{e.preventDefault();if(!error&&!disabled)onApply();}} onPointerLeave={()=>onHighlight?.(null)}><fieldset disabled={disabled}>
@@ -141,11 +180,35 @@ export function CabinetConfig({input,onChange,disabled,onApply,onCancel,error:ge
   <div className="flex items-center justify-between gap-2"><h3 className="cad-section-title">Size</h3><div className="flex items-center gap-1">{<button type="button" className="cad-issue-action" disabled={disabled} onClick={()=>setPicking(true)}><LayoutTemplate size={12} aria-hidden="true"/>Templates</button>}<ConfigHint label="Size and units" icon={Ruler}>Carcass dimensions. Display units convert measurements without changing physical sizes.</ConfigHint></div></div>
   <div className="cad-fields">{length('Width','widthMm')}{length('Height','heightMm')}{length('Depth','depthMm')}<UnitSelect/></div>
   {differs&&<p className="mt-2 text-xs text-muted tabular-nums" aria-label="Overall size with fronts">Overall with fronts {formatMeasurement(overall.width,unit)} × {formatMeasurement(overall.height,unit)} × {formatMeasurement(overall.depth,unit)}{proud?` · fronts stand ${formatMeasurement(overall.depth-input.depthMm,unit)} proud of the carcass`:''}</p>}
+  <BuiltInFields input={input} onChange={onChange}/>
   <details open className="mt-5"><summary className="cad-section-title cursor-pointer">Construction</summary><div className="cad-fields mt-2">
    <Choice label="Door position" value={input.doorPosition??'inset'} items={[["inset","Inside opening"],["overlay","Outside carcass"]]} onChange={v=>change({doorPosition:v as CabinetInput['doorPosition']})}/>
-   <Field wide error={fieldError('backPosition')}><Choice label="Back position" value={input.backPosition} items={[["inset","Inset back"],["outside","Outside back"]]} onChange={v=>change({backPosition:v as CabinetInput['backPosition']})}/></Field>
+   <Field wide error={fieldError('backPosition')}><Choice label="Back position" value={input.backPosition} items={[["inset","Inset back"],["outside","Outside back"],["none","No back"]]} onChange={v=>change({backPosition:v as CabinetInput['backPosition']})}/></Field>
+   <Field wide error={fieldError('topStyle')}><Choice label="Top" value={input.topStyle??'panel'} items={[["panel","Top panel"],["rails","Top rails (under a worktop)"]]} hint={<ConfigHint label="Top rails help" icon={Info}>Kitchen base and sink units carry a worktop, so a 100 mm front rail and a rear rail replace the full top panel.</ConfigHint>} onChange={v=>{const next={...input};if(v==='rails')next.topStyle='rails';else delete next.topStyle;onChange(next);}}/></Field>
    <Choice label="Drawer slides" value={input.slideSystem??'side-mount'} items={[["side-mount","Side-mount"],["undermount","Undermount"]]} hint={<ConfigHint label="Drawer slide help" icon={Info}>Side-mount ball-bearing slides need about 12.7 mm each side. Undermount runners hide under the box: inside box width is the opening less 42 mm and sides are at most 16 mm thick. Box depth always matches a standard slide length.</ConfigHint>} onChange={v=>{const next={...input};if(v==='undermount')next.slideSystem='undermount';else delete next.slideSystem;onChange(next);}}/>
-   {length('Raised bottom','skirtingHeightMm')}
+   {input.topStyle!=='rails'&&<div className="col-span-2"><Toggle label="Overhanging top" checked={Boolean(input.topOverhang)} onChange={on=>{const next={...input};if(on)next.topOverhang={sideMm:15,frontMm:20};else delete next.topOverhang;onChange(next);}}/></div>}
+   {input.topOverhang&&<>
+    <Field error={fieldError('topOverhang')}><MeasurementInput label="Top overhang, sides" fixedMm value={String(input.topOverhang.sideMm)} onChange={v=>change({topOverhang:{...input.topOverhang!,sideMm:parse(v)}})}/></Field>
+    <Field><MeasurementInput label="Top overhang, front" fixedMm value={String(input.topOverhang.frontMm)} onChange={v=>change({topOverhang:{...input.topOverhang!,frontMm:parse(v)}})}/></Field>
+   </>}
+   {input.topStyle!=='rails'&&!input.basin&&<div className="col-span-2"><Field error={fieldError('glassTop')}><Toggle label="Glass top plate" checked={input.glassTop===true} onChange={on=>{const next={...input};if(on)next.glassTop=true;else delete next.glassTop;onChange(next);}}/></Field></div>}
+   {!input.glassTop&&<div className="col-span-2"><Toggle label="Washbasin on top" checked={Boolean(input.basin)} onChange={on=>{const next={...input};if(on)next.basin={widthMm:Math.round(input.widthMm+10),depthMm:Math.round(input.depthMm+10),heightMm:120};else delete next.basin;onChange(next);}}/></div>}
+   {input.basin&&<>
+    <Field error={fieldError('basin')}><MeasurementInput label="Basin width" value={String(input.basin.widthMm)} onChange={v=>change({basin:{...input.basin!,widthMm:parse(v)}})}/></Field>
+    <Field><MeasurementInput label="Basin depth" value={String(input.basin.depthMm)} onChange={v=>change({basin:{...input.basin!,depthMm:parse(v)}})}/></Field>
+   </>}
+   {input.mounting!=='wall'&&<Field wide error={fieldError('legs')}><Choice label="Base" value={input.legs?'legs':'plinth'} items={[["plinth","Plinth"],["legs","Legs"]]} hint={<ConfigHint label="Base help" icon={Info}>Plinth: a recessed board under the bottom panel. Legs: bought-in legs at the corners, with a middle pair on cabinets over 1200 mm wide. The raised bottom sets the leg length.</ConfigHint>} onChange={v=>{const next={...input};if(v==='legs'){next.legs={section:'square',sizeMm:40,insetMm:20,material:'timber',stretcher:'none'};if(next.skirtingHeightMm<60)next.skirtingHeightMm=150;}else delete next.legs;onChange(next);}}/></Field>}
+   {length(input.legs?'Leg height':'Raised bottom','skirtingHeightMm')}
+   {input.mounting!=='wall'&&<Field wide error={fieldError('corner')}><Choice label="Corner return" value={input.corner?.side??'none'} items={[["none","None"],["left","Left"],["right","Right"]]} hint={<ConfigHint label="Corner return help" icon={Info}>An L-shaped corner unit. The return runs forward along the side wall from the left or right end and opens into the main cabinet, so the main compartment behind it has no doors.</ConfigHint>} onChange={v=>{const next={...input};if(v==='none')delete next.corner;else next.corner={...(input.corner??{returnWidthMm:Math.round(input.depthMm+560+input.bodyThicknessMm),layout:'hang-door'}),side:v as CabinetCorner['side']};onChange(next);}}/></Field>}
+   {input.corner&&<>
+    <Field error={fieldError('corner')}><MeasurementInput label="Return length" value={String(input.corner.returnWidthMm)} onChange={v=>change({corner:{...input.corner!,returnWidthMm:parse(v)}})}/></Field>
+    <Field><MeasurementInput label="Return depth" value={String(input.corner.returnDepthMm??input.depthMm)} onChange={v=>{const n=parse(v);change({corner:{...input.corner!,returnDepthMm:n===input.depthMm?undefined:n}});}}/></Field>
+    <ConfigSelect label="Return layout" value={input.corner.layout??'hang-door'} onChange={v=>change({corner:{...input.corner!,layout:v as CornerReturnLayout}})}>{([['hang-door','Hanging, one door'],['hang-open','Hanging, open'],['shelves-hang-open','Shelves and hanging, open'],['shelves-hang-doors','Shelves and hanging, doors']] as const).map(([id,label])=><option key={id} value={id}>{label}</option>)}</ConfigSelect>
+   </>}
+   {input.legs&&<>
+    <ConfigSelect label="Leg style" value={`${input.legs.material}-${input.legs.section}`} onChange={v=>{const [material,section]=v.split('-') as [LegStand['material'],LegStand['section']];change({legs:{...input.legs!,material,section,sizeMm:section==='caster'?50:material==='steel'?(section==='round'?30:25):40,...(section==='caster'?{stretcher:'none' as const}:{})}});}}>{[['timber-square','Timber, square'],['timber-round','Timber, tapered round'],['steel-square','Steel, square'],['steel-round','Steel, round'],['steel-caster','Castors']].map(([id,label])=><option key={id} value={id}>{label}</option>)}</ConfigSelect>
+    <ConfigSelect label="Stretchers" value={input.legs.stretcher} onChange={v=>change({legs:{...input.legs!,stretcher:v as LegStand['stretcher']}})}>{[['none','None'],['perimeter','Around the base'],['cross','Cross brace']].map(([id,label])=><option key={id} value={id}>{label}</option>)}</ConfigSelect>
+   </>}
   </div></details>
   <details open={workshopOpen||workshopError} onToggle={e=>{const open=(e.currentTarget as HTMLDetailsElement).open;if(open!==(workshopOpen||workshopError))toggleWorkshop(open);}} className="mt-3"><summary className="cursor-pointer text-xs font-semibold">Workshop settings<span className="ml-2 font-normal text-muted">fit gaps, back fitting, edge banding</span></summary><div className="cad-fields mt-2">
    {input.backPosition==='inset'&&<Field wide error={fieldError('backFitting')}><Choice label="Back fitting" value={input.backFitting??'flush'} items={[["flush","Flush at rear"],["groove","In grooves"]]} hint={<ConfigHint label="Back fitting help" icon={Info}>Flush: the back is cut to the opening and fixed at the rear. Grooves: the back slides into grooves in the sides, top and bottom, so it is cut larger by twice the groove depth less 1 mm play.</ConfigHint>} onChange={v=>{const next={...input};if(v==='groove')next.backFitting='groove';else{delete next.backFitting;delete next.grooveDepthMm;delete next.grooveOffsetMm;}onChange(next);}}/></Field>}

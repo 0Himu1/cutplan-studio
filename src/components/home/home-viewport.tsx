@@ -19,13 +19,17 @@ const CUT_HEIGHT = 1200;
 const WALK_SPEED = 1400; // mm/s
 
 type Props = {
+  inspection?: {bay:string;progress:number;drawer:number};
   home: HomeData; rooms: Room[]; mode: 'orbit' | 'walk'; cutaway: boolean; bright: boolean; openAll: boolean;
   selectedId: string | null; walkStart: Vec | null; viewCommand: ViewCommand;
   onSelect: (id: string | null) => void; onUnavailable: () => void;
 };
 
 /** 3D dollhouse (orbit) and first-person walk view of the home. */
-export function HomeViewport({ home, rooms, mode, cutaway, bright, openAll, selectedId, walkStart, viewCommand, onSelect, onUnavailable }: Props) {
+export function HomeViewport({ inspection, home, rooms, mode, cutaway, bright, openAll, selectedId, walkStart, viewCommand, onSelect, onUnavailable }: Props) {
+  const manual=useRef(inspection);
+  useEffect(()=>{manual.current=inspection;},[inspection]);
+  const drawer=inspection?.drawer;
   const host = useRef<HTMLDivElement>(null);
   const { resolvedTheme } = useTheme();
   const palette = HOME_PALETTES[resolvedTheme === 'light' ? 'light' : 'dark'];
@@ -39,7 +43,7 @@ export function HomeViewport({ home, rooms, mode, cutaway, bright, openAll, sele
   const onSelectRef = useRef(onSelect), onUnavailableRef = useRef(onUnavailable);
   useEffect(() => { onSelectRef.current = onSelect; onUnavailableRef.current = onUnavailable; }, [onSelect, onUnavailable]);
 
-  const primitives = useMemo(() => meshPlan(home, rooms, { cut: mode === 'orbit' && cutaway ? CUT_HEIGHT : undefined }), [home, rooms, mode, cutaway]);
+  const primitives = useMemo(() => meshPlan(home, rooms, { drawer, cut: mode === 'orbit' && cutaway ? CUT_HEIGHT : undefined }), [home, rooms, mode, cutaway,drawer]);
   const bounds = useMemo(() => homeBounds(home), [home]);
 
   // Renderer, camera, controls and the animation loop live for the component's lifetime.
@@ -154,7 +158,7 @@ export function HomeViewport({ home, rooms, mode, cutaway, bright, openAll, sele
       let open = 0;
       for (const id of new Set(state.movers.map(mover => mover.elementId))) {
         const target = (state.overrides.get(id) ?? state.openAll) ? 1 : 0, current = state.progress.get(id) ?? target;
-        const next = advancePresentation(current, target, dt * 0.6, reducedMotion.matches);
+        const next = manual.current&&id.startsWith('kitchen:')?(manual.current.bay===id?manual.current.progress:0):advancePresentation(current, target, dt * 0.6, reducedMotion.matches);
         state.progress.set(id, next);
         if (next > 0.5) open++;
       }
@@ -239,14 +243,34 @@ export function HomeViewport({ home, rooms, mode, cutaway, bright, openAll, sele
     state.camera.fov = 40;
     state.camera.updateProjectionMatrix();
     if (command === 'fit') {
+      const kitchen = manual.current && home.kitchens?.at(-1);
+      if (kitchen && bounds) {
+        // Look into the aisle. Fit all eight corners to the perspective frustum,
+        // including narrow screens and the front end of a long return.
+        const yaw = kitchen.angle * Math.PI / 180 + [0, -0.33, 0.68, Math.PI / 2 + 0.07][kitchen.runs.length];
+        const eye = new THREE.Vector3(-Math.sin(yaw), 0.32, Math.cos(yaw)).normalize();
+        const right = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
+        const up = eye.clone().cross(right);
+        const halfHeight = (kitchen.height + kitchen.gap + kitchen.middleH + kitchen.loftH) / 2;
+        center.y = halfHeight;
+        const slope = Math.tan(state.camera.fov * Math.PI / 360) / 1.08;
+        let distance = 0;
+        for (const x of [bounds.min.x, bounds.max.x]) for (const z of [bounds.min.y, bounds.max.y]) {
+          for (const y of [-halfHeight, halfHeight]) {
+            const delta = new THREE.Vector3(x - center.x, y, z - center.z);
+            const projected = Math.max(Math.abs(delta.dot(up)), Math.abs(delta.dot(right)) / state.camera.aspect);
+            distance = Math.max(distance, delta.dot(eye) + projected / slope);
+          }
+        }
+        state.camera.position.copy(center).addScaledVector(eye, distance);
+      } else state.camera.position.set(center.x + span * 0.75, span * 1.05, center.z + span * 1.05);
       state.controls.target.copy(center);
-      state.camera.position.set(center.x + span * 0.75, span * 1.05, center.z + span * 1.05);
     } else {
       const offset = state.camera.position.clone().sub(state.controls.target).multiplyScalar(command === 'in' ? 0.8 : 1.25);
       state.camera.position.copy(state.controls.target).add(offset);
     }
     state.controls.update();
-  }, [mode, viewCommand, walkStart, bounds]);
+  }, [mode, viewCommand, walkStart, bounds, home]);
 
   const press = (key: string, on: boolean) => { const keys = runtime.current?.keys; if (keys) { if (on) keys.add(key); else keys.delete(key); } };
   const pad = (key: string, label: string, Icon: typeof ArrowUp) => <button type="button" aria-label={label} onPointerDown={() => press(key, true)} onPointerUp={() => press(key, false)} onPointerLeave={() => press(key, false)} onPointerCancel={() => press(key, false)}><Icon size={18} aria-hidden="true" /></button>;

@@ -3,12 +3,16 @@ import {DENSITY_KG_M3,hingeCountFor} from './construction-rules.ts';
  * These never become sheet parts and never reach nesting or CNC. Pure module, millimetres throughout.
  * Sizes follow common trade practice and are proposals pending supplier confirmation.
  */
-export type DoorType='slab'|'glass-alu'|'glass-wood'|'none';
-export type DoorKind='hinged'|'sliding';
+/** 'mirror': board leaf with a bought-in 4 mm mirror bonded to the front. */
+export type DoorType='slab'|'shaker'|'grooved'|'mirror'|'glass-alu'|'glass-wood'|'none';
+/** 'lift-up': one top-hinged flap per door span on a lift stay (wall units). 'drop-down': one bottom-hinged flap on stays (TV benches). */
+export type DoorKind='hinged'|'sliding'|'lift-up'|'drop-down'|'tilt-out';
 export type HandleType='knob'|'bar'|'profile'|'push'|'none';
 export type WallSubstrate='unknown'|'masonry'|'concrete'|'stud';
-export type PurchasedCategory='glass'|'profile'|'hinge'|'handle'|'slide'|'track'|'rail'|'rod'|'fixing'|'support';
+export type PurchasedCategory='glass'|'profile'|'hinge'|'handle'|'slide'|'track'|'rail'|'rod'|'fixing'|'support'|'leg'|'sanitary'|'lighting';
 export type PurchasedItem={
+  /** Profile geometry for supplier-made components. Dimensions along cabinet x, y, z. */
+  shape?:'mirror'|'stone'|'timber'|'round-left'|'round-right'|'arch'|'cornice';
   id:string; category:PurchasedCategory; label:string; spec:string;
   quantity:number; unit:'pcs'|'pair'|'set';
   /** Linear items: rails, rods, tracks, profiles (total cut length for a frame set). */
@@ -19,10 +23,18 @@ export type PurchasedItem={
   parentId?:string;
   /** Closed-state cabinet coordinates for 3D markers (handles, tracks, rails). */
   positionMm?:[number,number,number];
+  /** Unit vector along a linear item's length when it is not vertical (leg stretchers). */
+  directionMm?:[number,number,number];
 };
 
-export const DOOR_TYPES:readonly DoorType[]=['slab','glass-alu','glass-wood','none'];
-export const DOOR_KINDS:readonly DoorKind[]=['hinged','sliding'];
+export const DOOR_TYPES:readonly DoorType[]=['slab','shaker','grooved','mirror','glass-alu','glass-wood','none'];
+/** Grooved (fluted or beadboard) fronts: vertical V-grooves routed into the face. */
+export const GROOVED_FACE={pitchMm:30,grooveMm:4,depthMm:3} as const;
+/** Bonded mirror on a board leaf: margin left uncovered on each side, glass thickness. */
+export const MIRROR={marginMm:40,glassMm:4} as const;
+export const DOOR_KINDS:readonly DoorKind[]=['hinged','sliding','lift-up','drop-down','tilt-out'];
+/** Cable outlet: a round hole in the back with a grommet, near the top of the compartment. */
+export const CABLE_OUTLET={diameterMm:80,fromTopMm:80} as const;
 export const HANDLE_TYPES:readonly HandleType[]=['knob','bar','profile','push','none'];
 export const WALL_SUBSTRATES:readonly WallSubstrate[]=['unknown','masonry','concrete','stud'];
 
@@ -41,6 +53,7 @@ export function hingeCount(heightMm:number,weightKg=0){return hingeCountFor(heig
 /** Leaf weight: board slab, or 5 mm glass plus its frame for glazed leaves. */
 export function leafWeightKg(leaf:{widthMm:number;heightMm:number;thicknessMm:number;doorType:DoorType}){
   const area=leaf.widthMm*leaf.heightMm/1e6;
+  if(leaf.doorType==='mirror')return area*leaf.thicknessMm/1000*DENSITY_KG_M3.particleboard+Math.max(0,leaf.widthMm-2*MIRROR.marginMm)*Math.max(0,leaf.heightMm-2*MIRROR.marginMm)/1e6*MIRROR.glassMm/1000*DENSITY_KG_M3.glass;
   return leaf.doorType==='glass-alu'||leaf.doorType==='glass-wood'?area*5e-3*DENSITY_KG_M3.glass+2*(leaf.widthMm+leaf.heightMm)/1000*(leaf.doorType==='glass-alu'?.6:1.2):area*leaf.thicknessMm/1000*DENSITY_KG_M3.particleboard;
 }
 
@@ -72,9 +85,37 @@ export function hingeItems(leaf:Leaf):PurchasedItem[]{
 }
 
 /** Handle (or latch) for a door leaf or drawer face. `elevationMm` lifts the cabinet above the floor. */
-export function handleItems(type:HandleType,front:{id:string;kind:'door'|'drawer';widthMm:number;heightMm:number;positionMm:[number,number,number];thicknessMm:number;hingeSide?:'left'|'right';sliding?:boolean;pullSide?:'left'|'right'},elevationMm:number,warn?:(message:string)=>void):PurchasedItem[]{
+/** Lift-up flap stay pair sized by leaf height and weight (power factor is the maker's selection). */
+export function liftItems(id:string,widthMm:number,heightMm:number,weightKg:number,positionMm:[number,number,number],drop=false,tilt=false):PurchasedItem[]{
+  const [x,y,z]=positionMm;
+  if(tilt)return [
+    {id:id+'/lift',category:'hinge',label:'Tilt-out shoe fitting',spec:`Pair of pivot fittings with an opening stop at about 35°; bin ${Math.round(widthMm)} × ${Math.round(heightMm)} mm. Fit the shoe tray inside the flap.`,quantity:1,unit:'set',parentId:id,positionMm:[x,y,z]},
+  ];
+  if(drop)return [
+    {id:id+'/lift',category:'hinge',label:'Drop-down flap stay',spec:`Pair of soft-close stays, one on each side; flap ${Math.round(widthMm)} × ${Math.round(heightMm)} mm, about ${Math.round(weightKg*10)/10} kg. Choose the stay rating from the maker's chart.`,quantity:1,unit:'set',parentId:id,positionMm:[x,y,z]},
+    {id:id+'/lift-hinges',category:'hinge',label:'Flap bottom hinges',spec:'Flap hinges (or 35 mm concealed hinges) along the bottom edge of the flap',quantity:widthMm>900?3:2,unit:'pcs',parentId:id},
+  ];
+  return [
+    {id:id+'/lift',category:'hinge',label:'Lift-up flap stay',spec:`Pair, one on each side; flap ${Math.round(widthMm)} × ${Math.round(heightMm)} mm, about ${Math.round(weightKg*10)/10} kg. Choose the power factor from the maker's chart.`,quantity:1,unit:'pair',parentId:id,positionMm:[x,y+heightMm/2,z]},
+    {id:id+'/lift-hinges',category:'hinge',label:'Flap top hinges',spec:'35 mm concealed hinges along the top edge of the flap',quantity:widthMm>900?3:2,unit:'pcs',parentId:id},
+  ];
+}
+
+export function handleItems(type:HandleType,front:{id:string;kind:'door'|'drawer'|'flap'|'drop';widthMm:number;heightMm:number;positionMm:[number,number,number];thicknessMm:number;hingeSide?:'left'|'right';sliding?:boolean;pullSide?:'left'|'right'},elevationMm:number,warn?:(message:string)=>void):PurchasedItem[]{
   if(type==='none')return [];
   const [x,y,z]=front.positionMm,face=z+front.thicknessMm/2+15,bottom=y-front.heightMm/2,top=y+front.heightMm/2;
+  // A lift-up flap is pulled from the middle of its bottom edge.
+  // A drop-down flap is pulled from the middle of its top edge.
+  if(front.kind==='drop'){
+    if(type==='push')return [{id:front.id+'/latch',category:'handle',label:'Push-to-open latch',spec:'Magnetic push latch behind the flap top edge',quantity:1,unit:'pcs',parentId:front.id,positionMm:[x,top-20,z-front.thicknessMm/2-10]}];
+    if(type==='profile')return [{id:front.id+'/handle',category:'handle',label:'Edge handle profile',spec:'Fixed to the top edge of the flap',quantity:1,unit:'pcs',lengthMm:Math.round(front.widthMm),parentId:front.id,positionMm:[x,top,face]}];
+    return [{id:front.id+'/handle',category:'handle',label:type==='knob'?'Cabinet knob':'Bar handle',spec:type==='knob'?'Single-screw knob':`${front.widthMm>=600?192:128} mm hole centres, horizontal`,quantity:1,unit:'pcs',parentId:front.id,positionMm:[x,top-50,face]}];
+  }
+  if(front.kind==='flap'){
+    if(type==='push')return [{id:front.id+'/latch',category:'handle',label:'Push-to-open latch',spec:'Magnetic push latch under the flap centre',quantity:1,unit:'pcs',parentId:front.id,positionMm:[x,bottom+20,z-front.thicknessMm/2-10]}];
+    if(type==='profile')return [{id:front.id+'/handle',category:'handle',label:'Edge handle profile',spec:'Fixed to the bottom edge of the flap',quantity:1,unit:'pcs',lengthMm:Math.round(front.widthMm),parentId:front.id,positionMm:[x,bottom,face]}];
+    return [{id:front.id+'/handle',category:'handle',label:type==='knob'?'Cabinet knob':'Bar handle',spec:type==='knob'?'Single-screw knob':`${front.widthMm>=600?192:128} mm hole centres, horizontal`,quantity:1,unit:'pcs',parentId:front.id,positionMm:[x,bottom+50,face]}];
+  }
   const edgeX=front.kind==='drawer'?x:front.sliding?(front.pullSide==='left'?x-front.widthMm/2+40:x+front.widthMm/2-40):front.hingeSide==='right'?x-front.widthMm/2+40:x+front.widthMm/2-40;
   const doorY=Math.min(top-60,Math.max(bottom+60,HANDLE_HEIGHT_MM-elevationMm));
   const at:[number,number,number]=[edgeX,front.kind==='drawer'?y:doorY,face];
@@ -126,4 +167,32 @@ export function scheduleTotals(items:PurchasedItem[]){
     rows.set(key,row);
   }
   return [...rows.values()];
+}
+
+/** Leg stand under a floor cabinet. Height is the cabinet's raised bottom (skirtingHeightMm). */
+/** 'caster': plate-mounted swivel castors; sizeMm is the wheel diameter, the front pair with brakes. */
+export type LegStand={section:'square'|'round'|'caster';sizeMm:number;insetMm:number;material:'steel'|'timber';stretcher:'none'|'perimeter'|'cross'};
+export const LEG_SECTIONS=['square','round','caster'] as const;
+export const LEG_MATERIALS=['steel','timber'] as const;
+export const LEG_STRETCHERS=['none','perimeter','cross'] as const;
+/** Wide cabinets get a middle pair of legs so the bottom panel does not sag. */
+export const LEG_MIDDLE_FROM_MM=1200;
+
+/** Legs (and optional stretchers) at the carcass corners, inset from the outer faces. Bought in, never sheet parts. */
+export function legItems(stand:LegStand,box:{widthMm:number;depthMm:number;zStartMm:number;legHeightMm:number}):PurchasedItem[]{
+  const {widthMm:w,depthMm:d,zStartMm:z0,legHeightMm:h}=box,half=stand.sizeMm/2,x0=stand.insetMm+half,x1=w-stand.insetMm-half,zb=z0+stand.insetMm+half,zf=d-stand.insetMm-half;
+  const xs=w>LEG_MIDDLE_FROM_MM?[x0,w/2,x1]:[x0,x1];
+  if(stand.section==='caster'){
+    const items:PurchasedItem[]=[];let n=0;
+    for(const x of xs)for(const [z,front] of [[zb,false],[zf,true]] as const)items.push({id:`cabinet/legs/leg-${++n}`,category:'leg',label:front?'Swivel castor with brake':'Swivel castor',spec:`${stand.sizeMm} mm wheel, plate-mounted, ${Math.round(h)} mm overall height. Screw the plate through the bottom panel into a solid block.`,quantity:1,unit:'pcs',lengthMm:Math.round(h),positionMm:[x,h/2,z]});
+    return items;
+  }
+  const name=`${stand.material==='steel'?'Steel':'Solid timber'} ${stand.section} leg`,size=`${stand.sizeMm} mm ${stand.section==='round'?'diameter':'square'}, ${Math.round(h)} mm long, with a levelling foot`;
+  const items:PurchasedItem[]=[];
+  let n=0;
+  for(const x of xs)for(const z of [zb,zf])items.push({id:`cabinet/legs/leg-${++n}`,category:'leg',label:name,spec:size,quantity:1,unit:'pcs',lengthMm:Math.round(h),positionMm:[x,h/2,z]});
+  const y=Math.max(stand.sizeMm,h*.25),rail=(id:string,a:[number,number],b:[number,number])=>{const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);items.push({id:'cabinet/legs/'+id,category:'leg',label:`${stand.material==='steel'?'Steel':'Timber'} leg stretcher`,spec:`${Math.round(stand.sizeMm*.6)} mm section between legs`,quantity:1,unit:'pcs',lengthMm:Math.round(length),positionMm:[(a[0]+b[0])/2,y,(a[1]+b[1])/2],directionMm:[dx/length,0,dz/length]});};
+  if(stand.stretcher==='perimeter'){rail('stretcher-front',[x0,zf],[x1,zf]);rail('stretcher-back',[x0,zb],[x1,zb]);rail('stretcher-left',[x0,zb],[x0,zf]);rail('stretcher-right',[x1,zb],[x1,zf]);}
+  if(stand.stretcher==='cross'){rail('stretcher-cross-1',[x0,zb],[x1,zf]);rail('stretcher-cross-2',[x0,zf],[x1,zb]);}
+  return items;
 }

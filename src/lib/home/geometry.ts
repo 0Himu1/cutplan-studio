@@ -2,6 +2,7 @@
  * Pure plan geometry and editing operations for the home model.
  * Every operation returns a new HomeData; inputs are never mutated.
  */
+import { outlines } from './kitchen.ts';
 import { childrenOf, isHosted, isOpening, type Balcony, type BeamEnd, type Furniture, type HomeData, type HomeElement, type Hosted, type Vec, type Wall, type WallAnchor } from './model.ts';
 
 export const EPS = 1e-6;
@@ -279,7 +280,7 @@ export function hostedCenter(home: HomeData, element: Hosted): Vec | null {
 
 /** Axis-aligned bounds of everything drawn on the plan. */
 export function homeBounds(home: HomeData): { min: Vec; max: Vec } | null {
-  const points: Vec[] = [...Object.values(home.nodes)];
+  const points: Vec[] = [...Object.values(home.nodes),...(home.kitchens??[]).flatMap(outlines).flat()];
   for (const element of Object.values(home.elements)) {
     if (element.kind === 'column') points.push({ x: element.x - element.width, y: element.y - element.depth }, { x: element.x + element.width, y: element.y + element.depth });
     if (element.kind === 'beam') points.push(element.start, element.end);
