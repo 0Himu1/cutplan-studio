@@ -57,6 +57,8 @@ export const DENSITY_KG_M3: Record<BoardKind, number> = { particleboard: 650, md
 export const HINGE = { endOffsetMm: 100, shelfClearanceMm: 20, cupDiameterMm: 35, cupDepthMm: 12.5, cupEdgeMm: 4, plateSetbackMm: 37 } as const;
 /** Hinged leaf limits: wider leaves sag; taller leaves warp without a straightener. */
 export const MAX_LEAF_WIDTH_MM = 600;
+/** Stretcher rail depth when a worktop replaces the carcass top (kitchen base and sink units). */
+export const TOP_RAIL_MM = 100;
 export const TALL_DOOR_MM = 1800;
 /** Hinge count by leaf height (one per ~600 mm) and weight (about 4.5 kg per hinge for 600 mm wide fronts). */
 export function hingeCountFor(heightMm: number, weightKg = 0) {
@@ -92,3 +94,38 @@ export function fittingsPerJoint(lengthMm: number) { return lengthMm <= 400 ? 2 
 export const BACK_FIXING_PITCH_MM = 150;
 /** Edge banding trim allowance per banded edge. */
 export const EDGE_TRIM_MM = 50;
+
+/** Built-in appliance niches (EU 60 cm system, common makers' installation charts). Clear opening minimums and the
+ * appliance's own envelope for the 3D placeholder. Always confirm against the chosen model's installation sheet. */
+export type ApplianceKind='oven'|'compact-oven'|'microwave'|'fridge-freezer'|'fridge'|'dishwasher';
+export const APPLIANCES:Record<ApplianceKind,{label:string;niche:{w:number;h:number;d:number};body:{w:number;h:number;d:number};integrated:boolean;vent:string}>={
+  'oven':{label:'Built-in oven',niche:{w:560,h:585,d:550},body:{w:595,h:595,d:550},integrated:false,vent:'Leave a 50 mm air gap behind the oven: cut the back or omit it in this niche.'},
+  'compact-oven':{label:'Compact oven / combi microwave',niche:{w:560,h:450,d:550},body:{w:595,h:455,d:550},integrated:false,vent:'Leave a 50 mm air gap behind the appliance.'},
+  'microwave':{label:'Built-in microwave',niche:{w:560,h:362,d:320},body:{w:594,h:382,d:320},integrated:false,vent:'Follow the maker\'s vent gap above the microwave.'},
+  'fridge-freezer':{label:'Integrated fridge-freezer',niche:{w:560,h:1775,d:550},body:{w:540,h:1770,d:545},integrated:true,vent:'Air flows in at the plinth and out at the top: fit a plinth vent grille and leave a 40 mm chimney behind.'},
+  'fridge':{label:'Integrated fridge',niche:{w:560,h:820,d:550},body:{w:540,h:820,d:545},integrated:true,vent:'Fit a plinth vent grille and leave a 40 mm chimney behind.'},
+  'dishwasher':{label:'Integrated dishwasher',niche:{w:600,h:820,d:550},body:{w:598,h:815,d:550},integrated:true,vent:'Dishwashers usually stand between units with no carcass of their own.'},
+};
+/** A niche may exceed the minimum by this much before filler strips are needed. */
+export const APPLIANCE_SLACK_MM=40;
+
+/**
+ * Vanity washbasin: the waste trap hangs behind the top drawer. Drawers whose top is within trapDropMm of the basin are
+ * kept trapDepthMm clear of the back (a workshop-friendly alternative to a U-cut drawer).
+ */
+export const BASIN={trapDropMm:350,trapDepthMm:200,maxOverhangMm:60} as const;
+/** Loose glass top on a dresser or sideboard. */
+export const GLASS_TOP={thicknessMm:6,insetMm:5} as const;
+/** Suspension files: A4 or foolscap folders hang from rails along the drawer sides (frame spans 300-450 mm),
+ * or, in narrow pedestals, from cross rails front and back (needs about 330 mm of box depth).
+ * The folder needs about 250 mm clear inside the box. */
+export const FILE_DRAWER={minInnerHeightMm:250,minInnerWidthMm:300,maxInnerWidthMm:450,folderSpanMm:330} as const;
+/** LED strip lighting: a 12 V strip in an aluminium profile under the top of a lit section, set back from the front edge.
+ * Drivers are sized with 20 % headroom over the strip load. */
+export const LED_STRIP={wattsPerM:10,setbackMm:30,profileMm:[16,8] as [number,number],driverHeadroom:1.2} as const;
+/** Tilt-out shoe bins: the flap pivots at its bottom edge and opens about 35 degrees.
+ * Shoes stand on end, so the bins suit shallow cabinets. */
+export const SHOE_TILT={openDeg:35,maxDepthMm:400,minLeafHeightMm:150} as const;
+
+/** Single-rod hanging height and double-hang rod heights above the cabinet bottom (wardrobes). */
+export const ROD_HEIGHT_MM={single:1750,doubleUpper:2050,doubleLower:1050} as const;

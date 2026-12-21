@@ -25,6 +25,7 @@ import { faceOf, roomFaces, type Face } from '@/lib/home/elevation';
 import { HomeInspector } from './home-inspector';
 import { DEFAULT_VARIANTS, RailToggle, TOOL_KEYS, TOOLS, ToolRail, type Tool, type Variants } from './home-tools';
 
+const KitchenEditor = dynamic(()=>import('./kitchen-editor').then(module=>module.KitchenEditor),{ssr:false});
 const HomeViewport = dynamic(() => import('./home-viewport').then(module => module.HomeViewport), { ssr: false, loading: () => <p className="cad-center" role="status">Loading 3D view…</p> });
 
 type Mode = 'plan' | '3d' | 'walk' | 'elevation';
@@ -55,7 +56,7 @@ const HINTS: Record<Tool, string> = {
 const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (Boolean(target.closest('input,select,textarea,[contenteditable=true]')) || Boolean(target.closest('dialog:not(.cad-dock)')));
 
 export function HomeEditor({ project }: { project: HomeProject }) {
-  const initial = useMemo<HomeData>(() => ({ level: project.level, nodes: project.nodes, elements: project.elements, roomMeta: project.roomMeta }), [project]);
+  const initial = useMemo<HomeData>(() => ({ level: project.level, nodes: project.nodes, elements: project.elements, roomMeta: project.roomMeta,...(project.kitchens?{kitchens:project.kitchens}:{}) }), [project]);
   const [history, setHistory] = useState<HistoryOf<HomeData>>(() => historyOf(initial));
   const [preview, setPreview] = useState<HomeData | null>(null);
   const [version, setVersion] = useState(project.version);
@@ -63,7 +64,7 @@ export function HomeEditor({ project }: { project: HomeProject }) {
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [saveError, setSaveError] = useState('');
   const [mode, setMode] = useState<Mode>('plan');
-  const [tool, setTool] = useState<Tool>(Object.keys(project.elements).length ? 'select' : 'wall');
+  const [tool, setTool] = useState<Tool>(Object.keys(project.elements).length||project.kitchens?.length ? 'select' : 'wall');
   const [variants, setVariants] = useState<Variants>(DEFAULT_VARIANTS);
   const [params, setParams] = useState<ToolParams>(DEFAULT_PARAMS);
   const [selection, setSelection] = useState<Selection>(null);
@@ -71,6 +72,7 @@ export function HomeEditor({ project }: { project: HomeProject }) {
   const [viewCommand, setViewCommand] = useState<ViewCommand>({ kind: 'fit', serial: 0 });
   const [cursor, setCursor] = useState<CursorInfo>(null);
   const [walkStart, setWalkStart] = useState<Vec | null>(null);
+  const [kitchen,setKitchen]=useState<{id?:string;bay?:string}|null>(null);
   const [projectOpen, setProjectOpen] = useState(false);
   const [webgl, setWebgl] = useState(true);
   const [placing, setPlacing] = useState<Placing>(null);
@@ -171,7 +173,7 @@ export function HomeEditor({ project }: { project: HomeProject }) {
   }
 
   function keyboard(event: ReactKeyboardEvent<HTMLElement>) {
-    if (isTyping(event.target)) return;
+    if (kitchen||isTyping(event.target)) return;
     const mod = event.ctrlKey || event.metaKey, key = event.key.toLowerCase();
     if (mod && key === 'z') { event.preventDefault(); if (event.shiftKey) redo(); else undo(); return; }
     if (mod && key === 'y') { event.preventDefault(); redo(); return; }
@@ -192,7 +194,7 @@ export function HomeEditor({ project }: { project: HomeProject }) {
   const field = (label: string, key: keyof ToolParams, min = 10) => <LengthBox label={label} mm={params[key]} unit={unit} min={min} onChange={value => setParams(previous => ({ ...previous, [key]: value }))} />;
   const spec = TOOLS.find(item => item.tool === tool)!;
   const variantLabel = spec.options?.find(option => option.value === variants[spec.group!])?.label ?? spec.label;
-  const empty = !Object.keys(current.elements).length;
+  const empty = !Object.keys(current.elements).length&&!current.kitchens?.length;
 
   return <section className="cad-workspace cad-home" aria-label={`${project.name} floor plan editor`} onKeyDown={keyboard}>
     <header className="cad-commandbar">
@@ -201,6 +203,7 @@ export function HomeEditor({ project }: { project: HomeProject }) {
       <h1 title={project.name}>{project.name}</h1>
       <span className="cad-save-state" role="status"><Check size={14} />{saveState === 'saving' ? 'Saving…' : saveState === 'error' ? 'Not saved' : dirty ? 'Unsaved changes' : 'Saved on this browser'}</span>
       <div className="cad-command-actions">
+        <button type="button" title="Kitchen" aria-label="Kitchen" onClick={()=>{setSelection(null);setKitchen({id:present.kitchens?.[0]?.id});}}>Kitchen</button>
         <ThemeToggle />
         <button type="button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!history.past.length} onClick={undo}><Undo2 size={18} /><span>Undo</span></button>
         <button type="button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!history.future.length} onClick={redo}><Redo2 size={18} /><span>Redo</span></button>
@@ -238,16 +241,16 @@ export function HomeEditor({ project }: { project: HomeProject }) {
           {tool === 'measure' && <span>Distances use {UNIT_LABELS[unit].toLowerCase()}.</span>}
           <span>{UNIT_SHORT[unit]}</span>
         </div>}
-        {mode === 'plan' ? <HomePlan home={current} rooms={rooms} tool={tool} variants={variants} params={params} selection={selection}
+        {mode === 'plan' ? <HomePlan onKitchen={(id,bay)=>{setSelection(null);setKitchen({id,bay});}} home={current} rooms={rooms} tool={tool} variants={variants} params={params} selection={selection}
           showGrid={toggles.grid} showDims={toggles.dims} showLabels={toggles.labels} snapOn={toggles.snap} unit={unit} viewCommand={viewCommand}
           warned={warned} showClearances={toggles.clearances} placing={tool === 'furniture' ? placing : null} onPlaced={id => { setPlacing(null); setTool('select'); setSelection({ kind: 'element', id }); }}
           onSelect={setSelection} onCommit={commit} onPreview={setPreview} onCursor={setCursor}
           onEnterRoom={point => enterWalk(point)} onCancel={() => { if (placing) setPlacing(null); else if (selection) setSelection(null); else setTool('select'); }} />
           : mode === 'elevation' && elevationFace ? <HomeElevation home={current} face={elevationFace} faces={faces} selectedId={selectedId} unit={unit} onFace={setElevationFace} onSelect={id => setSelection(id ? { kind: 'element', id } : null)} onCommit={commit} onPreview={setPreview} />
           : <HomeViewport home={current} rooms={rooms} mode={mode === 'walk' ? 'walk' : 'orbit'} cutaway={toggles.cutaway} bright={toggles.bright} openAll={toggles.open} selectedId={selectedId} walkStart={walkStart} viewCommand={viewCommand}
-            onSelect={id => setSelection(!id ? null : id.startsWith('room:') ? { kind: 'room', key: id.slice(5) } : { kind: 'element', id })} onUnavailable={() => { setWebgl(false); setMode('plan'); }} />}
+            onSelect={id => setSelection(!id || id.startsWith('kitchen:') ? null : id.startsWith('room:') ? { kind: 'room', key: id.slice(5) } : { kind: 'element', id })} onUnavailable={() => { setWebgl(false); setMode('plan'); }} />}
         {mode === 'plan' && empty && <p className="cad-center pointer-events-none" role="status">An empty floor. Press <b>W</b> or choose the Wall tool, then click to place corners.</p>}
-        {mode === 'plan' && tool === 'furniture' && <HomeCatalog placing={placing} onPick={(product, preset) => setPlacing({ product, preset })} onClose={() => { setPlacing(null); setTool('select'); }} />}
+        {mode === 'plan' && tool === 'furniture' && <HomeCatalog onKitchen={()=>{chooseTool('select');setKitchen({id:present.kitchens?.[0]?.id});}} placing={placing} onPick={(product, preset) => setPlacing({ product, preset })} onClose={() => { setPlacing(null); setTool('select'); }} />}
         {mode === 'plan' && <p className="home-hint">{HINTS[tool]}</p>}
         {mode === 'elevation' && <p className="home-hint">Drag an item to slide it along the wall (and up, for wall-hung units) · drag its side or top handles to resize · Fill this wall adds equal modules.</p>}
         {mode === '3d' && <p className="home-hint">Drag to orbit · right-drag to pan · scroll to zoom · double-click a door or window to open or close it.</p>}
@@ -268,6 +271,9 @@ export function HomeEditor({ project }: { project: HomeProject }) {
     {selection && <EditorDialog docked title={selectedLabel ?? 'Properties'} onClose={() => setSelection(null)}>
       <HomeInspector key={selection.kind === 'room' ? selection.key : selection.id} home={present} rooms={rooms} selection={selection} unit={unit} onCommit={commit} onRename={renameRoom} />
     </EditorDialog>}
+    {kitchen&&<KitchenEditor key={kitchen.id??'new'} home={present} initialId={kitchen.id} initialBay={kitchen.bay}
+      onSwitch={id=>setKitchen({id})} onClose={()=>setKitchen(null)}
+      onApply={kitchens=>{commit({...present,kitchens});setKitchen(null);chooseTool('select');setSelection(null);view('fit');}}/>}
     {projectOpen && <ProjectDialog project={project} version={version} saveError={saveError} data={present} onClose={() => setProjectOpen(false)} />}
   </section>;
 }

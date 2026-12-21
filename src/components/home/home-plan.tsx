@@ -158,7 +158,10 @@ function FurnitureOverlay({ f, home, px, fmt, text, unit, interactive }: { f: Fu
   </g>;
 }
 
-export function HomePlan({ home, rooms, tool, variants, params, selection, showGrid, showDims, showLabels, snapOn, unit, viewCommand, placing, onPlaced, warned, showClearances, onSelect, onCommit, onPreview, onCursor, onEnterRoom, onCancel }: {
+import { KitchenFootprint } from './kitchen-drawings';
+
+export function HomePlan({ home, onKitchen, rooms, tool, variants, params, selection, showGrid, showDims, showLabels, snapOn, unit, viewCommand, placing, onPlaced, warned, showClearances, onSelect, onCommit, onPreview, onCursor, onEnterRoom, onCancel }: {
+  onKitchen?:(id:string,bay:string)=>void;
   warned: Set<string>; showClearances: boolean;
   placing: Placing; onPlaced: (id: string) => void;
   home: HomeData; rooms: Room[]; tool: Tool; variants: Variants; params: ToolParams; selection: Selection;
@@ -508,6 +511,9 @@ export function HomePlan({ home, rooms, tool, variants, params, selection, showG
       })}
 
       {/* Use / walking zones (Clearances toggle) */}
+      {home.kitchens?.map(k=><g key={k.id} onPointerDown={event=>{if(tool==='select')event.stopPropagation();}}>
+        <KitchenFootprint k={k} fmt={fmt} select={tool==='select'?bay=>onKitchen?.(k.id,bay):undefined}/>
+      </g>)}
       {showClearances && Object.values(home.elements).flatMap(element => element.kind === 'furniture' ? clearanceZones(element).map((zone, i) => <polygon key={`z-${element.id}-${i}`} points={pts(zone)} fill="url(#home-clearance)" stroke="var(--cad-warning-border)" strokeWidth={px} strokeDasharray={`${4 * px} ${3 * px}`} pointerEvents="none" />) : [])}
       {/* Furniture: rugs first, then everything else; the selected item gets handles and live wall distances */}
       {Object.values(home.elements).filter((element): element is Furniture => element.kind === 'furniture').sort((a, b) => Number(b.product === 'rug') - Number(a.product === 'rug')).map(f => <g key={f.id} data-hit="element" data-id={f.id} style={{ cursor: tool === 'select' ? (f.locked ? 'not-allowed' : 'move') : undefined }}>

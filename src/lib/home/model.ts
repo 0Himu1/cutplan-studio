@@ -3,6 +3,7 @@
  * All lengths are millimetres; plan coordinates use +x right and +y down (screen-aligned).
  * Stored only in browser localStorage until the schema is finalised (no Supabase table yet).
  */
+import { validKitchen, type Kitchen } from './kitchen.ts';
 import { catalogItem, validParams } from './catalog.ts';
 import { furnitureInput, type FurnitureInput } from '../furniture/families.ts';
 
@@ -51,6 +52,7 @@ export type Hosted = Door | Window | Balcony;
 export type RoomMeta = { name: string; floor?: FloorFinish };
 
 export interface HomeData {
+  kitchens?: Kitchen[];
   level: { height: number; slabThickness: number };
   nodes: Record<string, Vec>;
   elements: Record<string, HomeElement>;
@@ -198,7 +200,9 @@ export function homeData(raw: unknown): HomeData | null {
     if (floor === null) return null;
     roomMeta[key] = floor ? { name: value.name, floor } : { name: value.name };
   }
-  return { level: { height, slabThickness }, nodes, elements, roomMeta };
+  const kitchens=raw.kitchens;
+  if(kitchens!==undefined&&(!Array.isArray(kitchens)||kitchens.length>12||!kitchens.every(validKitchen)||new Set(kitchens.map(k=>k.id)).size!==kitchens.length))return null;
+  return { level: { height, slabThickness }, nodes, elements, roomMeta, ...(kitchens?{kitchens}:{}) };
 }
 
 function homeProject(raw: unknown): HomeProject | null {

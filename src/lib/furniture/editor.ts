@@ -32,9 +32,10 @@ export function panelBounds(panel: Panel): { min: [number,number,number]; max: [
   const [rx,ry,rz]=panel.pose.rotationRad;
   const points: number[][]=[];
   for(const x of [-panel.widthMm/2,panel.widthMm/2]) for(const y of [-panel.heightMm/2,panel.heightMm/2]) for(const z of [-panel.thicknessMm/2,panel.thicknessMm/2]) {
-    const y1=y*Math.cos(rx)-z*Math.sin(rx), z1=y*Math.sin(rx)+z*Math.cos(rx);
-    const x2=x*Math.cos(ry)+z1*Math.sin(ry), z2=-x*Math.sin(ry)+z1*Math.cos(ry);
-    points.push([x2*Math.cos(rz)-y1*Math.sin(rz),x2*Math.sin(rz)+y1*Math.cos(rz),z2].map((v,i)=>v+panel.pose.positionMm[i]));
+    // Three.js intrinsic XYZ uses Rx * Ry * Rz. A corner return has more than one nonzero axis.
+    const x1=x*Math.cos(rz)-y*Math.sin(rz), y1=x*Math.sin(rz)+y*Math.cos(rz);
+    const x2=x1*Math.cos(ry)+z*Math.sin(ry), z2=-x1*Math.sin(ry)+z*Math.cos(ry);
+    points.push([x2,y1*Math.cos(rx)-z2*Math.sin(rx),y1*Math.sin(rx)+z2*Math.cos(rx)].map((v,i)=>v+panel.pose.positionMm[i]));
   }
   return { min: [0,1,2].map(i=>Math.min(...points.map(p=>p[i]))) as [number,number,number], max: [0,1,2].map(i=>Math.max(...points.map(p=>p[i]))) as [number,number,number] };
 }

@@ -4,9 +4,12 @@ import {calculateFurniture,type FurnitureInput} from './families.ts';
 import {finishMapping} from './finish-mapping.ts';
 import {materialForPanel,previewBoardColor,previewPanelColor,type MaterialCatalog} from './materials.ts';
 import {panelGeometry} from '../../components/furniture/panel-geometry.ts';
+import {cabinetDetails} from '../../components/three/cabinet-details.ts';
+import {applianceObject,attachHardware,glassPartObject,grommetObjects,hardwareMaterials,lightObjects,legObjects,sanitaryObjects} from '../../components/three/cabinet-hardware.ts';
 
 /** Format-neutral furniture model for file export. Lengths are millimetres, Y up, same frame as the 3D viewport. */
-export type ExportMaterial={id:string;name:string;color:string;textureUrl?:string;metal?:boolean};
+/** opacity below 1 marks see-through materials (glass). */
+export type ExportMaterial={id:string;name:string;color:string;textureUrl?:string;metal?:boolean;opacity?:number;emissive?:string;roughness?:number};
 export type ExportPart={
  id:string;name:string;role:Panel['role']|'hardware';
  /** Column-major 4x4 local-to-model transform (THREE.Matrix4.elements order). */
@@ -57,11 +60,48 @@ export function buildExportModel(input:FurnitureInput,catalog:MaterialCatalog,op
  const metal=(calculation.hardware??[]).length?material('hardware',()=>({name:'Hardware metal',color:'#b8c2cc',metal:true})):-1;
  for(const item of calculation.hardware??[]){
   const geometry=new THREE.CylinderGeometry(item.diameterMm/2,item.diameterMm/2,item.lengthMm,16);
-  const matrix=new THREE.Matrix4().compose(new THREE.Vector3(...item.positionMm),new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0,Math.PI/2)),new THREE.Vector3(1,1,1));
+  const matrix=new THREE.Matrix4().compose(new THREE.Vector3(...item.positionMm),new THREE.Quaternion().setFromEuler(item.axis==='z'?new THREE.Euler(Math.PI/2,0,0):new THREE.Euler(0,0,Math.PI/2)),new THREE.Vector3(1,1,1));
   parts.push(partFrom(geometry,{id:item.id,name:item.label,role:'hardware',matrix:matrix.elements.slice()},[metal,metal,metal]));
   geometry.dispose();
  }
+ parts.push(...fittingParts(input,catalog,calculation,material));
  return {name:options.name,materials,parts};
+}
+
+/** Glazed leaves, glass shelves, hinges, handles and shaker frames: the same objects the 3D view draws, flattened to parts. */
+function fittingParts(input:FurnitureInput,catalog:MaterialCatalog,calculation:ReturnType<typeof calculateFurniture>,material:(key:string,make:()=>Omit<ExportMaterial,'id'>)=>number):ExportPart[]{
+ const hw=hardwareMaterials(),root=new THREE.Group(),holders=new Map<string,THREE.Object3D>(),owned:THREE.Material[]=Object.values(hw);
+ const pose=(object:THREE.Object3D,panel:Panel)=>{object.position.fromArray(panel.pose.positionMm);object.rotation.fromArray([...panel.pose.rotationRad,'XYZ']);object.userData.panel=panel;object.userData.panelId=panel.panelId;root.add(object);holders.set(panel.panelId,object);};
+ const colored=(panel:Panel)=>{const m=new THREE.MeshStandardMaterial({color:previewPanelColor(input,panel,catalog,'front')});owned.push(m);return m;};
+ for(const panel of calculation.panels)pose(new THREE.Group(),panel);
+ for(const part of calculation.glassParts??[])pose(glassPartObject(part,colored(part),hw),part);
+ attachHardware(calculation,holders,colored,hw,input.widthMm/2);
+ const face=calculation.panels.find(p=>p.materialSlot==='front')??calculation.panels[0];
+ root.add(cabinetDetails(calculation,hw,face?colored(face):hw.alu));
+ for(const appliance of calculation.appliances??[])root.add(applianceObject(appliance,hw));
+ {const side=calculation.panels.find(p=>p.role==='side'),legs=legObjects(calculation,hw,side?colored(side):hw.dark);if(legs)root.add(legs);}
+ {const sanitary=sanitaryObjects(calculation,hw);if(sanitary)root.add(sanitary);}
+ {const grommets=grommetObjects(calculation,hw);if(grommets)root.add(grommets);}
+ {const lights=lightObjects(calculation);if(lights){lights.children.filter(o=>o instanceof THREE.Light).forEach(o=>lights.remove(o));root.add(lights);}}
+ root.updateMatrixWorld(true);
+ const slotOf=(m:THREE.Material)=>m instanceof THREE.MeshStandardMaterial&&m.name==='LED diffuser'
+  ?material('led-diffuser',()=>({name:m.name,color:'#'+m.color.getHexString(),emissive:'#'+m.emissive.getHexString()}))
+  :m instanceof THREE.MeshStandardMaterial&&['Honed stone','Walnut lining'].includes(m.name)
+  ?material(m.name,()=>({name:m.name,color:'#'+m.color.getHexString(),roughness:m.roughness}))
+  :m.name.startsWith('Appliance')?material(`appliance:${m.name}:${(m as THREE.MeshStandardMaterial).color.getHexString()}`,()=>({name:m.name,color:'#'+(m as THREE.MeshStandardMaterial).color.getHexString()})):m===hw.glass?material('glass',()=>({name:'Clear glass',color:'#dcefe9',opacity:.25})):m===hw.metal||m===hw.alu||m===hw.dark||m===hw.mirror?material(`metal:${m.name}`,()=>({name:m.name,color:'#'+(m as THREE.MeshStandardMaterial).color.getHexString(),metal:true,roughness:(m as THREE.MeshStandardMaterial).roughness})):material(`color:${(m as THREE.MeshStandardMaterial).color.getHexString()}`,()=>({name:'Front finish',color:'#'+(m as THREE.MeshStandardMaterial).color.getHexString()}));
+ const parts:ExportPart[]=[];let n=0;
+ root.traverse(object=>{
+  if(!(object instanceof THREE.Mesh))return;
+  const owner=(()=>{let at:THREE.Object3D|null=object;while(at&&!at.userData.panelId)at=at.parent;return at?.userData.panelId as string|undefined;})()??'cabinet';
+  const kind=object.parent?.userData.hardware??object.userData.hardware??'glazing';
+  parts.push(partFrom(object.geometry,{id:`${owner}/${kind}-${++n}`,name:`${kind[0].toUpperCase()}${kind.slice(1)} ${n}`,role:'hardware',matrix:object.matrixWorld.elements.slice()},[slotOf(object.material as THREE.Material)]));
+ });
+ root.traverse(object=>{if(object instanceof THREE.Mesh||object instanceof THREE.Line){
+  object.geometry.dispose();
+  if(object.material instanceof THREE.Material&&!owned.includes(object.material))owned.push(object.material);
+ }});
+ owned.forEach(m=>m.dispose());
+ return parts;
 }
 
 function partFrom(geometry:THREE.BufferGeometry,head:Pick<ExportPart,'id'|'name'|'role'|'matrix'>,slots:number[]):ExportPart{
@@ -99,7 +139,9 @@ export function toCollada(model:ExportModel,textureFiles:Record<string,string>={
   out.push(`<effect id="effect-${i}"><profile_COMMON>`);
   if(file)out.push(`<newparam sid="surface-${i}"><surface type="2D"><init_from>image-${i}</init_from></surface></newparam><newparam sid="sampler-${i}"><sampler2D><source>surface-${i}</source></sampler2D></newparam>`);
   const diffuse=file?`<texture texture="sampler-${i}" texcoord="UVSET0"/>`:`<color sid="diffuse">${rgb(material.color)} 1</color>`;
-  out.push(material.metal?`<technique sid="common"><phong><diffuse>${diffuse}</diffuse><specular><color sid="specular">0.8 0.8 0.8 1</color></specular><shininess><float sid="shininess">40</float></shininess></phong></technique>`:`<technique sid="common"><lambert><diffuse>${diffuse}</diffuse></lambert></technique>`);
+  const emission=material.emissive?`<emission><color>${rgb(material.emissive)} 1</color></emission>`:'';
+  const see=material.opacity!==undefined&&material.opacity<1?`<transparent opaque="A_ONE"><color>1 1 1 1</color></transparent><transparency><float>${num(material.opacity)}</float></transparency>`:'';
+  out.push(material.metal?`<technique sid="common"><phong><diffuse>${diffuse}</diffuse><specular><color sid="specular">0.8 0.8 0.8 1</color></specular><shininess><float sid="shininess">40</float></shininess></phong></technique>`:`<technique sid="common"><lambert>${emission}<diffuse>${diffuse}</diffuse>${see}</lambert></technique>`);
   out.push('</profile_COMMON></effect>');
  });
  out.push('</library_effects><library_materials>');

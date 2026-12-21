@@ -8,6 +8,7 @@ import type {MaterialCatalog} from '@/lib/furniture/materials';
 import type {ModelFormat} from './model-export';
 
 const formats:{format:ModelFormat;label:string;note:string}[]=[
+ {format:'png',label:'Studio render (.png)',note:'2400 × 1800 pixels with finishes and soft shadows.'},
  {format:'dae',label:'SketchUp (.dae)',note:'File > Import in SketchUp. Unzip first when textures are included.'},
  {format:'glb',label:'glTF binary (.glb)',note:'Blender, 3ds Max, web viewers and AR.'},
 ];

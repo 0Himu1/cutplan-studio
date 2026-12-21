@@ -6,7 +6,8 @@ import { MeasurementInput } from '@/components/measurement/measurement-input';
 import { CabinetConfig } from '@/components/furniture/cabinet-config';
 import { CATALOG, catalogItem, reconcile } from '@/lib/home/catalog';
 import { DOOR_STYLES, HANDLES, cabinetFront, cabinetHints, cabinetReview, isCabinetProduct, layoutsFor, presetIdOf, syncCabinet, type DoorStyle, type HandleStyle } from '@/lib/home/cabinetry';
-import { cabinetPreset, presetById, type CabinetPresetId } from '@/lib/furniture/presets';
+import {TemplateImage} from '../furniture/template-image';
+import { presetById, type CabinetPresetId } from '@/lib/furniture/presets';
 import { scheduleTotals } from '@/lib/furniture/purchased';
 import { updateElement, wallClearances } from '@/lib/home/geometry';
 import { homeData, type Furniture, type HomeData } from '@/lib/home/model';
@@ -94,7 +95,7 @@ export function CabinetInspector({ home, f, unit, onCommit }: { home: HomeData; 
       <p className="cad-help">What is this cabinet for? Each layout starts with sensible sizes and inside fittings.</p>
       <div className="home-layout-cards">
         {layoutsFor(presetId).map(id => { const p = presetById(id)!; return <button key={id} type="button" className="home-layout-card" aria-pressed={id === presetId} onClick={() => switchLayout(id)}>
-          <CabinetFrontView input={cabinetPreset(id)} height={86} /><strong>{p.label}</strong><small>{p.description}</small>{id === presetId && <Check size={14} className="home-layout-check" aria-hidden="true" />}
+          <TemplateImage id={id}/><strong>{p.label}</strong><small>{p.description}</small>{id === presetId && <Check size={14} className="home-layout-check" aria-hidden="true" />}
         </button>; })}
       </div>
       <details className="home-other-cabinets"><summary>Change to a different cabinet</summary>
@@ -141,7 +142,7 @@ export function CabinetInspector({ home, f, unit, onCommit }: { home: HomeData; 
         {scheduleTotals(review.purchased).map((row, i) => <tr key={i}><td>{row.label}</td><td>{row.spec}{row.widthMm ? ` · ${formatMeasurement(row.widthMm, unit)} × ${formatMeasurement(row.heightMm ?? 0, unit)}` : ''}{row.totalLengthMm ? ` · ${formatMeasurement(row.totalLengthMm, unit)}` : ''}</td><td>{row.quantity} {row.unit}</td></tr>)}
       </tbody></table> : <p className="cad-help">None — board only.</p>}
       {review.edgeBanding.length > 0 && <p className="cad-help">Edge banding: {review.edgeBanding.map(line => `${line.edges} edges, ${(line.withTrimMm / 1000).toFixed(1)} m with trim${line.thicknessMm ? ` (${line.thicknessMm} mm band)` : ''}`).join('; ')}.</p>}
-      {review.boring.length > 0 && <p className="cad-help">Drilling for review (not machine output): {review.boring.map(b => `${b.holes} ${b.kind === 'hinge-cup' ? 'hinge cups' : b.kind === 'hinge-plate' ? 'hinge plate holes' : b.kind === 'shelf-pin' ? 'shelf-pin holes' : b.kind === 'slide' ? 'slide screw holes' : 'joint fittings'}`).join(', ')}.</p>}
+      {review.boring.length > 0 && <p className="cad-help">Drilling for review (not machine output): {review.boring.map(b => `${b.holes} ${b.kind === 'hinge-cup' ? 'hinge cups' : b.kind === 'hinge-plate' ? 'hinge plate holes' : b.kind === 'shelf-pin' ? 'shelf-pin holes' : b.kind === 'slide' ? 'slide screw holes' : b.kind === 'cable' ? 'cable outlets' : 'joint fittings'}`).join(', ')}.</p>}
       {review.warnings.length > 0 && <ul className="home-hints">{review.warnings.map(w => <li key={w}>{w}</li>)}</ul>}
     </>}
 

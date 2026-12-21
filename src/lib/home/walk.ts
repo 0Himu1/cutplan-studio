@@ -1,4 +1,5 @@
 /** First-person walk collision in plan space. Pure. */
+import { outlines } from './kitchen.ts';
 import { add, balconyOutline, closestOnSegment, dist, fromWallLocal, furnitureOutline, scale, sub, wallLength, walls } from './geometry.ts';
 import { childrenOf, type HomeData, type Vec } from './model.ts';
 import { catalogItem } from './catalog.ts';
@@ -12,6 +13,7 @@ export type Obstacle = { a: Vec; b: Vec; r: number };
 /** Solid wall spans (door openings are passable), columns and balcony railings. */
 export function obstacles(home: HomeData): Obstacle[] {
   const out: Obstacle[] = [];
+  for (const poly of (home.kitchens??[]).flatMap(outlines)) poly.forEach((a,i)=>out.push({a,b:poly[(i+1)%4],r:0}));
   for (const wall of walls(home)) {
     const total = wallLength(home, wall), gaps = childrenOf(home, wall.id).filter(child => child.kind === 'door').map(door => [door.offset - door.width / 2, door.offset + door.width / 2] as const).sort((a, b) => a[0] - b[0]);
     let cursor = 0;
