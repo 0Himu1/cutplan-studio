@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wardrobe interaction study · CutPlan Studio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#22221f;background:#f7f5ef;font:15px/1.45 system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:20px}
+header,.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h1{font-size:clamp(21px,3vw,30px);letter-spacing:-.04em;margin:0}
+a{color:#962d22}
+small,.muted{color:#63615d;font-size:13px}
+.layout{display:grid;grid-template-columns:1.35fr 1fr;gap:24px;margin-top:18px}
+.stage{position:relative;display:grid;place-items:center;background:#222321;border-radius:10px;height:clamp(310px,65vh,880px);overflow:hidden}
+video,img{display:block;width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
+[hidden]{display:none!important}
+button,select,.file{font:inherit;font-size:14px;color:inherit;cursor:pointer;border:1px solid #d0cfc9;border-radius:7px;padding:10px;background:#fff}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #1455b3;outline-offset:2px}
+button:hover{background:#f5ebe4}
+button[aria-pressed=true]{background:#252622;color:white;border-color:#252622}
+.bar{margin:10px 0}
+#list{height:clamp(310px,70vh,940px);overflow:auto;scrollbar-gutter:stable;background:white;border-radius:9px;border:1px solid #ddd9d2}
+#list button{display:grid;grid-template-columns:70px 1fr;gap:10px;width:100%;text-align:left;align-items:center;border:none;border-bottom:1px solid #e2dfd6;border-radius:0;border-left:4px solid transparent;padding:12px 10px}
+#list button[aria-current=true]{border-left-color:#c13926;background:#fff0e9}
+time,output{color:#9b3421;font:13px/1.5 ui-monospace,monospace}
+#list span{display:block}
+#list small{display:block;margin-top:4px}
+#caption{min-height:3em;margin:8px 0}
+nav{display:flex;gap:6px}
+p{margin:8px 0}
+@media(max-width:750px){main{padding:12px}.layout{display:block;margin-top:10px}.stage{height:42vh}#list{height:47vh}.bar{justify-content:flex-start}#caption{min-height:0}button,select{padding:9px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><small>CUTPLAN STUDIO &nbsp; / &nbsp; REFERENCE 3091516494520126</small><h1>Building a wardrobe by clicking</h1></div>
+<a href="../cabinet-reel.md">Read the study</a></header>
+<div class="layout">
+<section aria-label="Source viewer">
+<div class="stage">
+<video id="film" preload="metadata" controls playsinline aria-label="Original Portuguese reel" src="../facebook-3091516494520126.mp4"></video>
+<img id="photo" hidden alt="">
+</div>
+<div class="bar">
+<button id="back" aria-label="Previous video frame">−1 frame</button>
+<output id="position">00:00.00</output>
+<button id="forward" aria-label="Next video frame">+1 frame</button>
+<select id="speed" aria-label="Playback speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option selected value="1">1×</option></select>
+<button id="toggle">View still</button>
+</div>
+<p id="caption"></p>
+<p class="muted" id="help">Select a bookmark to pause at that moment. View still opens the nearest saved UI crop. Frame numbers start at zero. Use the video controls to hear the original audio.</p>
+<p id="error" hidden>Video unavailable. Keep the original MP4 beside the study and use a browser with AV1 support. The saved stills and notes remain available.</p>
+</section>
+<section aria-label="Replay index">
+<nav><button id="frames" aria-pressed="true">39 UI stills</button><button id="speech" aria-pressed="false">37 voice cues</button></nav>
+<p class="muted" id="note">Choose a frame to inspect the interface or play from there.</p>
+<div id="list"></div>
+</section>
+</div>
+</main>
+<script>
+const shots=[
+[127,"Starting cabinet","Two 60 cm doors on the 1.20 m cabinet."],
+[345,"Select the width","The number is selected while the metre suffix stays put."],
+[348,"Type 2","The cabinet has expanded. Two 100 cm leaves are still visible."],
+[365,"Automatic door count","Four 50 cm leaves replace the two wide ones."],
+[485,"Right-click a door","Coral hover and a moving door. Other leaves keep their position."],
+[565,"Inspect Portas","The popover shows four leaves and the angle slider."],
+[600,"Hide the fronts","Two empty bays remain. Look for the unchecked Portas control."],
+[700,"Arm the shoe tool","Third icon active. Place in a free opening."],
+[719,"Place left","Compare the left and right clear heights."],
+[730,"Place right","Same active tool, second click. One rack in each bay."],
+[762,"Select the left rack","Solid red selection and salmon hover on the other side."],
+[810,"Select both","The single quantity field still reads 1."],
+[818,"Increment once","Two per side, four racks in all."],
+[924,"Insert a drawer","The left stack gains a cap. Right remains available."],
+[1018,"Increment both stacks","Two drawers on each side. Compare the 133.6 cm labels."],
+[1120,"Check the drawings","Front, cut, plan and two persistent width warnings."],
+[1300,"Insert a shelf","Right only. The upper gap is 30 cm."],
+[1350,"Edit the gap","A horizontal input replaces a vertical dimension label."],
+[1400,"Commit 35","The right shelf moved down. Read 96.8 below it."],
+[1493,"Find extend","Arrow between vertical stops, just before the trash icon."],
+[1515,"Keep the source","Right shelf stays red while the other bay is targeted."],
+[1542,"Match heights","The centre upright remains between the two spans."],
+[1695,"Add rails","Each sits 15 cm below an upper shelf."],
+[1720,"Edit an offset","The left 15 is selected. Watch both change separately to 10."],
+[1945,"Select both rails","The local toolbar now offers a shirt icon."],
+[2040,"Dress the rails","Grey garment outlines preserve structural contrast."],
+[2145,"Select both shoe groups","A single shoe control applies to four highlighted racks."],
+[2325,"Inspect an open drawer","Upper right tray extended. Notice the organizer partitions."],
+[2474,"Choose boxes","The right shelf is the host."],
+[2560,"Choose pillows","The left shelf can have different contents."],
+[2690,"Review the wardrobe","Two fitted bays, six kinds of interior detail."],
+[2800,"Read the plan","Section A, 90 cm plan level and warnings for both bays."],
+[2924,"Preview a cut","Follow the vertical dashed red line across the right bay."],
+[2950,"Place section B","The section shows the right shelf contents. A stays available."],
+[3021,"Read the cut position","169.7 cm from the left. The pointer moves to Prancha."],
+[3080,"Generate the sheet","Automatic arrangement before the manual correction."],
+[3136,"Drag the isometric","The red dashed border marks the moving view."],
+[3170,"Release the view","Six views arranged on A3. Inverter appears on hover."],
+[3290,"Inspect print action","Print or save as PDF is offered. The reel stops short of exporting."]
+]
+const cues=[
+[0,4.18,"He introduces a template for modelling and detailing joinery directly in Claude.","Criei um template para modelar e detalhar projetos de marcenaria diretamente no Claude."],
+[4.26,6.8,"The app opens with a simple wardrobe already present.","Então logo que eu abro o aplicativo eu tenho aqui um armário simples."],
+[7.08,9.94,"He can enter width, height and depth.","Posso inserir as medidas de largura, altura e profundidade."],
+[10.12,14.96,"Changing width automatically adjusts the number of doors.","No momento que eu altero a medida da largura, a quantidade de portas já é ajustada automaticamente."],
+[15.2,17.22,"He uses the right mouse button to open doors.","Com o botão direito posso abrir essas portas."],
+[17.52,21.16,"He can hide the doors below to make detailing easier.","Aqui embaixo também posso esconder as portas para facilitar o processo de detalhamento."],
+[21.38,24.34,"Choose the shoe rack above and click to insert it.","Aqui em cima então eu vou buscar a sapateira e vou clicar para inserir."],
+[24.6,27.34,"He selected both groups and wants two units in each.","Selecionei essas duas e quero duas unidades em cada."],
+[27.34,31.46,"Next he chooses drawer groups and places them above the shoe racks.","Em seguida selecionei os gaveteiros e vou inserir aqui em cima das sapateiras."],
+[31.96,34.38,"He selected both and wants two drawers in each.","Selecionei as duas e quero duas gavetas em cada."],
+[34.68,39.84,"Alongside the model, the elevation, section and plan are already updating automatically.","Veja que aqui do lado os desenhos já estão sendo ajustados automaticamente na vista, no corte e na planta."],
+[40.06,43.1,"He chooses a shelf from the top row and inserts it.","Aqui em cima agora eu vou buscar a prateleira e vou inserir aqui no projeto."],
+[43.44,46.4,"It came with a 30 cm gap. He wants 35 cm.","Ela veio com esse vão de 30 cm, mas eu quero 35 cm."],
+[46.56,47.58,"Just edit the dimension.","Então é só editar a cota."],
+[47.92,51.18,"Select the shelf and extend it to the first upright.","Selecionei a prateleira e vou prolongar até esse primeiro montante."],
+[51.34,53.16,"Next he will insert hanging rails.","Pronto, agora eu vou inserir os cabideiros."],
+[53.32,56.42,"He clicked above and will place one on each side.","Cliquei aqui em cima e vou inserir aqui de um lado e do outro."],
+[56.42,60.88,"He can edit the dimensions the same way on either side.","Se for o caso da mesma forma é só editar a cota, tanto de um lado quanto do outro também."],
+[61.04,62.68,"He wants to make the drawing more interesting.","Para o nosso desenho fica mais interessante."],
+[63.04,66.72,"He selects both rails and adds representations of clothes.","Vou selecionar os dois cabideiros e vou inserir a representação das roupas."],
+[66.76,68.36,"He comments on the improved appearance.","Dessa forma fica mais interessante."],
+[68.74,70.82,"He will do the same with the shoe racks.","Vou fazer o mesmo processo aqui com as sapateiras."],
+[71.02,73.82,"Select them and add the representation of shoes.","É só selecionar e acrescentar a representação dos sapatos."],
+[74.16,76.76,"Drawers also open with the right mouse button.","Novamente com o botão direito essas gavetas também abrem."],
+[76.88,78.88,"He points out the internal organizers.","A gente tem aqui os organizadores delas."],
+[79.02,83.78,"He selects the upper shelf and adds organizer boxes as an example.","Aqui na prateleira superior eu vou selecionar e inserir por exemplo caixas organizadoras."],
+[83.78,86.18,"He will put pillows on the first shelf.","E aqui nessa primeira eu vou inserir travesseiros."],
+[86.52,89.68,"A few clicks have produced the detailed wardrobe.","Então pronto, com alguns cliques eu já tenho aqui o meu armário detalhado."],
+[89.96,93.92,"The result is visible in 3D, front elevation, section and plan.","Tanto no modelo 3D quanto na vista frontal, corte e planta."],
+[94.16,97.92,"He can click the section control and choose the position of the cut.","Também posso clicar aqui no corte e dizer que eu quero um corte nessa posição."],
+[98.12,99.48,"It has appeared as section B.","Ele já entrou como corte B."],
+[99.74,103.64,"To finish, the drawing sheet is already being generated automatically.","E para finalizar nós temos aqui a nossa prancha que já está sendo gerada automaticamente."],
+[103.84,105.94,"He can make adjustments if desired.","Se eu quiser, claro, eu posso fazer alguns ajustes."],
+[106.18,109.72,"He can click above to print the project or save it as a PDF.","E por último ainda posso clicar aqui em cima e imprimir o meu projeto ou salvar em PDF."],
+[110.1,110.76,"He asks what viewers think.","Bem legal, né?"],
+[110.76,113.78,"He plans to make the template available to students soon.","Esse é um template que em breve nós vamos disponibilizar para os nossos alunos."],
+[113.84,115.74,"He invites viewers to keep following.","Se você curtiu, continue acompanhando por aqui."]
+]
+const el=id=>document.getElementById(id)
+const film=el('film'), photo=el('photo'), list=el('list')
+const pad=(n,size=2)=>String(n).padStart(size,'0')
+const stamp=t=>pad(Math.floor(t/60))+':'+pad(Math.floor(t%60))+'.'+pad(Math.round(t*100)%100)
+let voice=false, offline=false, frame=0, last=-2
+function currentShot(n){return shots.reduce((a,b)=>Math.abs(b[0]-n)<Math.abs(a[0]-n)?b:a)}
+function still(shot){
+  photo.src='f'+pad(shot[0],4)+'.jpg'
+  photo.alt=shot[1]+'. '+shot[2]
+}
+function update(t){
+  frame=Math.min(3545,Math.floor(t*30+.0001))
+  el('position').textContent=stamp(frame/30)+' · f'+pad(frame,4)
+  const i=voice?cues.findIndex(c=>t>=c[0]&&t<c[1]):shots.findLastIndex(s=>s[0]<=frame)
+  if(last===i)return
+  last=i
+  Array.from(list.children).forEach((b,j)=>b.setAttribute('aria-current',String(i===j)))
+  if(i>=0&&!film.paused&&!list.matches(':hover,:focus-within')){
+    const b=list.children[i]
+    if(b.offsetTop-list.offsetTop<list.scrollTop||b.offsetTop-list.offsetTop+b.offsetHeight>list.scrollTop+list.clientHeight)
+      list.scrollTop=b.offsetTop-list.offsetTop-60
+  }
+  el('caption').textContent=voice?(i<0?'':cues[i][2]):(i<0?'Opening preview of the completed wardrobe.':shots[i][1]+' — '+shots[i][2])
+}
+function mode(crop){
+  if(crop)film.pause()
+  photo.hidden=!crop
+  film.hidden=crop
+  el('toggle').textContent=crop?'View video':'View still'
+}
+function go(n,t=(n+.25)/30){
+  film.pause()
+  if(!offline)film.currentTime=t
+  if(!photo.hidden)still(currentShot(n))
+  update(t)
+}
+function step(d){
+  mode(false)
+  go(Math.min(3545,Math.max(0,frame+d)))
+}
+el('back').onclick=()=>step(-1)
+el('forward').onclick=()=>step(1)
+el('speed').onchange=e=>film.playbackRate=Number(e.target.value)
+el('toggle').onclick=()=>{
+  if(!photo.hidden){mode(false);return}
+  const s=currentShot(frame)
+  mode(true);go(s[0])
+}
+function show(speech){
+  voice=speech
+  last=-2
+  el('frames').setAttribute('aria-pressed',String(!voice))
+  el('speech').setAttribute('aria-pressed',String(voice))
+  el('note').textContent=voice?'English summaries with automated Portuguese transcription. Times are approximate.':'Choose a frame to inspect the interface or play from there.'
+  list.replaceChildren()
+  for(const [n,v,description,pt] of (voice?cues:shots)){
+    const b=document.createElement('button'), time=document.createElement('time'), body=document.createElement('span'), note=document.createElement('small')
+    time.textContent=stamp(voice?n:n/30)
+    const sub=document.createElement('small')
+    sub.textContent=voice?stamp(v):'f'+pad(n,4)
+    time.append(sub)
+    const title=document.createElement(voice?'span':'strong')
+    title.textContent=voice?description:v
+    note.textContent=voice?pt:description
+    if(voice)note.lang='pt-BR'
+    body.append(title,note)
+    b.append(time,body)
+    b.onclick=()=>{
+      if(voice&&!offline)mode(false)
+      if(voice)go(Math.floor(n*30),n)
+      else go(n)
+    }
+    list.append(b)
+  }
+  list.scrollTop=0
+  update(offline?frame/30:film.currentTime)
+}
+el('frames').onclick=()=>show(false)
+el('speech').onclick=()=>show(true)
+film.ontimeupdate=()=>{if(!offline)update(film.currentTime)}
+film.onseeked=film.ontimeupdate
+function fallback(){
+  offline=true
+  el('error').hidden=false
+  for(const id of ['toggle','forward','back','speed','help'])el(id).hidden=true
+  mode(true)
+  go(127)
+}
+show(false)
+film.onerror=fallback
+if(film.error)fallback()
+</script>
+</body>
+</html>

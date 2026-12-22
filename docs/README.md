@@ -1,5 +1,7 @@
 # Project documentation
 
+**Cabinet interaction research** — [Click-to-build wardrobe study](reference-study/cabinet-reel.md) · [Local replay with frame bookmarks and narration](reference-study/cabinet-reel/replay.html). Reference for the next editor update.
+
 **2D refinement, 3 November 2026:** [Global inch/suta dimensions and internal cabinet measurements](delivery/2d-dimensions-followup.md).
 
 **Door finishing refinement, 31 October 2026:** [Formica / HPL catalog images and per-door selection](delivery/door-finishes-followup.md). Implementation is tested and the approved hosted image bucket is applied. Application changes remain local for review.
