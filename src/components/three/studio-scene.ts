@@ -3,6 +3,8 @@ import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import type {Calculation,CabinetInput,Panel} from '@/lib/furniture/cabinet';
 import type {Space} from '@/lib/furniture/cabinet-actions';
 import {materialForPanel,previewBoardColor,previewPanelColor,type MaterialCatalog} from '@/lib/furniture/materials';
+import {advancePresentation,panelPresentation} from '@/lib/furniture/presentation';
+import {unitId,type OpenState} from '@/lib/furniture/opening';
 import {panelGeometry} from '@/components/furniture/panel-geometry';
 import {cabinetDetails} from './cabinet-details';
 import {applyStudioLighting} from './studio-lighting';
@@ -20,7 +22,7 @@ type Callbacks={
   aim:(aim:Aim)=>void;place:(aim:Aim)=>void;hover:(id:string)=>void;
   select:(id:string,additive:boolean)=>void;context:(id:string,at:{x:number;y:number})=>void;lost:()=>void;
 };
-type Item={id:string;panel?:Panel;object:THREE.Object3D;faces:THREE.Mesh[];base:Map<THREE.Mesh,THREE.Material|THREE.Material[]>;edges:THREE.LineSegments[]};
+type Item={id:string;panel?:Panel;unit?:string;object:THREE.Object3D;faces:THREE.Mesh[];base:Map<THREE.Mesh,THREE.Material|THREE.Material[]>;edges:THREE.LineSegments[]};
 export type StudioModel={input:CabinetInput;calculation:Calculation;catalog:MaterialCatalog;realColors:boolean;theme:StudioTheme};
 export type Marks={selected:Set<string>;hover:Set<string>};
 export type Visibility={doors:boolean;base:boolean;dimensions:boolean};
@@ -34,10 +36,11 @@ export class StudioScene{
   private renderer:THREE.WebGLRenderer;private scene=new THREE.Scene();private camera=new THREE.PerspectiveCamera(32,1,10,60000);private controls:OrbitControls;
   private model=new THREE.Group();private ghost=new THREE.Group();private lines=new THREE.Group();
   private items=new Map<string,Item>();private extras:{legs?:THREE.Object3D|null}={};
-  private shared=new Set<THREE.Material>();private paint!:{fill:THREE.Material;hover:THREE.Material;selected:THREE.Material;metal:THREE.Material;edge:THREE.LineBasicMaterial;edgeOn:THREE.LineBasicMaterial;dim:THREE.LineBasicMaterial;ghost:THREE.Material;space:THREE.Material;bad:THREE.Material};
+  private shared=new Set<THREE.Material>();private paint!:{fill:THREE.Material;hover:THREE.Material;selected:THREE.Material;metal:THREE.Material;edge:THREE.LineBasicMaterial;edgeOn:THREE.LineBasicMaterial;dash:THREE.LineDashedMaterial;dim:THREE.LineBasicMaterial;ghost:THREE.Material;space:THREE.Material;bad:THREE.Material};
   private painted='';private dirty=true;private disposeLighting:()=>void;private observer:ResizeObserver;private stopped=false;
   private size=new THREE.Vector3(1,1,1);private current?:StudioModel;private spaces:Space[]=[];private placing=false;private seen:Visibility={doors:true,base:true,dimensions:true};
   private marks:Marks={selected:new Set(),hover:new Set()};private down={x:0,y:0,button:0};private lastHover='';private ray=new THREE.Raycaster();private queued:PointerEvent|null=null;
+  private opening:OpenState={};private progress=new Map<string,number>();private ticked=0;private calm=window.matchMedia('(prefers-reduced-motion: reduce)');
   private generation=0;private textures=new Map<string,THREE.Texture>();private loader=new THREE.TextureLoader();
 
   constructor(private host:HTMLElement,private overlay:HTMLElement,private on:()=>Callbacks){
@@ -81,10 +84,42 @@ export class StudioScene{
     const solid=(color:string)=>keep(new THREE.MeshLambertMaterial({color,toneMapped:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}));
     const glass=(color:string,opacity:number)=>keep(new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false}));
     this.paint={fill:solid(p.fill),hover:solid(p.hover),selected:solid(p.selected),metal:solid(p.metal),
-      edge:keep(new THREE.LineBasicMaterial({color:p.edge})),edgeOn:keep(new THREE.LineBasicMaterial({color:p.accent})),dim:keep(new THREE.LineBasicMaterial({color:p.accent,depthTest:false,transparent:true})),
+      edge:keep(new THREE.LineBasicMaterial({color:p.edge})),edgeOn:keep(new THREE.LineBasicMaterial({color:p.accent})),dash:keep(new THREE.LineDashedMaterial({color:p.edge,dashSize:34,gapSize:26})),dim:keep(new THREE.LineBasicMaterial({color:p.accent,depthTest:false,transparent:true})),
       ghost:glass(p.accent,.38),space:glass(p.hover,.32),bad:glass(p.edge,.14)};
   }
   private outline(mesh:THREE.Mesh,angle=20){const edges=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry,angle),this.paint.edge);edges.raycast=()=>{};mesh.add(edges);return edges;}
+
+  /** Dashed swing lines on a hinged door: they start at the hinges and meet at the side that opens. */
+  private swingLines(panel:Panel,object:THREE.Object3D,middle:number){
+    if(panel.role!=='door'||panel.doorKind)return;
+    const left=panel.hingeSide?panel.hingeSide==='left':panel.pose.positionMm[0]<=middle,x=(left?-1:1)*panel.widthMm/2,y=panel.heightMm/2,z=panel.thicknessMm/2+1;
+    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute([x,y,z,-x,0,z,x,-y,z,-x,0,z],3));
+    const lines=new THREE.LineSegments(geometry,this.paint.dash);lines.computeLineDistances();lines.raycast=()=>{};object.add(lines);
+  }
+  /** Open amounts per unit. The parts themselves never change; only where they are drawn. */
+  setOpening(opening:OpenState){this.opening=opening;this.dirty=true;}
+  private swing(){
+    const now=performance.now(),seconds=(now-this.ticked)/1000;this.ticked=now;let moving=false;
+    for(const unit of new Set([...this.progress.keys(),...Object.keys(this.opening)])){
+      const from=this.progress.get(unit)??0,target=this.opening[unit]??0;if(from===target)continue;
+      const next=advancePresentation(from,target,seconds,this.calm.matches);
+      if(next)this.progress.set(unit,next);else this.progress.delete(unit);
+      moving=true;
+    }
+    if(moving)this.applyOpening();
+  }
+  private applyOpening(){
+    const model=this.current;if(!model)return;
+    const centre:[number,number,number]=[model.input.widthMm/2,model.input.heightMm/2,model.input.depthMm/2],open:string[]=[];
+    for(const item of this.items.values()){
+      if(!item.unit||!item.panel)continue;
+      const pose=panelPresentation(item.panel,centre,0,this.progress.get(item.unit)??0);
+      item.object.position.fromArray(pose.position);item.object.rotation.fromArray([...pose.rotation,'XYZ']);
+    }
+    const units=new Set([...this.items.values()].map(item=>item.unit));
+    for(const [unit,amount] of this.progress)if(units.has(unit))open.push(`${unit}=${amount.toFixed(2)}`);
+    this.host.dataset.open=open.sort().join(' ');this.dirty=true;
+  }
 
   setModel(model:StudioModel){
     const began=performance.now(),first=!this.current,{input,calculation,catalog,realColors,theme}=model;
@@ -94,13 +129,15 @@ export class StudioScene{
     for(const panel of calculation.panels){
       const mesh=new THREE.Mesh<THREE.BufferGeometry,THREE.Material|THREE.Material[]>(panelGeometry(panel),this.paint.fill);
       mesh.position.fromArray(panel.pose.positionMm);mesh.rotation.fromArray([...panel.pose.rotationRad,'XYZ']);
+      mesh.userData.panel=panel; // attachHardware reads this to place hinges and handles.
       if(realColors){
         const assignment=materialForPanel(input,panel),board=previewBoardColor(input,panel,catalog),front=real(previewPanelColor(input,panel,catalog,'front')),back=real(previewPanelColor(input,panel,catalog,'back'));
         mesh.material=[...(['right','left','top','bottom'] as const).map(edge=>real(assignment?.edges?.[edge]?'#65513d':board)),front,back];
         for(const [finish,material] of [[assignment?.frontFinishId,front],[assignment?.backFinishId,back]] as const)this.texture(catalog,finish,material,generation);
       }
       this.model.add(mesh);
-      this.items.set(panel.panelId,{id:panel.panelId,panel,object:mesh,faces:[mesh],base:new Map([[mesh,mesh.material]]),edges:[this.outline(mesh)]});
+      if(!realColors)this.swingLines(panel,mesh,input.widthMm/2);
+      this.items.set(panel.panelId,{id:panel.panelId,panel,unit:unitId(panel),object:mesh,faces:[mesh],base:new Map([[mesh,mesh.material]]),edges:[this.outline(mesh)]});
     }
     const hardware=hardwareMaterials(),objects=new Map<string,THREE.Object3D>([...this.items].map(([id,item])=>[id,item.object]));
     const plain=(object:THREE.Object3D)=>{if(!realColors)flatten(object,mesh=>{
@@ -113,7 +150,8 @@ export class StudioScene{
       const object=glassPartObject(part,real(color),hardware);object.position.fromArray(part.pose.positionMm);object.rotation.fromArray([...part.pose.rotationRad,'XYZ']);plain(object);
       this.model.add(object);objects.set(part.panelId,object);
       const faces:THREE.Mesh[]=[];flatten(object,mesh=>faces.push(mesh));
-      this.items.set(part.panelId,{id:part.panelId,panel:part,object,faces,base:new Map(faces.map(mesh=>[mesh,mesh.material])),edges:faces.map(mesh=>this.outline(mesh))});
+      if(!realColors)this.swingLines(part,object,input.widthMm/2);
+      this.items.set(part.panelId,{id:part.panelId,panel:part,unit:unitId(part),object,faces,base:new Map(faces.map(mesh=>[mesh,mesh.material])),edges:faces.map(mesh=>this.outline(mesh))});
     }
     for(const rod of (calculation.hardware??[])){
       const mesh=new THREE.Mesh(new THREE.CylinderGeometry(rod.diameterMm/2,rod.diameterMm/2,rod.lengthMm,16),realColors?new THREE.MeshStandardMaterial({color:0xb8c2cc,metalness:.85,roughness:.25}):this.paint.metal);
@@ -124,7 +162,11 @@ export class StudioScene{
     const board=(id?:string)=>{const mesh=id?objects.get(id):undefined;return mesh instanceof THREE.Mesh&&Array.isArray(mesh.material)?mesh.material[4] as THREE.Material:realColors?hardware.alu:this.paint.fill;};
     const before=new Map([...this.items].map(([id,item])=>[id,new Set(item.object.children)]));
     attachHardware(calculation,objects,panel=>board(panel.panelId),hardware,input.widthMm/2);
-    for(const [id,item] of this.items)for(const child of item.object.children)if(!before.get(id)!.has(child))plain(child);
+    for(const [id,item] of this.items)for(const child of item.object.children)if(!before.get(id)!.has(child)){
+      plain(child);
+      // Handles are part of the drawing, so they get outlines like the boards do.
+      if(!realColors){const meshes:THREE.Mesh[]=[];flatten(child,mesh=>meshes.push(mesh));for(const mesh of meshes)this.outline(mesh,30);}
+    }
     const front=calculation.panels.find(p=>p.materialSlot==='front')??calculation.panels[0],side=calculation.panels.find(p=>p.role==='side');
     const extra=[cabinetDetails(calculation,hardware,realColors?(board(front?.panelId) as THREE.Material).clone():this.paint.fill),...(calculation.appliances??[]).map(item=>applianceObject(item,hardware)),
       sanitaryObjects(calculation,hardware),grommetObjects(calculation,hardware),lightObjects(calculation)];
@@ -134,7 +176,9 @@ export class StudioScene{
     const was=this.size.clone();this.size.set(input.widthMm,input.heightMm,Math.max(input.depthMm,input.corner?.returnWidthMm??0));
     if(first)this.view('iso');
     else if(!was.equals(this.size)&&!this.framed())this.view('fit');
-    this.applyVisibility();this.applyMarks();this.drawDimensions();
+    this.applyVisibility();this.applyMarks();this.applyOpening();this.drawDimensions();
+    let handles=0;for(const item of this.items.values())if(item.panel?.role==='door'||item.panel?.role==='drawer')handles+=item.object.children.filter(child=>!before.get(item.id)?.has(child)).length;
+    this.host.dataset.fittings=String(handles);
     this.host.dataset.panels=String(calculation.panels.length);this.host.dataset.updateMs=(performance.now()-began).toFixed(1);this.host.dataset.updates=String(Number(this.host.dataset.updates??0)+1);
     this.dirty=true;
   }
@@ -224,7 +268,7 @@ export class StudioScene{
   }
   private frame(){
     if(this.queued){const event=this.queued;this.queued=null;this.point(event);}
-    this.controls.update();
+    this.controls.update();this.swing();
     if(!this.dirty)return;
     this.dirty=false;this.renderer.render(this.scene,this.camera);this.positionOverlay();this.host.dataset.camera=this.pose();
   }

@@ -1,9 +1,11 @@
 'use client';
 import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
-import {ArrowLeftToLine,ArrowRightToLine,Box,LayoutTemplate,Maximize2,PanelRight,SlidersHorizontal,SwatchBook,Trash2,ZoomIn,ZoomOut} from 'lucide-react';
+import {ArrowLeftRight,ArrowLeftToLine,ArrowRightToLine,Box,ChevronUp,DoorOpen,Ellipsis,LayoutTemplate,Maximize2,PanelRight,SlidersHorizontal,SwatchBook,Trash2,ZoomIn,ZoomOut} from 'lucide-react';
 import {calculateCabinet,type CabinetInput} from '@/lib/furniture/cabinet';
 import {SHOE_RACK} from '@/lib/furniture/compartments';
-import {cabinetParts,cabinetSpaces,equalBays,extendShelf,placePart,removeParts,resizeCabinet,sectionOf,setBayWidth,setCount,setDrawerHeight,setGap,setRack,setRailOffset,type ActionResult,type Part,type Space,type ToolKind} from '@/lib/furniture/cabinet-actions';
+import {bayOf,cabinetParts,cabinetSpaces,doorSummary,equalBays,extendShelf,placePart,removeParts,resizeCabinet,sectionOf,setBayWidth,setCount,setDoorCount,setDoorKind,setHandle,setHingeSide,setDrawerHeight,setGap,setRack,setRailOffset,type ActionResult,type Part,type Space,type ToolKind} from '@/lib/furniture/cabinet-actions';
+import {openDoors,openUnits,shownOpen,toggleOpen,type OpenState} from '@/lib/furniture/opening';
+import type {HandleType} from '@/lib/furniture/purchased';
 import {panelBounds} from '@/lib/furniture/editor';
 import type {MaterialCatalog} from '@/lib/furniture/materials';
 import type {Aim,StudioView} from '@/components/three/studio-scene';
@@ -15,6 +17,8 @@ import {StudioViewport,type Ghost} from './studio-viewport';
 import styles from './cabinet-studio.module.css';
 
 const TOOLS:[ToolKind,string,string][]=[['drawer','Drawer','a drawer'],['shelf','Shelf','a shelf'],['rack','Shoe rack','a shoe rack'],['rail','Rail','a hanging rail'],['upright','Upright','an upright']];
+const DOOR_KINDS=[['hinged','Hinged doors'],['sliding','Sliding doors']] as const;
+const HANDLES:[HandleType,string][]=[['knob','Knobs'],['bar','Bar handles'],['profile','Edge profile handles'],['push','Push to open'],['none','No handles']];
 const PLURAL:Partial<Record<Part['kind'],string>>={drawer:'drawer stacks',rack:'shoe rack stacks',rail:'rails',shelf:'shelves',shelves:'shelf sets',upright:'uprights',door:'doors',carcass:'panels'};
 const EDITABLE=new Set<Part['kind']>(['drawer','rack','rail','shelf','shelves','upright']);
 type Props={
@@ -33,7 +37,7 @@ function useModel(input:CabinetInput){
   return useMemo(()=>{
     const calculation=calculateCabinet(input),spaces=cabinetSpaces(input,calculation),parts=cabinetParts(input,calculation),byId=new Map<string,Part>();
     for(const part of parts){for(const id of part.panelIds)byId.set(id,part);if(part.kind==='rail')byId.set(part.path+'/rod',part);}
-    return {calculation,spaces,parts,byId};
+    return {calculation,spaces,parts,byId,units:openUnits(calculation),doorway:doorSummary(input)};
   },[input]);
 }
 
@@ -42,7 +46,9 @@ export function CabinetStudio({input,catalog,disabled,modes,onCommit,onAdvanced,
   const [tool,setTool]=useState<ToolKind|null>(null),[aim,setAim]=useState<Aim>(null),[hoverId,setHoverId]=useState(''),[selection,setSelection]=useState<string[]>([]),[several,setSeveral]=useState(false);
   const [doors,setDoors]=useState(true),[base,setBase]=useState(true),[dimensions,setDimensions]=useState(true),[labels,setLabels]=useState(false),[realColors,setRealColors]=useState(false),[frontDoors,setFrontDoors]=useState(false),[drawings,setDrawings]=useState(true);
   const [typing,setTyping]=useState(''),[notice,setNotice]=useState<{text:string;serial:number}|null>(null),[command,setCommand]=useState<{view:StudioView;serial:number}>({view:'iso',serial:0});
-  const {calculation,spaces,parts,byId}=useModel(input);
+  const [opened,setOpened]=useState<OpenState>({}),[doorMenu,setDoorMenu]=useState(false);
+  const {calculation,spaces,parts,byId,units,doorway}=useModel(input);
+  const opening=useMemo(()=>shownOpen(units,opened,doors),[units,opened,doors]);
   const active=disabled?null:tool,selected=useMemo(()=>selection.flatMap(id=>parts.find(part=>part.id===id)??[]),[selection,parts]);
   const ids=useCallback((part:Part)=>part.kind==='rail'?[part.path+'/rod']:part.panelIds,[]);
   const marks=useMemo(()=>({selected:new Set(selected.flatMap(ids)),hover:new Set(!active&&byId.get(hoverId)?ids(byId.get(hoverId)!):[])}),[selected,hoverId,byId,active,ids]);
@@ -68,7 +74,7 @@ export function CabinetStudio({input,catalog,disabled,modes,onCommit,onAdvanced,
   useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(null),7000);return()=>clearTimeout(timer);},[notice]);
   /** One action, one undo step. A refusal changes nothing and says why. */
   function run(result:ActionResult){if(!result.ok){say(result.reason);return false;}setNotice(null);onCommit(result.input);return true;}
-  function choose(next:ToolKind){setAim(null);setTyping('');if(tool===next){setTool(null);return;}setTool(next);setSelection([]);setDoors(false);setNotice(null);}
+  function choose(next:ToolKind){setAim(null);setTyping('');if(tool===next){setTool(null);return;}setTool(next);setSelection([]);setDoors(false);setDoorMenu(false);setNotice(null);}
   function finish(){setTool(null);setAim(null);}
   function place(target:Aim){
     if(!active||!target)return;
@@ -86,12 +92,25 @@ export function CabinetStudio({input,catalog,disabled,modes,onCommit,onAdvanced,
       return [...previous.filter(value=>value.split(':')[0]===part.kind),part.id];
     });
   }
+  /** Right-click opens or closes one front or drawer; every other part shows its actions. */
+  function context(id:string,at:{x:number;y:number}){
+    const unit=units.find(item=>item.panelIds.includes(id));
+    if(unit){setOpened(state=>toggleOpen(units,state,[unit.id],doors));return;}
+    const part=byId.get(id);if(part)setSelection([part.id]);if(part?.panelIds.includes(id))onContext(id,at);
+  }
+  /** Show the doors whenever they are being changed. */
+  function changeDoors(result:ActionResult){if(run(result)){setDoors(true);finish();}}
+  function doorsIn(paths:string[]|undefined,count?:number){
+    const result=setDoorCount(input,paths,count);changeDoors(result);
+    // The second leaf may be gone, so keep the first one selected.
+    if(result.ok)setSelection(previous=>[...new Set(previous.map(id=>id.startsWith('door:')?id.replace(/door-\d+$/,'door-1'):id))]);
+  }
   const editable=selected.filter(part=>EDITABLE.has(part.kind));
   function remove(){if(editable.length&&run(removeParts(input,editable)))setSelection([]);}
   const keys=useRef<(event:KeyboardEvent)=>void>(()=>{});
   useEffect(()=>{keys.current=event=>{
     if(disabled||event.defaultPrevented||(event.target as HTMLElement).closest?.('input,select,textarea,dialog,[contenteditable=true]'))return;
-    if(event.key==='Escape'){if(tool)finish();else setSelection([]);}
+    if(event.key==='Escape'){if(doorMenu)setDoorMenu(false);else if(tool)finish();else setSelection([]);}
     if((event.key==='Delete'||event.key==='Backspace')&&editable.length&&!tool){event.preventDefault();remove();}
   };});
   useEffect(()=>{const listen=(event:KeyboardEvent)=>keys.current(event);window.addEventListener('keydown',listen);return()=>window.removeEventListener('keydown',listen);},[]);
@@ -124,8 +143,14 @@ export function CabinetStudio({input,catalog,disabled,modes,onCommit,onAdvanced,
     const beside=(direction:-1|1)=>shelf&&spaces.find(space=>!space.blocked&&shelf.pose.positionMm[1]>space.y&&shelf.pose.positionMm[1]<space.y+space.heightMm&&(direction<0?Math.abs(space.x+space.widthMm-(shelf.pose.positionMm[0]-shelf.widthMm/2)):Math.abs(space.x-(shelf.pose.positionMm[0]+shelf.widthMm/2)))<60);
     const extend=(direction:-1|1)=>{const space=beside(direction);if(!space||!shelf)return null;const Icon=direction<0?ArrowLeftToLine:ArrowRightToLine,label=`Extend shelf into the bay on the ${direction<0?'left':'right'}`;
       return <button type="button" aria-label={label} title={label} onClick={()=>{const result=extendShelf(input,shelf.panelId,space.id);if(run(result)&&result.ok&&result.created)setSelection([result.created]);}}><Icon size={17}/></button>;};
+    const inside=units.filter(unit=>selected.some(part=>part.panelIds.some(id=>unit.panelIds.includes(id)))),isOpen=inside.length>0&&inside.every(unit=>opening[unit.id]);
+    const bays=kind==='door'?[...new Set(selected.map(part=>part.path))]:[],leaves=bays.map(path=>bayOf(input,path)?.doorCount??0),single=bays.length===1?bayOf(input,bays[0]):undefined;
+    const hinge=kind==='door'?calculation.panels.concat(calculation.glassParts??[]).find(p=>p.panelId===selected[0].panelIds[0])?.hingeSide:undefined;
     return <div className={styles.strip} role="group" aria-label={`Edit ${title}`} data-at={at.join()} data-clamp="76,16,118,16" style={kind==='upright'?{marginTop:-84}:undefined}>
       <strong>{title}</strong>
+      {inside.length>0&&<button type="button" aria-label={`${isOpen?'Close':'Open'} ${title}`} title="Right-click a door or drawer to open just that one" onClick={()=>setOpened(state=>toggleOpen(units,state,inside.map(unit=>unit.id),doors))}><DoorOpen size={16}/>{isOpen?'Close':'Open'}</button>}
+      {kind==='door'&&leaves.length>0&&<Stepper label="Doors in this bay" value={leaves[0]} mixed={!same(leaves)} min={0} max={2} disabled={disabled} onChange={count=>doorsIn(bays,count)}/>}
+      {single?.doorCount===1&&hinge&&<button type="button" disabled={disabled} aria-label={`Move hinges to the ${hinge==='left'?'right':'left'}`} title={`Move hinges to the ${hinge==='left'?'right':'left'}`} onClick={()=>changeDoors(setHingeSide(input,bays,hinge==='left'?'right':'left'))}><ArrowLeftRight size={16}/></button>}
       {(kind==='drawer'||kind==='rack'||kind==='shelves')&&<><Stepper label={kind==='drawer'?'Drawers':kind==='rack'?'Shoe racks':'Shelves'} value={counts[0]} mixed={!same(counts)} max={kind==='drawer'?6:kind==='rack'?8:20} disabled={disabled} onChange={count=>run(setCount(input,selected,count))}/>{selected.length>1&&<small>{same(counts)?`${counts[0]} each · `:''}{total} total</small>}</>}
       {kind==='drawer'&&drawerHeights.length>0&&<LengthField label="Drawer height" short="H" mm={drawerHeights[0]} mixed={!same(drawerHeights)} disabled={disabled} onCommit={value=>run(setDrawerHeight(input,selected,value))}/>}
       {kind==='rack'&&first?.rack&&<><LengthField label="Rack front height" short="Front" mm={first.rack.frontMm} mixed={!same(sections.map(s=>s?.rack?.frontMm??SHOE_RACK.frontMm))} disabled={disabled} onCommit={value=>run(setRack(input,selected,{frontMm:value}))}/><LengthField label="Space above each rack" short="Space" mm={first.rack.gapMm} mixed={!same(sections.map(s=>s?.rack?.gapMm??SHOE_RACK.gapMm))} disabled={disabled} onCommit={value=>run(setRack(input,selected,{gapMm:value}))}/></>}
@@ -133,16 +158,19 @@ export function CabinetStudio({input,catalog,disabled,modes,onCommit,onAdvanced,
       {bay&&selected.length===1&&<LengthField label="Width of the bay on the left" short="Left bay" mm={bay.widthMm} disabled={disabled} onCommit={value=>run(setBayWidth(input,bay.id,value))}/>}
       {extend(-1)}{extend(1)}
       {!EDITABLE.has(kind)&&<button type="button" onClick={onMaterials}><SwatchBook size={16}/>Material</button>}
+      {selected.length===1&&inside.length>0&&<button type="button" aria-label={`More actions for ${title}`} title="More actions" onClick={event=>{event.stopPropagation();const box=event.currentTarget.getBoundingClientRect();onPanel(selected[0].panelIds[0]);onContext(selected[0].panelIds[0],{x:box.left,y:box.bottom+4});}}><Ellipsis size={17}/></button>}
       {editable.length>0&&<button type="button" className={styles.danger} aria-label={`Delete ${title}`} title="Delete" disabled={disabled} onClick={remove}><Trash2 size={17}/></button>}
     </div>;
   }
+  const doorUnits=units.filter(unit=>unit.kind==='door'),amounts=doorUnits.map(unit=>opening[unit.id]??0),level=amounts[0]??0,even=same(amounts),slides=doorUnits.length>0&&doorUnits.every(unit=>unit.sliding);
+  const reading=!even?'Mixed':slides?`${Math.round(level*100)}%`:`${Math.round(level*90)}°`,totalDoors=calculation.panels.concat(calculation.glassParts??[]).filter(p=>p.role==='door').length;
   const chip=(label:string,pressed:boolean,toggle:()=>void)=><button type="button" className={styles.chip} aria-pressed={pressed} onClick={toggle}><i aria-hidden="true"/>{label}</button>;
   const help=active?`Click a space to add ${TOOLS.find(([id])=>id===active)![2]}. Press Esc when you are done.`:several?'Click parts of the same kind to edit them together.':'';
 
   return <div className={styles.studio} data-drawings={drawings||undefined} data-tool={active??'none'} aria-label="Click editor" role="group">
     <div className={styles.model}>
-      <StudioViewport input={input} calculation={calculation} catalog={catalog} realColors={realColors} visibility={visibility} marks={marks} spaces={spaces} placing={Boolean(active)} ghost={ghost} command={command}
-        onAim={pointAt} onPlace={place} onHover={setHoverId} onSelect={select} onContext={(id,at)=>{const part=byId.get(id);if(part)setSelection([part.id]);if(part?.panelIds.includes(id))onContext(id,at);}} onUnavailable={onUnavailable}>
+      <StudioViewport input={input} calculation={calculation} catalog={catalog} realColors={realColors} visibility={visibility} marks={marks} opening={opening} spaces={spaces} placing={Boolean(active)} ghost={ghost} command={command}
+        onAim={pointAt} onPlace={place} onHover={setHoverId} onSelect={select} onContext={context} onUnavailable={onUnavailable}>
         {dimensions&&<>
           {dimension('width','Cabinet width',input.widthMm,[input.widthMm/2,-70,front+40],widthMm=>resizeCabinet(input,{widthMm}))}
           {dimension('height','Cabinet height',input.heightMm,[-110,input.heightMm/2,front],heightMm=>resizeCabinet(input,{heightMm}))}
@@ -162,6 +190,8 @@ export function CabinetStudio({input,catalog,disabled,modes,onCommit,onAdvanced,
         <button type="button" onClick={onTemplates} disabled={disabled}><LayoutTemplate size={16}/>Templates</button>
         <button type="button" onClick={onAdvanced} disabled={disabled}><SlidersHorizontal size={16}/>Advanced</button>
         {input.compartmentMode==='manual'&&bays.length>1&&!same(bays.map(bay=>bay.widthMm))&&<button type="button" disabled={disabled} onClick={()=>run(equalBays(input))}>Equal bays</button>}
+        {hasDoors&&<div className={styles.choices} role="group" aria-label="Door type">{DOOR_KINDS.map(([id,label])=>{const Icon=PartIcon[id];return <button key={id} type="button" aria-label={label} title={label} aria-pressed={doorway.kind===id} disabled={disabled} onClick={()=>{setOpened({});changeDoors(setDoorKind(input,undefined,id));}}><Icon/></button>;})}</div>}
+        {(hasDoors||parts.some(part=>part.kind==='drawer'))&&<div className={styles.choices} role="group" aria-label="Handles">{HANDLES.map(([id,label])=>{const Icon=PartIcon[id as keyof typeof PartIcon];return <button key={id} type="button" aria-label={label} title={label} aria-pressed={doorway.handle===id} disabled={disabled} onClick={()=>run(setHandle(input,id))}><Icon/></button>;})}</div>}
       </div></div>
       <div className={styles.tools} role="toolbar" aria-label="Add parts">{TOOLS.map(([id,label])=>{const Icon=PartIcon[id];return <button key={id} type="button" aria-label={`Add ${label.toLowerCase()}`} aria-pressed={active===id} disabled={disabled} onClick={()=>choose(id)}><Icon/><span>{label}</span></button>;})}</div></div>
       <div className={styles.notes}>
@@ -170,7 +200,12 @@ export function CabinetStudio({input,catalog,disabled,modes,onCommit,onAdvanced,
       </div>
       <div className={styles.chips} role="group" aria-label="Show">
         {hasBase&&chip('Base',base,()=>setBase(value=>!value))}
-        {hasDoors&&chip('Doors',doors,()=>{setDoors(value=>!value);if(!doors)finish();})}
+        {hasDoors?<div className={styles.toggle}>{chip('Doors',doors,()=>{setDoors(value=>!value);if(!doors)finish();})}
+          <button type="button" className={styles.expand} aria-label="Door settings" title="Door settings" aria-expanded={doorMenu} onClick={()=>setDoorMenu(value=>!value)}><ChevronUp size={15}/></button>
+          {doorMenu&&<div className={styles.popover} role="group" aria-label="Door settings">
+            <div><span>Doors per bay</span><Stepper label="Doors per bay" value={doorway.counts[0]} mixed={!same(doorway.counts)} min={0} max={2} disabled={disabled} onChange={count=>doorsIn(undefined,count)}/><small>{totalDoors} total</small></div>
+            {doors&&<div><label htmlFor="studio-door-opening">Open</label><input id="studio-door-opening" type="range" min={0} max={18} step={1} value={even?Math.round(level*18):0} aria-valuetext={reading} onChange={event=>setOpened(state=>openDoors(units,state,Number(event.target.value)/18))}/><output>{reading}</output></div>}
+          </div>}</div>:<button type="button" className={styles.chip} disabled={disabled} onClick={()=>doorsIn(undefined)}>Add doors</button>}
         {chip('Dimensions',dimensions,()=>setDimensions(value=>!value))}
         {chip('Labels',labels,()=>setLabels(value=>!value))}
         {chip('Real colours',realColors,()=>setRealColors(value=>!value))}
@@ -183,7 +218,7 @@ export function CabinetStudio({input,catalog,disabled,modes,onCommit,onAdvanced,
       </div>
     </div>
     {drawings&&<aside className={styles.side} aria-label="Drawings"><header><h2>Front view</h2>{hasDoors&&<div role="group" aria-label="Front view doors"><button type="button" aria-pressed={!frontDoors} onClick={()=>setFrontDoors(false)}>Inside</button><button type="button" aria-pressed={frontDoors} onClick={()=>setFrontDoors(true)}>With doors</button></div>}</header>
-      <StudioFront input={input} calculation={calculation} spaces={spaces} parts={byId} marks={marks} ghost={ghost} placing={active?TOOLS.find(([id])=>id===active)![1].toLowerCase():null} doors={frontDoors&&!active} onAim={pointAt} onPlace={place} onSelect={select} onHover={setHoverId}/></aside>}
+      <StudioFront input={input} calculation={calculation} spaces={spaces} parts={byId} marks={marks} ghost={ghost} placing={active?TOOLS.find(([id])=>id===active)![1].toLowerCase():null} doors={frontDoors&&!active} onAim={pointAt} onPlace={place} onSelect={select} onHover={setHoverId} onContext={context}/></aside>}
   </div>;
 }
 /** The bay an upright closes on its left side. */

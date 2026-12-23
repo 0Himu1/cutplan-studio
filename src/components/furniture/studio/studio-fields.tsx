@@ -34,5 +34,12 @@ export const PartIcon={
   shelf:()=><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" {...line}><path d="M4 3v18M20 3v18M4 9.5h16M4 15h16"/></svg>,
   rack:()=><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" {...line}><path d="M3 20h18v-3M5 13.5c2 0 3-1 3.6-2.6 1.2 2.3 3.4 3 6.4 3.3 2.5.3 4 1 4 3.3H5z"/></svg>,
   rail:()=><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" {...line}><path d="M3 5h18M12 5v2.5M12 7.5c-1 1-7 4.5-7 6h14c0-1.5-6-5-7-6zM7 13.5V20h10v-6.5"/></svg>,
+  hinged:()=><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" {...line}><path d="M6 21V3h12v18M4 21h16M6 3l7 3v18l-7-3M10.5 14v1.5"/></svg>,
+  sliding:()=><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" {...line}><path d="M3 3h18M3 21h18M4 3v18h9V3M11 6.5h9v11h-9M14.5 12h3.5M16.5 10.3l1.7 1.7-1.7 1.7"/></svg>,
+  knob:()=><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" {...line}><rect x="5" y="3" width="14" height="18" rx="1"/><circle cx="15" cy="12.5" r="1.7"/></svg>,
+  bar:()=><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" {...line}><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M15.5 8.5v7" strokeWidth={2.6}/></svg>,
+  profile:()=><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" {...line}><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M17.4 3.5v17" strokeWidth={2.6}/></svg>,
+  push:()=><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" {...line}><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 12h6.5M13 9.5l2.5 2.5-2.5 2.5"/></svg>,
+  none:()=><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" {...line}><rect x="5" y="3" width="14" height="18" rx="1"/></svg>,
   upright:()=><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" {...line}><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M11 3v18M13 3v18"/></svg>,
 };

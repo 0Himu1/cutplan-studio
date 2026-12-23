@@ -5,6 +5,7 @@ import {allocateHeight,equalWidths,fitNestedWidths} from './cabinet-allocation.t
 import {SHOE_RACK,cabinetCompartments,cabinetInterior,compartmentDefault,rackHeight,sectionDefault,sectionMinimumHeight,
   type CabinetCompartment,type CabinetSection,type SectionContents} from './compartments.ts';
 import {doorLeaves} from './door-frames.ts';
+import type {HandleType} from './purchased.ts';
 
 export type ToolKind='drawer'|'shelf'|'rack'|'rail'|'upright';
 export type Space={
@@ -480,6 +481,61 @@ export function setBayWidth(value:CabinetInput,path:string,widthMm:number):Actio
   if(bay.depth===0)input.compartmentMode='manual';
   return finish(asTree(value),input);
 }
+
+const swings=(comp:CabinetCompartment)=>!comp.doorKind||comp.doorKind==='hinged'||comp.doorKind==='sliding';
+/** Change the named main bays, or all of them, as one edit. */
+function eachBay(value:CabinetInput,paths:string[]|undefined,change:(comp:CabinetCompartment,index:number)=>string|void):ActionResult{
+  const input=asTree(value),comps=input.compartments!;
+  for(const [i,comp] of comps.entries()){
+    if(paths&&!paths.includes('layout/'+comp.id))continue;
+    const reason=change(comp,i);if(reason)return fail(comps.length>1?`Compartment ${i+1}: ${reason}`:reason,'layout/'+comp.id);
+  }
+  // The cabinet's own count only decides whether bays added later start with doors.
+  if(!comps.some(doorLeaves))input.doorCount=0;else if(!input.doorCount)input.doorCount=1;
+  return finish(asTree(value),input);
+}
+/** Doors per bay, 0 to 2. Without a count, bays that have no doors get the number that suits their width. */
+export function setDoorCount(value:CabinetInput,paths:string[]|undefined,count?:number):ActionResult{
+  if(count!==undefined&&(!Number.isInteger(count)||count<0||count>2))return fail('A bay can have 0, 1 or 2 doors. Add an upright for more.');
+  return eachBay(value,paths,comp=>{
+    if(count===undefined&&doorLeaves(comp))return;
+    const next=count??(comp.doorKind==='sliding'?2:!swings(comp)||comp.widthMm<=MAX_LEAF_MM?1:2);
+    if(next&&comp.doorKind==='sliding'&&next!==2)return 'sliding doors run in pairs. Choose hinged doors first.';
+    if(next>1&&!swings(comp))return 'a flap is one door. Change its opening in Advanced first.';
+    comp.doorCount=next;if(next&&comp.doorType==='none')delete comp.doorType;
+  });
+}
+/** Hinged or sliding for the bays that have doors. Flaps keep their own opening. */
+export function setDoorKind(value:CabinetInput,paths:string[]|undefined,kind:'hinged'|'sliding'):ActionResult{
+  const fits=(comp:CabinetCompartment)=>doorLeaves(comp)>0&&swings(comp);
+  if(!asTree(value).compartments!.some(comp=>(!paths||paths.includes('layout/'+comp.id))&&fits(comp)))return fail('There are no hinged or sliding doors to change here.');
+  return eachBay(value,paths,comp=>{
+    if(!fits(comp))return;
+    if(kind==='sliding'){comp.doorKind='sliding';comp.doorCount=2;}
+    // A narrow bay needed two leaves only to slide.
+    else if(comp.doorKind==='sliding'){delete comp.doorKind;comp.doorCount=comp.widthMm>MAX_LEAF_MM?2:1;}
+  });
+}
+/** Hinge side of single doors. */
+export function setHingeSide(value:CabinetInput,paths:string[],side:'left'|'right'):ActionResult{
+  return eachBay(value,paths,comp=>{if(doorLeaves(comp)!==1||(comp.doorKind&&comp.doorKind!=='hinged'))return 'only a single hinged door can change side.';comp.hingeSide=side;});
+}
+/** One handle for every door and drawer front in the cabinet. */
+export function setHandle(value:CabinetInput,handle:HandleType):ActionResult{
+  const input=asTree(value);for(const comp of input.compartments!)delete comp.handleType;
+  return finish(asTree(value),{...input,handleType:handle});
+}
+/** What the door and handle buttons show. Undefined means the bays differ. */
+export function doorSummary(value:CabinetInput){
+  const comps=asTree(value).compartments!,one=<T,>(values:T[])=>values.length&&values.every(v=>v===values[0])?values[0]:undefined;
+  return {
+    counts:comps.map(doorLeaves),
+    kind:one(comps.filter(comp=>doorLeaves(comp)&&swings(comp)).map(comp=>comp.doorKind??'hinged')),
+    handle:one(comps.map(comp=>comp.handleType??value.handleType??'none')),
+  };
+}
+/** The main bay a door belongs to. */
+export function bayOf(value:CabinetInput,path:string):CabinetCompartment|undefined{return findBay(asTree(value).compartments!,path)?.comp;}
 
 const autoLeaves=(input:CabinetInput)=>cabinetCompartments({...input,compartmentMode:'auto',compartments:undefined,doorCount:1}).map(comp=>comp.doorCount);
 /** Change the outside size. Automatic layouts add bays and door leaves by the calculator's rule; parts stay in place. */

@@ -262,7 +262,15 @@ The record behind each decision: the context, the options, the reasoning, the ev
 - **Kept different from the reel:** CutPlan places a board between racks and drawers, so clear heights differ. A door-frame strip still appears only where doors hinge on both sides of an upright.
 - **Phase 3 test result:** 293 of 293 unit tests pass. In the browser, 92 of 120 pass, including all 10 new click-editor tests. 27 of the 28 failures are the baseline ones. The other, `panel-visibility`, timed out once waiting for the classic 3D view to load with three browsers running; it passed in the previous full run and 6 of 6 times alone.
 - **Open:** `check:docs` fails on a checkout without the reference videos, because the study links to them. Next.js 16.4.2 has a published security advisory and needs an upgrade.
-- **Next:** the owner tries Phase 3 before Phase 4 (doors, opening and handles) starts. The migration still needs approval before it reaches the hosted database.
+- **Phase 4, doors and inspection:** the owner approved starting it after the Phase 3 checkpoint.
+  - `opening.ts` decides what can open. Right-click, or **Open** beside a selected part, opens one door or drawer. The door settings slider moves every door. Opening and hiding are preview only and never enter the design.
+  - A drawer behind doors opens them first, and stays in while a visible door in front of it is closed. A sliding pair opens as one unit.
+  - Door type, handles, doors per bay and hinge side are single undoable edits in `cabinet-actions.ts`. A handle choice applies to the whole cabinet and replaces handles set per bay.
+  - Right-click on any other part still opens the panel menu. Doors and drawers reach it through the **…** button.
+  - Fixed: board doors and drawers did not show their handles and hinges in the click editor.
+- **Phase 4 test result:** 301 of 301 unit tests pass. In the browser, 95 of 123 pass, including all 13 click-editor tests. 27 of the 28 failures are the baseline ones. The other, `door-finishes` in the classic editor, ran past its 30 second limit with three browsers running and passed 4 of 4 times alone.
+- **Different from the reel:** its door counter is a total for the wardrobe. CutPlan allows up to two doors per bay, so the counter is per bay and shows the total beside it. Flaps, door styles and per-bay handles stay in Advanced.
+- **Next:** Phase 5, live drawings and warnings. The migration still needs approval before it reaches the hosted database.
 
 ### Rule sources
 

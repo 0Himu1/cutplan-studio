@@ -361,3 +361,5 @@ The cabinet click editor uses its own paper, ink and red (`studio-*` tokens), sc
 - Measurements sit on the model and are typed in place. Every edit applies at once and is one undo step.
 - A refused edit changes nothing and says why.
 - The front view offers every space and part to the keyboard.
+- Dashed lines on a hinged door start at its hinges and meet at the side that opens.
+- Opening or hiding a front is a way of looking, so it is never saved and never an undo step.

@@ -17,6 +17,8 @@ const panels=async(page:Page)=>Number(await view(page).getAttribute('data-panels
 const design=(page:Page)=>page.evaluate(()=>{const key=Object.keys(localStorage).find(k=>k.startsWith('cutplan.editor.local.'))!;return JSON.parse(localStorage.getItem(key)!).input;});
 /** Click the 3D model just beside a gap's red label, which always sits inside that space. */
 async function clickSpace(page:Page,index:number){
+  // Labels take their place on the first frame after they appear.
+  await expect.poll(async()=>(await gaps(page).nth(index).boundingBox())?.x??0).toBeGreaterThan(100);
   const box=(await gaps(page).nth(index).boundingBox())!;await page.mouse.move(box.x-28,box.y+box.height/2);await expect(view(page)).toHaveAttribute('data-ghost',/ready|blocked/);await page.mouse.click(box.x-28,box.y+box.height/2);
 }
 const strip=(page:Page)=>page.getByRole('group',{name:/^Edit /});
@@ -41,6 +43,7 @@ test('racks and drawers are placed by clicking both bays, counted together and u
 
 test('a shelf gap is typed in place, extended to the next bay, and each shelf stays separate',async({page})=>{
   await open(page);await tool(page,'shelf').click();
+  await expect.poll(async()=>(await gaps(page).nth(1).boundingBox())?.x??0).toBeGreaterThan(100);
   const box=(await gaps(page).nth(1).boundingBox())!;await page.mouse.click(box.x-28,box.y-170);await page.keyboard.press('Escape');
   await expect(gaps(page)).toHaveCount(3);
   await gaps(page).nth(2).click();const input=page.getByLabel(/^Clear height.*\(mm\)$/);await input.fill('350');await input.press('Enter');
@@ -115,4 +118,57 @@ test('a new project saved before any edit keeps the size shown on screen',async(
   // Switching editors must not alter the design either.
   await page.getByRole('button',{name:'Classic editor'}).click();await expect(page.locator('.cad-size')).toHaveText('W 1200 · H 2200 · D 600');await expect(page.locator('.cad-save-state')).toHaveText('Saved');
   await page.getByRole('button',{name:'Try click editor'}).click();await expect(page.locator('.cad-save-state')).toHaveText('Saved');
+});
+
+const opened=async(page:Page)=>(await view(page).getAttribute('data-open'))!.split(' ').filter(Boolean);
+const button=(page:Page,name:string)=>page.getByRole('button',{name,exact:true});
+/** A point on the closed front, as fractions of the model's width and height, found from its size labels. */
+async function onFront(page:Page,x:number,y:number){
+  const box=(await view(page).boundingBox())!;await button(page,'Front').click();await page.waitForTimeout(400);
+  const wide=(await page.getByRole('button',{name:/^Cabinet width/}).boundingBox())!,high=(await page.getByRole('button',{name:/^Cabinet height/}).boundingBox())!;
+  const scale=2*(wide.y+wide.height/2-high.y-high.height/2)/(2200+140),midX=wide.x+wide.width/2,midY=high.y+high.height/2;
+  expect(midX).toBeGreaterThan(box.x);return {x:midX+(x-.5)*1800*scale,y:midY-(y-.5)*2200*scale};
+}
+
+test('right-click opens one door at a time and never changes the design or its parts',async({page})=>{
+  await open(page);const before=JSON.stringify(await design(page)),count=await panels(page),left=await onFront(page,.1,.3),right=await onFront(page,.9,.3);
+  await page.mouse.click(right.x,right.y,{button:'right'});await expect.poll(()=>opened(page)).toEqual([expect.stringMatching(/comp-2.*door-2=1\.00$/)]);
+  await page.mouse.click(left.x,left.y,{button:'right'});await expect.poll(async()=>(await opened(page)).filter(unit=>unit.endsWith('=1.00')).length).toBe(2);
+  await expect(page.getByRole('group',{name:'Cabinet context actions'})).toHaveCount(0);
+  await button(page,'3D').first().click();await mkdir(OUT,{recursive:true});await page.screenshot({path:`${OUT}/open-doors-light.png`});
+  // The slider moves every door; hiding them keeps them in the design.
+  await button(page,'Door settings').click();const slider=page.getByRole('slider',{name:'Open'});await expect(slider).toHaveAttribute('aria-valuetext','Mixed');
+  await slider.focus();await page.keyboard.press('End');await expect(slider).toHaveAttribute('aria-valuetext','90°');await expect.poll(async()=>(await opened(page)).length).toBe(4);
+  await page.keyboard.press('Home');await expect.poll(async()=>(await opened(page)).length).toBe(0);
+  await page.keyboard.press('Escape');
+  await page.getByRole('group',{name:'Show',exact:true}).getByRole('button',{name:'Doors',exact:true}).click();await expect(view(page)).toHaveAttribute('data-visible-doors','0');
+  expect(await panels(page)).toBe(count);expect(JSON.stringify(await design(page))).toBe(before);
+});
+
+test('a drawer opens from its strip without right-click, and waits for the doors in front of it',async({page})=>{
+  await open(page);await tool(page,'drawer').click();await clickSpace(page,0);await page.keyboard.press('Escape');const before=JSON.stringify(await design(page));
+  await strip(page).getByRole('button',{name:'Open Drawer'}).click();await expect.poll(()=>opened(page)).toEqual([expect.stringMatching(/drawer-1=1\.00$/)]);
+  const doors=page.getByRole('group',{name:'Show',exact:true}).getByRole('button',{name:'Doors',exact:true});
+  await doors.click();await expect.poll(async()=>(await opened(page)).length).toBe(0);
+  await strip(page).getByRole('button',{name:'Open Drawer'}).click();await expect.poll(async()=>(await opened(page)).filter(unit=>unit.endsWith('=1.00')).length).toBe(3);
+  await mkdir(OUT,{recursive:true});await page.screenshot({path:`${OUT}/open-drawer.png`});
+  await strip(page).getByRole('button',{name:'Close Drawer'}).click();await expect.poll(async()=>(await opened(page)).length).toBe(2);
+  expect(JSON.stringify(await design(page))).toBe(before);
+  // The older panel menu is still one click away.
+  await strip(page).getByRole('button',{name:'More actions for Drawer'}).click();await expect(page.getByRole('group',{name:'Cabinet context actions'})).toBeVisible();
+});
+
+test('door type, handles, count and hinge side are single edits with undo',async({page})=>{
+  await open(page,'dark');const start=JSON.stringify(await design(page));
+  await button(page,'Sliding doors').click();await expect(button(page,'Sliding doors')).toHaveAttribute('aria-pressed','true');expect((await design(page)).compartments.map((c:{doorKind?:string})=>c.doorKind)).toEqual(['sliding','sliding']);
+  await button(page,'Door settings').click();await page.getByRole('group',{name:'Doors per bay'}).getByRole('button',{name:/^Fewer/}).click();await expect(page.getByRole('alert').filter({hasText:'sliding doors run in pairs'})).toBeVisible();
+  await undo(page);expect(JSON.stringify(await design(page))).toBe(start);
+  await page.getByRole('group',{name:'Doors per bay'}).getByRole('button',{name:/^Fewer/}).click();await expect(view(page)).toHaveAttribute('data-visible-doors','2');
+  const bare=Number(await view(page).getAttribute('data-fittings'));await button(page,'Bar handles').click();await expect(button(page,'Bar handles')).toHaveAttribute('aria-pressed','true');await expect(view(page)).toHaveAttribute('data-fittings',String(bare+2));
+  await page.getByRole('button',{name:'With doors'}).click();await page.getByRole('button',{name:/^Select Door 1/}).click();
+  await strip(page).getByRole('button',{name:'Move hinges to the right'}).click();expect((await design(page)).compartments[0].hingeSide).toBe('right');
+  await mkdir(OUT,{recursive:true});await page.screenshot({path:`${OUT}/door-options-dark.png`});
+  // All doors can go, and come back in one click.
+  await page.getByRole('group',{name:'Doors per bay'}).getByRole('button',{name:/^Fewer/}).click();await expect(button(page,'Add doors')).toBeVisible();
+  await button(page,'Add doors').click();await expect(view(page)).toHaveAttribute('data-visible-doors','4');
 });
