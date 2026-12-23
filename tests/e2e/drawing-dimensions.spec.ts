@@ -1,11 +1,10 @@
 import {test,expect} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
+import {advanced,plainCabinet} from './cabinet-form';
 
 test('2D elevations follow global units and show construction-derived compartment and drawer section dimensions',async({page})=>{
- await page.goto('/projects/new?type=cabinet');
- await page.getByLabel('Project name',{exact:true}).fill('2D dimension review');
- await page.getByRole('button',{name:'Create draft',exact:true}).click();
- await page.getByRole('button',{name:'Dimensions',exact:true}).click();
+ await plainCabinet(page,'2D dimension review');
+ await advanced(page);
  await page.getByRole('button',{name:'Enable compartments',exact:true}).click();
  const section=page.locator('details[aria-label="Compartment 1"] > section[aria-label="Section 1"]');
  await section.getByLabel('Section type',{exact:true}).selectOption('drawer');
@@ -19,7 +18,7 @@ test('2D elevations follow global units and show construction-derived compartmen
  await expect(drawing).toHaveAttribute('data-measurement-unit','mm');
  await expect(drawing.locator('g[aria-label^="Drawer section"]')).toHaveAttribute('aria-label',/height 300 mm/);
  await expect(drawing.locator('g[aria-label^="Compartment 1 clear width"]')).toBeVisible();
- await page.getByRole('button',{name:'Dimensions',exact:true}).click();
+ await advanced(page);
  await page.getByLabel('Display units',{exact:true}).selectOption('in');
  await page.getByRole('button',{name:'Cancel',exact:true}).click();
  await expect(drawing).toHaveAttribute('data-measurement-unit','in');

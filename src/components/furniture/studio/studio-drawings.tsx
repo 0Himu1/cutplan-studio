@@ -12,7 +12,7 @@ import {LengthField} from './studio-fields';
 import {StudioFront} from './studio-front';
 import styles from './cabinet-studio.module.css';
 
-type Props=Omit<ComponentProps<typeof StudioFront>,'doors'>&{bays:Bay[];hasDoors:boolean;disabled:boolean;warnings:DesignWarning[];onCommit:(input:CabinetInput)=>void;onShow:(warning:DesignWarning)=>void;onFix:(warning:DesignWarning)=>void};
+type Props=Omit<ComponentProps<typeof StudioFront>,'doors'>&{bays:Bay[];hasDoors:boolean;disabled:boolean;warnings:DesignWarning[];onCommit:(input:CabinetInput)=>void;onShow:(warning:DesignWarning)=>void;onFix:(warning:DesignWarning)=>void;onClose:()=>void};
 
 type ViewProps=Omit<ComponentProps<typeof DrawingFrame>,'drawing'>&{input:CabinetInput;calculation:Calculation;at:number};
 function SectionFrame({input,calculation,contents,at,index,...frame}:ViewProps&{index:number;contents:ContentItem[]}){
@@ -23,7 +23,7 @@ function PlanFrame({input,calculation,at,...frame}:ViewProps){
 }
 
 /** Front, section, plan and warnings, always showing the current design. Cuts and plan height are saved with it. */
-export function StudioDrawings({bays,hasDoors,disabled,warnings,onCommit,onShow,onFix,...front}:Props){
+export function StudioDrawings({bays,hasDoors,disabled,warnings,onCommit,onShow,onFix,onClose,...front}:Props){
   const {input,calculation,marks,placing,parts,onSelect,onHover,onContext}=front,{unit}=useMeasurementUnit(),show=(mm:number)=>formatMeasurement(Math.round(mm*10)/10,unit);
   const [closed,setClosed]=useState(false),[chosen,setChosen]=useState(0),[drag,setDrag]=useState<{index:number;x:number}|null>(null),[adding,setAdding]=useState<number|null>(null);
   const saved=sectionCuts(input,bays);
@@ -54,6 +54,7 @@ export function StudioDrawings({bays,hasDoors,disabled,warnings,onCommit,onShow,
     </g>;};
   const located=warnings.filter(w=>w.target),general=warnings.filter(w=>!w.target);
   return <aside className={styles.side} aria-label="Drawings">
+    <header className={styles.sidehead}><h2>Drawings</h2><button type="button" onClick={onClose}>Back to 3D</button></header>
     <section className={styles.sheet} aria-label="Front"><header><h2>Front view</h2>{hasDoors&&<div role="group" aria-label="Front view doors"><button type="button" aria-pressed={!closed} onClick={()=>setClosed(false)}>Inside</button><button type="button" aria-pressed={closed} onClick={()=>setClosed(true)}>With doors</button></div>}</header>
       <StudioFront {...front} doors={closed&&!placing}/></section>
     <section className={styles.sheet} aria-label="Section"><header><h2>Section</h2><div role="group" aria-label="Section cuts">

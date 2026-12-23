@@ -13,7 +13,7 @@ import type {Ghost} from './studio-viewport';
 import styles from './cabinet-studio.module.css';
 
 type Props={input:CabinetInput;calculation:Calculation;contents:ContentItem[];spaces:Space[];parts:Map<string,Part>;marks:Marks;ghost:Ghost;placing:string|null;doors:boolean;markings:Marking[];
-  onAim:(aim:Aim)=>void;onPlace:(aim:Aim)=>void;onSelect:(id:string,additive:boolean)=>void;onHover:(id:string)=>void;onContext:(id:string,at:{x:number;y:number})=>void};
+  onAim:(aim:Aim)=>void;onPlace:(aim:Aim)=>void;/** byKeyboard moves focus on to the edit strip. */ onSelect:(id:string,additive:boolean,byKeyboard?:boolean)=>void;onHover:(id:string)=>void;onContext:(id:string,at:{x:number;y:number})=>void};
 
 /** Live front elevation. It shares its spaces and parts with the 3D view, and is the keyboard route to both. */
 export function StudioFront({input,calculation,contents,spaces,parts,marks,ghost,placing,doors,markings,onAim,onPlace,onSelect,onHover,onContext}:Props){
@@ -28,7 +28,7 @@ export function StudioFront({input,calculation,contents,spaces,parts,marks,ghost
       const part=parts.get(id),pick=!placing&&part&&part.kind!=='carcass',state={'data-selected':marks.selected.has(id)||undefined,'data-hover':marks.hover.has(id)||undefined};
       if(!pick)return state;
       const stop=stops.has(id)?{role:'button',tabIndex:0,'aria-label':`Select ${part.kind==='door'||part.kind==='rail'?names.get(id):`${part.label.toLowerCase()}: ${names.get(id)}`}`,'aria-pressed':marks.selected.has(id)}:{};
-      return {...state,...stop,'data-pick':true,onContextMenu:ownMenu(at=>onContext(id,at)),onClick:event=>onSelect(id,event.shiftKey||event.ctrlKey||event.metaKey),onPointerEnter:()=>onHover(id),onKeyDown:event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onSelect(id,event.shiftKey);}}};
+      return {...state,...stop,'data-pick':true,onContextMenu:ownMenu(at=>onContext(id,at)),onClick:event=>onSelect(id,event.shiftKey||event.ctrlKey||event.metaKey),onPointerEnter:()=>onHover(id),onKeyDown:event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onSelect(id,event.shiftKey,true);}}};
     }}>
     {frame=>{
       const box=(x:number,y:number,w:number,h:number)=>({x:frame.x(x),y:frame.y(y+h),width:Math.max(1,w*frame.scale),height:Math.max(1,h*frame.scale)});

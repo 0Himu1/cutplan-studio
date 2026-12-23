@@ -4,11 +4,13 @@ import {mkdir} from 'node:fs/promises';
 /** Rehearsals from docs/reference-study/cabinet-reel.md, in CutPlan's own measurements. */
 const OUT='artifacts/review/cabinet-studio';
 async function open(page:Page,theme:'light'|'dark'='light'){
-  await page.addInitScript(value=>{localStorage.setItem('cutplan.editor.layout','studio');if(!localStorage.getItem('theme'))localStorage.setItem('theme',value);},theme);
+  await page.addInitScript(value=>{if(!localStorage.getItem('theme'))localStorage.setItem('theme',value);},theme);
   await page.goto('/projects/new?type=cabinet');await page.getByLabel('Project name',{exact:true}).fill('Click build');await page.getByRole('button',{name:'Create draft',exact:true}).click();
   await expect(view(page)).toHaveAttribute('data-panels',/\d+/);
   const width=page.getByLabel('Width (mm)',{exact:true});await width.fill('1800');await width.press('Enter');
   await expect(page.locator('.cad-size')).toContainText('W 1800');
+  // The camera frames the new width on the next frame.
+  await expect(view(page)).toHaveAttribute('data-camera',/,900\.0,1080\.0,300\.0$/);
 }
 const view=(page:Page)=>page.getByTestId('studio-3d');
 const tool=(page:Page,name:string)=>page.getByRole('toolbar',{name:'Add parts'}).getByRole('button',{name:`Add ${name}`,exact:true});
@@ -110,14 +112,12 @@ test('losing and regaining the graphics context keeps the editor and its model',
 });
 
 test('a new project saved before any edit keeps the size shown on screen',async({page})=>{
-  await page.addInitScript(()=>localStorage.setItem('cutplan.editor.layout','studio'));
   await page.goto('/projects/new?type=cabinet');await page.getByLabel('Project name',{exact:true}).fill('Untouched');await page.getByRole('button',{name:'Create draft',exact:true}).click();
   await expect(view(page)).toHaveAttribute('data-panels',/\d+/);await expect(page.locator('.cad-size')).toHaveText('W 1200 · H 2200 · D 600');
   await page.getByRole('button',{name:'Save browser design'}).click();await expect(page.locator('.cad-save-state')).toHaveText('Saved');
   await page.reload();await expect(page.locator('.cad-size')).toHaveText('W 1200 · H 2200 · D 600');
-  // Switching editors must not alter the design either.
-  await page.getByRole('button',{name:'Classic editor'}).click();await expect(page.locator('.cad-size')).toHaveText('W 1200 · H 2200 · D 600');await expect(page.locator('.cad-save-state')).toHaveText('Saved');
-  await page.getByRole('button',{name:'Try click editor'}).click();await expect(page.locator('.cad-save-state')).toHaveText('Saved');
+  // Opening and cancelling Advanced must not alter the design either.
+  await page.getByRole('button',{name:'Advanced',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'Cancel'}).click();await expect(page.locator('.cad-save-state')).toHaveText('Saved');
 });
 
 const opened=async(page:Page)=>(await view(page).getAttribute('data-open'))!.split(' ').filter(Boolean);
@@ -168,7 +168,8 @@ test('door type, handles, count and hinge side are single edits with undo',async
   await page.getByRole('button',{name:'With doors'}).click();await page.getByRole('button',{name:/^Select Door 1/}).click();
   await strip(page).getByRole('button',{name:'Move hinges to the right'}).click();expect((await design(page)).compartments[0].hingeSide).toBe('right');
   await mkdir(OUT,{recursive:true});await page.screenshot({path:`${OUT}/door-options-dark.png`});
-  // All doors can go, and come back in one click.
+  // All doors can go, and come back in one click. Working on the model closed the settings.
+  await button(page,'Door settings').click();
   await page.getByRole('group',{name:'Doors per bay'}).getByRole('button',{name:/^Fewer/}).click();await expect(button(page,'Add doors')).toBeVisible();
   await button(page,'Add doors').click();await expect(view(page)).toHaveAttribute('data-visible-doors','4');
 });

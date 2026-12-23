@@ -1,13 +1,12 @@
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
+import {advanced,model,more,plainCabinet} from './cabinet-form';
 
 test('dining wall lighting and mixed door styles survive guest save and model export',async({page})=>{
  test.setTimeout(120000);
- await page.goto('/projects/new?type=cabinet');
- await page.getByLabel('Project name',{exact:true}).fill('Dining wall check');
  const button=(name:string)=>page.getByRole('button',{name,exact:true});
- await button('Create draft').click();
- await button('Dimensions').click();
+ await plainCabinet(page,'Dining wall check');
+ await advanced(page);
  await button('Browse templates').click();
  await page.getByRole('button',{name:/^Crockery wall with overhead cupboards/}).click();
  await page.locator('details[data-path="layout/bay-1"] > summary').click();
@@ -22,7 +21,7 @@ test('dining wall lighting and mixed door styles survive guest save and model ex
  await lights.click();
  await display.getByLabel('Section door style').selectOption('grooved');
  await button('Apply measurements').click();
- const view=page.locator('.cad-webgl');
+ const view=model(page);
  await expect(view).toHaveAttribute('data-lights','9');
  await expect(view).toHaveAttribute('data-glass-parts','2');
  await button('Save browser design').click();
@@ -30,7 +29,7 @@ test('dining wall lighting and mixed door styles survive guest save and model ex
  await page.reload();
  await expect(view).toHaveAttribute('data-lights','9');
  await expect(view).toHaveAttribute('data-glass-parts','2');
- await button('Export 3D model').click();
+ await more(page,'Export 3D model');
  const download=page.waitForEvent('download');
  await page.getByRole('button',{name:/glTF binary/}).click();
  const glb=await readFile(await (await download).path());

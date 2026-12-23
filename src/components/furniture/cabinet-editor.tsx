@@ -14,10 +14,11 @@ import {starterCabinet} from '@/lib/furniture/cabinet-actions';
 import type {CabinetInput as CabinetDesign} from '@/lib/furniture/cabinet';
 import {layoutPaths,panelTarget} from '@/lib/furniture/cabinet';
 import { materialAssignments,validateMaterials, type MaterialCatalog } from '@/lib/furniture/materials';
+import {UNIT_SHORT,formatMeasurement} from '@/lib/measurement';
 import Link from 'next/link';
-import { ArrowLeft, Box, Check, FileText, ImagePlus, Expand, DoorOpen, DoorClosed, PanelTop, Printer, Palette, Eye, FolderOpen, Layers, SwatchBook, MousePointer2, Redo2, Ruler, Save, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeft, Box, Check, Download, Ellipsis, FileText, ImagePlus, Expand, Hammer, ListChecks, Scissors, SlidersHorizontal, Terminal, DoorOpen, DoorClosed, PanelTop, Printer, Palette, Eye, FolderOpen, Layers, SwatchBook, MousePointer2, Redo2, Ruler, Save, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { EditorDialog } from './editor-dialog';
-import {ModelExportMenu} from './model-export-menu';
+import {ModelExportDialog,ModelExportMenu} from './model-export-menu';
 import {ViewGizmo,type GizmoAxes} from './view-gizmo';
 import { SheetPreview } from './sheet-preview';
 import { CabinetDrawing } from './cabinet-drawing';
@@ -33,8 +34,6 @@ const CabinetStudio=dynamic(()=>import('./studio/cabinet-studio').then(module=>m
 const DrawingSheetDialog=dynamic(()=>import('./studio/drawing-sheet-dialog').then(module=>module.DrawingSheetDialog),{ssr:false});
 const CabinetViewport=dynamic(()=>import('./cabinet-viewport').then(module=>module.CabinetViewport),{ssr:false});
 
-/** Temporary while the click editor is built: remembers which cabinet editor this browser uses. */
-const LAYOUT_KEY='cutplan.editor.layout';
 type SaveResult = { ok: true; version: number } | { ok: false; error: string };
 type Props = {
   commerce?:{projectId:string;revisionId?:string}; family?: SupportedFamily; projectName?: string; projectTools?: ReactNode;
@@ -86,7 +85,9 @@ export function CabinetEditor({ commerce, family='cabinet', projectName='Furnitu
   function dismissTask(input:CabinetInput){if(closingTask)return;setClosingTask(true);closeTimer.current=setTimeout(()=>{setTask(null);setDraft(null);setRaw(fields(input));setMessage('');setClosingTask(false);},window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:260);}
   function closeTask(){dismissTask(history.present);}
 
-  const [clickEditor,setClickEditor]=useState(false),[templates,setTemplates]=useState(false),[sheetOpen,setSheetOpen]=useState(false);
+  /** Cabinets are built by clicking the model. Every other family keeps the form-based workspace. */
+  const clickEditor=family==='cabinet';
+  const [templates,setTemplates]=useState(false),[sheetOpen,setSheetOpen]=useState(false),[more,setMore]=useState<{x:number;y:number}|null>(null),[exporting,setExporting]=useState<{x:number;y:number}|null>(null);
   const [baseVersion,setBaseVersion]=useState(version);
   const [savedKey,setSavedKey]=useState(initial?configurationKey(initial):'');
   const [ready,setReady]=useState(readOnly);
@@ -112,7 +113,8 @@ export function CabinetEditor({ commerce, family='cabinet', projectName='Furnitu
       if(recovered&&familyOf(recovered.input)!==family){setRecoveryRaw(stored);setRecoveryProblem('Recovery belongs to another furniture family. Download or reset it before editing.');}
       if(recovered&&familyOf(recovered.input)===family){opened=recovered.input;setHistory(initialHistory(recovered.input));setRaw(fields(recovered.input));setBaseVersion(configurationKey(recovered.input)===configurationKey(start)?version:recovered.baseVersion);}
     } catch {setStorageKey(`${recoveryKey}.${crypto.randomUUID()}`);setRecoveryProblem('Browser recovery is unavailable. Keep this page open and enable site storage before saving.');}
-    try{if(localStorage.getItem(LAYOUT_KEY)==='studio')openClickEditor(opened);}catch{/* storage unavailable: classic editor */}
+    // A cabinet that has never been saved or edited opens as an empty wardrobe, ready for its first click.
+    if(clickEditor&&!initial&&configurationKey(opened)===configurationKey(start)){const empty=starterCabinet(start as CabinetDesign);setHistory(initialHistory(empty));setRaw(fields(empty));}
     setReady(true);
     });
     return ()=>{active=false;};
@@ -136,19 +138,7 @@ export function CabinetEditor({ commerce, family='cabinet', projectName='Furnitu
   const dirty=configurationKey(current)!==savedKey;
   const locked=readOnly||disabled||working||!ready||recoveryRaw!==null||closingTask;
 
-  const studio=clickEditor&&family==='cabinet'&&mode==='3d'&&!webglUnavailable;
-  /** A project that has never been saved or edited opens as an empty wardrobe, ready for its first click. */
-  function openClickEditor(present:CabinetInput){
-    setClickEditor(true);
-    const untouched=!initial&&!readOnly&&family==='cabinet'&&configurationKey(present)===configurationKey(start),next=untouched?starterCabinet(start as CabinetDesign):present;
-    if(untouched)setHistory(initialHistory(next));
-    // Saving reads the form fields, so they must always describe the design on screen.
-    setRaw(fields(next));
-  }
-  function switchEditor(){
-    if(clickEditor)setClickEditor(false);else openClickEditor(history.present);
-    try{localStorage.setItem(LAYOUT_KEY,clickEditor?'classic':'studio');}catch{/* the choice lasts for this page only */}
-  }
+  const studio=clickEditor&&mode==='3d'&&!webglUnavailable;
   function commit(input:CabinetInput){
     const errors=calculateCabinet(input).blockingErrors;
     if(errors.length){setMessage(errors.map(error=>error.message).join(' '));return;}
@@ -189,6 +179,7 @@ export function CabinetEditor({ commerce, family='cabinet', projectName='Furnitu
   }
 
   const active=calculateCabinet(preview).panels.find(panel=>panel.panelId===selectedPanel);
+  const sheetDisabled=Boolean(task)||!ready||(readOnly&&!initial);
   const taskTitle=task==='finishings'?'Select Finishings':task==='assembly'?'Assembly documents':task==='commands'?'Editor commands':task==='photo'?'Photo suggestions':task==='quote'?'Quote and order':task==='dimensions'?'Edit dimensions':task==='construction'?'Construction':task==='materials'?'Panel materials':task==='panels'?'Select a panel':task==='cutlist'?'Current cut list':task==='recovery'?'Recovery and save status':'Project and history';
   function apply(){
     if(invalid)return;
@@ -203,55 +194,67 @@ export function CabinetEditor({ commerce, family='cabinet', projectName='Furnitu
   function zoom(direction:number){setDrawingZoom(value=>Math.max(.5,Math.min(3,value+direction*.15)));setCamera(previous=>({...previous,serial:previous.serial+1,zoom:direction}));}
   const modeSwitch=<div className="cad-mode" role="group" aria-label="Preview mode">{(['3d','2d','sheets'] as const).map(value=><button type="button" key={value} disabled={value==='3d'&&webglUnavailable} aria-pressed={mode===value} onClick={()=>{setMode(value);setCuttingSettingsOpen(false);}}>{value.toUpperCase()}</button>)}</div>;
   const rail=(label:string,Icon:typeof Box,action:()=>void,pressed=false)=><button className="cad-tool" type="button" aria-label={label} aria-pressed={pressed} onClick={action}><Icon size={18} aria-hidden="true"/><span className="cad-tool-tip" aria-hidden="true">{label}</span></button>;
-  return <section className="cad-workspace" aria-label={`${title} editor`} onKeyDown={keyboard} onContextMenu={event=>{if((event.target as HTMLElement).closest('dialog'))return;event.preventDefault();setContext({x:Math.min(event.clientX,window.innerWidth-230),y:Math.min(event.clientY,window.innerHeight-390)});}}>
-    <header className="cad-commandbar">
+  return <section className="cad-workspace" aria-label={`${title} editor`} onKeyDown={keyboard} onContextMenu={event=>{if((event.target as HTMLElement).closest('dialog,input,textarea,select'))return;event.preventDefault();setContext({x:Math.min(event.clientX,window.innerWidth-230),y:Math.min(event.clientY,window.innerHeight-390)});}}>
+    <header className={`cad-commandbar ${clickEditor?'cad-commandbar-touch':''}`}>
       <Link href="/projects" aria-label="All projects" title="All projects"><ArrowLeft size={18}/><span className="cad-brand">CutPlan <b>Studio</b></span></Link>
       <span className="cad-separator"/>
       <h1 title={projectName}>{projectName}</h1>
       <span className="cad-save-state"><Check size={14}/>{readOnly?'Read-only revision':dirty?'Unsaved changes':'Saved'}</span>
       <div className="cad-command-actions">
         <ThemeToggle/>
-        {family==='cabinet'&&<button type="button" className={clickEditor?undefined:'max-sm:hidden!'} disabled={Boolean(task)||!ready} aria-label={clickEditor?'Classic editor':'Try click editor'} title={clickEditor?'Classic editor':'Try click editor'} onClick={switchEditor}><MousePointer2 size={18}/><span className="max-xl:hidden">{clickEditor?'Classic editor':'Try click editor'}</span></button>}
         <button type="button" aria-label={`Undo ${title.toLowerCase()} change`} title="Undo" disabled={locked||Boolean(task)||!history.past.length} onClick={()=>travel('undo')}><Undo2 size={18}/><span>Undo</span></button>
         <button type="button" aria-label={`Redo ${title.toLowerCase()} change`} title="Redo" disabled={locked||Boolean(task)||!history.future.length} onClick={()=>travel('redo')}><Redo2 size={18}/><span>Redo</span></button>
         {!readOnly&&<button type="button" className="cad-primary" title={saveLabel} disabled={locked||Boolean(task)||(!dirty&&Boolean(initial))} onClick={()=>void save()}><Save size={17}/><span>{working?'Saving…':saveLabel}</span></button>}
-        {clickEditor&&family==='cabinet'&&<button type="button" aria-label="Drawing sheet" title="Drawing sheet (A3)" disabled={Boolean(task)||!ready||(readOnly&&!initial)} onClick={()=>setSheetOpen(true)}><Printer size={18}/><span className="max-xl:hidden">Drawing sheet</span></button>}
-        <button type="button" aria-label="Photo suggestions" title="Photo suggestions" onClick={()=>openTask('photo')}><ImagePlus size={19}/></button>
-        <ModelExportMenu input={preview} catalog={catalog} name={projectName} disabled={!ready||(readOnly&&!initial)}/>
-        <button type="button" aria-label="Quote and order" title="Quote and order" onClick={()=>openTask('quote')}><FileText size={19}/></button>
-        <button type="button" aria-label="Project and history" title="Project and history" onClick={()=>openTask('project')}><FolderOpen size={19}/></button>
+        {clickEditor?<>
+          <button type="button" className="max-sm:hidden!" aria-label="Drawing sheet" title="Drawing sheet (A3)" disabled={sheetDisabled} onClick={()=>setSheetOpen(true)}><Printer size={18}/><span>Drawing sheet</span></button>
+          <button type="button" aria-label="More actions" title="More actions" aria-haspopup="dialog" onClick={event=>{const box=event.currentTarget.getBoundingClientRect();setMore({x:Math.min(box.left,window.innerWidth-248),y:box.bottom+6});}}><Ellipsis size={19}/><span>More</span></button>
+        </>:<>
+          <button type="button" aria-label="Photo suggestions" title="Photo suggestions" onClick={()=>openTask('photo')}><ImagePlus size={19}/></button>
+          <ModelExportMenu input={preview} catalog={catalog} name={projectName} disabled={!ready||(readOnly&&!initial)}/>
+          <button type="button" aria-label="Quote and order" title="Quote and order" onClick={()=>openTask('quote')}><FileText size={19}/></button>
+          <button type="button" aria-label="Project and history" title="Project and history" onClick={()=>openTask('project')}><FolderOpen size={19}/></button>
+        </>}
       </div>
     </header>
     <div className="cad-stage">
       <div className={`cad-canvas cad-mode-${mode}`} onWheel={event=>{if(mode==='2d')setDrawingZoom(value=>Math.max(.5,Math.min(3,value+(event.deltaY<0?.1:-.1))));}} onClick={()=>setContext(null)} onKeyDown={event=>{if(event.key==='Escape')setContext(null);if(event.key==='ContextMenu'||(event.shiftKey&&event.key==='F10')){event.preventDefault();setContext({x:Math.min(240,window.innerWidth-230),y:150});}}} tabIndex={0} aria-label={`${title} canvas`}>
       {!studio&&<><nav className="cad-rail cad-left" aria-label="Model tools">
-        {rail('Dimensions',Ruler,()=>openTask('dimensions'),!closingTask&&(task==='dimensions'||(family==='cabinet'&&task==='construction')))}
+        {rail(clickEditor?'Advanced':'Dimensions',clickEditor?SlidersHorizontal:Ruler,()=>openTask('dimensions'),!closingTask&&(task==='dimensions'||(family==='cabinet'&&task==='construction')))}
         {family!=='cabinet'&&rail('Build',Box,()=>openTask('construction'),!closingTask&&task==='construction')}
         {rail('Materials',SwatchBook,()=>{setPanelMode(true);openTask('materials');},!closingTask&&task==='materials')}
         {rail('Select',MousePointer2,()=>{setPanelMode(false);setSelectedPanel('');},!panelMode)}
         {rail('Panels',Layers,()=>{setPanelMode(true);openTask('panels');},panelMode)}
         {active?.role==='door'&&rail('Select Finishings',Palette,()=>openTask('finishings'),!closingTask&&task==='finishings')}
       </nav>
-      <nav className="cad-rail cad-right" aria-label={`${title} tools`}>
+      {!clickEditor&&<nav className="cad-rail cad-right" aria-label={`${title} tools`}>
         {rail('Explode',Expand,()=>setExploded(value=>!value),exploded)}
         {calculation.panels.some(panel=>panel.role==='door')&&rail('Open doors',DoorOpen,()=>setDoorsOpen(value=>!value),doorsOpen)}
         {rail('Show dimensions',Ruler,()=>setShowDimensions(value=>!value),showDimensions)}
         {rail('X-ray',Eye,()=>setXray(value=>!value),xray)}
         {mode==='3d'&&calculation.panels.some(panel=>panel.role==='door')&&rail('Hide doors',DoorClosed,()=>{setHideDoors(value=>!value);if(!hideDoors&&calculation.panels.some(panel=>panel.panelId===selectedPanel&&panel.role==='door'))setSelectedPanel('');},hideDoors)}
         {mode==='3d'&&calculation.panels.some(panel=>panel.role==='back')&&rail('Hide back',PanelTop,()=>{setHideBack(value=>!value);if(!hideBack&&calculation.panels.some(panel=>panel.panelId===selectedPanel&&panel.role==='back'))setSelectedPanel('');},hideBack)}
-
-      </nav></>}
+      </nav>}</>}
         {webglUnavailable&&<p className="cad-texture-note" role="status">3D unavailable on this device. Measured 2D remains available.</p>}
         {!studio&&modeSwitch}
-        {!ready?<p className="cad-center" role="status">Loading cabinet editor…</p>:readOnly&&!initial?<p className="cad-center">This revision has no saved furniture dimensions.</p>:mode==='sheets'?<SheetPreview catalog={catalog} settingsOpen={cuttingSettingsOpen} onSettingsOpen={setCuttingSettingsOpen} jobKey={recoveryKey} input={preview} selected={selectedPanel} onSelect={setSelectedPanel}/>:studio?<CabinetStudio modes={modeSwitch} input={preview as CabinetDesign} catalog={catalog} disabled={locked||Boolean(task)} onCommit={commit} onPanel={setSelectedPanel} onContext={panelContext} onUnavailable={unavailable} onAdvanced={()=>openTask('dimensions')} onMaterials={()=>{setPanelMode(true);openTask('materials');}} onTemplates={()=>setTemplates(true)}/>:mode==='3d'?<CabinetViewport onPanelContext={panelContext} axes={gizmoAxes} input={preview} selected={selectedPanel} onSelect={selectPanel} highlight={layoutForm&&highlightPath?'cabinet/'+highlightPath+'/':''} catalog={catalog} embedded hideDoors={hideDoors} hideBack={hideBack} doorsOpen={doorsOpen} showDimensions={showDimensions} xray={xray} exploded={exploded} memory={cameraStore} cameraCommand={camera} onUnavailable={unavailable}/>:<CabinetDrawing input={preview} view={view} selected={selectedPanel} onSelect={setSelectedPanel} zoom={drawingZoom}/>}
+        {!ready?<p className="cad-center" role="status">Loading cabinet editor…</p>:readOnly&&!initial?<p className="cad-center">This revision has no saved furniture dimensions.</p>:mode==='sheets'?<SheetPreview catalog={catalog} settingsOpen={cuttingSettingsOpen} onSettingsOpen={setCuttingSettingsOpen} jobKey={recoveryKey} input={preview} selected={selectedPanel} onSelect={setSelectedPanel}/>:studio?<CabinetStudio colouring={task==='materials'||task==='finishings'} modes={modeSwitch} input={preview as CabinetDesign} catalog={catalog} disabled={locked||Boolean(task)} onCommit={commit} panel={selectedPanel} highlight={layoutForm&&highlightPath?'cabinet/'+highlightPath+'/':''} onPanel={selectPanel} onContext={panelContext} onUnavailable={unavailable} onAdvanced={()=>openTask('dimensions')} onMaterials={()=>{setPanelMode(true);openTask('materials');}} onTemplates={()=>setTemplates(true)}/>:mode==='3d'?<CabinetViewport onPanelContext={panelContext} axes={gizmoAxes} input={preview} selected={selectedPanel} onSelect={selectPanel} highlight={layoutForm&&highlightPath?'cabinet/'+highlightPath+'/':''} catalog={catalog} embedded hideDoors={hideDoors} hideBack={hideBack} doorsOpen={doorsOpen} showDimensions={showDimensions} xray={xray} exploded={exploded} memory={cameraStore} cameraCommand={camera} onUnavailable={unavailable}/>:<CabinetDrawing input={preview} view={view} selected={selectedPanel} onSelect={setSelectedPanel} zoom={drawingZoom}/>}
         {!studio&&<><div className="cad-selection pointer-events-none inline-flex min-h-11 items-center rounded-md px-3 text-xs">{panelMode?(active?.label??'Choose a panel'):title}</div>
         {mode!=='sheets'&&<ViewGizmo axes={gizmoAxes} view={mode==='2d'?view:camera.view} onView={orient}/>}
         <div className="cad-zoom"><button type="button" aria-label="Zoom out" onClick={()=>zoom(-1)}><ZoomOut size={18}/></button><button type="button" aria-label="Fit model" onClick={()=>{setDrawingZoom(1);setCamera(previous=>({...previous,serial:previous.serial+1,zoom:0}));}}><Expand size={18}/></button><button type="button" aria-label="Zoom in" onClick={()=>zoom(1)}><ZoomIn size={18}/></button></div></>}
       </div>
 
     </div>
-    <footer className="cad-status"><button type="button" onClick={()=>openTask('recovery')}>{message||recoveryProblem||(!readOnly&&baseVersion!==version?'Saved project changed — review recovery':readOnly?'Saved revision — read-only':dirty?'Design has unsaved changes.':'Design matches the saved project.')}</button><span>Proposed construction · {unit==='mm'?'mm':'inch/suta'}</span><span className="cad-size">W {current.widthMm} · H {current.heightMm} · D {current.depthMm}</span></footer>
+    <footer className="cad-status"><button type="button" onClick={()=>openTask('recovery')}>{message||recoveryProblem||(!readOnly&&baseVersion!==version?'Saved project changed — review recovery':readOnly?'Saved revision — read-only':dirty?'Design has unsaved changes.':'Design matches the saved project.')}</button><span>Proposed construction · {UNIT_SHORT[unit]}</span><span className="cad-size">W {current.widthMm} · H {current.heightMm} · D {current.depthMm}</span></footer>
     {context&&<EditorDialog anchor={context} title={active&&panelMode?active.label:`${title} actions`} onClose={()=>setContext(null)}><div className="cad-context" role="group" aria-label="Cabinet context actions">{active?.role==='door'&&<button type="button" onClick={()=>openTask('finishings')}>Select Finishings</button>}{(['dimensions','construction','materials','cutlist','commands','assembly'] as const).filter(value=>family!=='cabinet'||value!=='construction').map(value=><button type="button" key={value} onClick={()=>openTask(value)}>{value==='dimensions'?'Edit dimensions':value==='construction'?'Construction':value==='materials'?'Panel materials':value==='commands'?'Editor commands':value==='assembly'?'Assembly documents':'Cut list'}</button>)}</div></EditorDialog>}
+    {more&&<EditorDialog anchor={more} title="More actions" onClose={()=>setMore(null)}><div className="cad-context" role="group" aria-label="More cabinet actions">
+      {([
+        ['Drawing sheet',Printer,()=>setSheetOpen(true),'sm:hidden!',sheetDisabled],
+        ['Panels and cut list',ListChecks,()=>openTask('cutlist')],['Cutting sheets',Scissors,()=>setMode('sheets')],['Panel materials',SwatchBook,()=>{setPanelMode(true);openTask('materials');}],
+        ...calculation.panels.some(panel=>panel.role==='door')?[['Door finishes',Palette,()=>openTask('finishings')] as const]:[],
+        ['Photo suggestions',ImagePlus,()=>openTask('photo')],['Export 3D model',Download,()=>setExporting(more),'',!ready||(readOnly&&!initial)],['Quote and order',FileText,()=>openTask('quote')],
+        ['Assembly documents',Hammer,()=>openTask('assembly')],['Editor commands',Terminal,()=>openTask('commands')],['Project and history',FolderOpen,()=>openTask('project')],
+      ] as readonly (readonly [string,typeof Box,()=>void,string?,boolean?])[]).map(([label,Icon,action,className,off])=><button type="button" key={label} className={className} disabled={off} onClick={()=>{setMore(null);action();}}><Icon size={17} aria-hidden="true"/>{label}</button>)}
+    </div></EditorDialog>}
+    {exporting&&<ModelExportDialog anchor={exporting} input={preview} catalog={catalog} name={projectName} onClose={()=>setExporting(null)}/>}
     {sheetOpen&&<DrawingSheetDialog input={preview as CabinetDesign} name={projectName} disabled={locked} onCommit={commit} onTravel={travel} onClose={()=>setSheetOpen(false)}/>}
     {templates&&<TemplatePicker current={current as CabinetDesign} customised={history.past.length>0||Boolean(initial)} onPick={input=>{commit(input);setTemplates(false);}} onClose={()=>setTemplates(false)}/>}
     {task&&<EditorDialog docked closing={closingTask} title={taskTitle} onClose={closeTask}>
@@ -270,7 +273,7 @@ export function CabinetEditor({ commerce, family='cabinet', projectName='Furnitu
       </form>}
       {task==='finishings'&&<><DoorFinishPicker input={draft??current} selected={selectedPanel} onSelect={setSelectedPanel} onChange={input=>{setDraft(input);setRaw(fields(input));}} catalog={catalog} loading={catalogLoading} error={catalogError} retry={()=>{setCatalogLoading(true);setCatalogAttempt(value=>value+1);}} disabled={locked}/>{(invalid||message)&&<p role="alert" className="cad-error">{message||validation.blockingErrors[0]?.message}</p>}<div className="cad-dialog-actions"><button onClick={closeTask}>Cancel</button><button className="cad-primary" disabled={locked||invalid||catalogLoading||Boolean(catalogError)} onClick={apply}>Apply finishing</button></div></>}
       {task==='materials'&&<><MaterialsWorkspace family={family} input={draft??current} selected={selectedPanel} onSelect={setSelectedPanel} onChange={input=>{setDraft(input);setRaw(fields(input));}} catalog={catalog} loading={catalogLoading} error={catalogError} retry={()=>{setCatalogLoading(true);setCatalogAttempt(value=>value+1);}} disabled={locked}/>{(invalid||message)&&<p role="alert" className="cad-error">{message||validation.blockingErrors[0]?.message}</p>}<div className="cad-dialog-actions"><button onClick={closeTask}>Cancel</button><button className="cad-primary" disabled={locked||invalid} onClick={apply}>Apply materials</button></div></>}
-      {(task==='panels'||task==='cutlist')&&<><ul className="cad-panel-list">{calculation.panels.map(panel=><li key={panel.panelId}><button aria-pressed={selectedPanel===panel.panelId} onClick={()=>{setSelectedPanel(panel.panelId);setPanelMode(true);if(task==='panels')closeTask();}}><span>{panel.label}</span><small>{panel.widthMm} × {panel.heightMm} × {panel.thicknessMm} mm</small></button></li>)}</ul></>}
+      {(task==='panels'||task==='cutlist')&&<><ul className="cad-panel-list">{calculation.panels.map(panel=><li key={panel.panelId}><button aria-pressed={selectedPanel===panel.panelId} onClick={()=>{setSelectedPanel(panel.panelId);setPanelMode(true);if(task==='panels')closeTask();}}><span>{panel.label}</span><small>{formatMeasurement(panel.widthMm,unit)} × {formatMeasurement(panel.heightMm,unit)} × {panel.thicknessMm} mm</small></button></li>)}</ul></>}
       {task==='assembly'&&<AssemblyWorkflow input={current} disabled={!ready||disabled}/>}
       {task==='commands'&&<CommandWorkflow input={current} disabled={locked} onApply={input=>{commit(input);dismissTask(input);}}/>}
       {task==='photo'&&<PhotoWorkflow input={current} disabled={locked} onApply={input=>{if(familyOf(input)!==family)return;commit(input);dismissTask(input);}}/>}

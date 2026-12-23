@@ -7,11 +7,16 @@ async function create(page: Page, name: string, type = 'cabinet') {
   await page.getByLabel('Project name', { exact: true }).fill(name);
   await page.getByRole('button', { name: 'Create draft', exact: true }).click();
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-  await page.getByRole('button',{name:'Project and history',exact:true}).click();
+  await projectTools(page);
   await expect(page.getByText('Saved on this browser', { exact: true })).toBeVisible();
 }
 
-async function openProjectTools(page:Page){if(await page.locator('.cad-workspace').count()&&!await page.locator('.cad-dialog:modal').count())await page.getByRole('button',{name:'Project and history',exact:true}).click();}
+/** Cabinets keep these tools in the More menu; other furniture shows them in the header. */
+async function projectTools(page:Page){
+  await expect(page.locator('.cad-workspace')).toBeVisible();const more=page.getByRole('button',{name:'More actions',exact:true});if(await more.count())await more.click();
+  await page.getByRole('button',{name:'Project and history',exact:true}).click();
+}
+async function openProjectTools(page:Page){if(await page.locator('.cad-workspace').count()&&!await page.locator('.cad-dialog:modal').count())await projectTools(page);}
 
 test('create reopen rename refresh cancel delete and confirmed delete', async ({ page }) => {
   await create(page, 'Hallway shoe rack', 'shoe_rack');
@@ -127,7 +132,7 @@ test('another tab updates the list and stale rename cannot overwrite a newer nam
   await page.getByLabel('Project name', { exact: true }).fill('Old tab edit');
   const other = await context.newPage();
   await other.goto(page.url());
-  await other.getByRole('button',{name:'Project and history',exact:true}).click();
+  await projectTools(other);
   await other.getByRole('button', { name: 'Rename Shared browser draft', exact: true }).click();
   await other.getByLabel('Project name', { exact: true }).fill('Newer tab edit');
   await other.getByRole('button', { name: 'Save name' }).click();

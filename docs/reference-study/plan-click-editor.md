@@ -1,6 +1,6 @@
 # Click-based cabinet editor plan
 
-Approved by the owner on 23 December 2026. Based on the [wardrobe interaction study](cabinet-reel.md). Progress and decisions are in the [tracker](tracker.md).
+Approved by the owner on 23 December 2026. All phases, 0 to 8, are built on `feature/click-editor`. Based on the [wardrobe interaction study](cabinet-reel.md). Progress and decisions are in the [tracker](tracker.md).
 
 ## Context
 

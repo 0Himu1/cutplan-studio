@@ -13,9 +13,10 @@ const formats:{format:ModelFormat;label:string;note:string}[]=[
  {format:'glb',label:'glTF binary (.glb)',note:'Blender, 3ds Max, web viewers and AR.'},
 ];
 
-/** Header action that downloads the current furniture as a 3D model file. */
-export function ModelExportMenu({input,catalog,name,disabled=false}:{input:FurnitureInput;catalog:MaterialCatalog;name:string;disabled?:boolean}){
- const [anchor,setAnchor]=useState<{x:number;y:number}|null>(null),[working,setWorking]=useState<ModelFormat|null>(null),[message,setMessage]=useState('');
+type Props={input:FurnitureInput;catalog:MaterialCatalog;name:string};
+/** Downloads the current furniture as a picture or a 3D model file. */
+export function ModelExportDialog({input,catalog,name,anchor,onClose}:Props&{anchor:{x:number;y:number};onClose:()=>void}){
+ const [working,setWorking]=useState<ModelFormat|null>(null),[message,setMessage]=useState('');
  async function run(format:ModelFormat){
   setWorking(format);setMessage('');
   try{
@@ -26,13 +27,18 @@ export function ModelExportMenu({input,catalog,name,disabled=false}:{input:Furni
   }catch{setMessage('Export failed. Try again, or check your connection if finishes use textures.');}
   finally{setWorking(null);}
  }
+ return <EditorDialog anchor={anchor} title="Export 3D model" onClose={()=>{if(!working)onClose();}}>
+  <div className="cad-context" role="group" aria-label="3D model formats">
+   {formats.map(item=><button type="button" key={item.format} className="cad-export-format" disabled={Boolean(working)} onClick={()=>void run(item.format)}><span>{working===item.format?'Preparing…':item.label}</span><small>{item.note}</small></button>)}
+  </div>
+  <p className="cad-export-note" role="status">{message||'Exports the full model in millimetres with doors closed.'}</p>
+ </EditorDialog>;
+}
+/** Header action for the export dialog. */
+export function ModelExportMenu({disabled=false,...model}:Props&{disabled?:boolean}){
+ const [anchor,setAnchor]=useState<{x:number;y:number}|null>(null);
  return <>
-  <button type="button" aria-label="Export 3D model" title="Export 3D model" disabled={disabled} onClick={event=>{const box=event.currentTarget.getBoundingClientRect();setMessage('');setAnchor({x:Math.min(box.left,window.innerWidth-236),y:box.bottom+6});}}><Download size={19}/></button>
-  {anchor&&<EditorDialog anchor={anchor} title="Export 3D model" onClose={()=>{if(!working)setAnchor(null);}}>
-   <div className="cad-context" role="group" aria-label="3D model formats">
-    {formats.map(item=><button type="button" key={item.format} className="cad-export-format" disabled={Boolean(working)} onClick={()=>void run(item.format)}><span>{working===item.format?'Preparing…':item.label}</span><small>{item.note}</small></button>)}
-   </div>
-   <p className="cad-export-note" role="status">{message||'Exports the full model in millimetres with doors closed.'}</p>
-  </EditorDialog>}
+  <button type="button" aria-label="Export 3D model" title="Export 3D model" disabled={disabled} onClick={event=>{const box=event.currentTarget.getBoundingClientRect();setAnchor({x:Math.min(box.left,window.innerWidth-236),y:box.bottom+6});}}><Download size={19}/></button>
+  {anchor&&<ModelExportDialog {...model} anchor={anchor} onClose={()=>setAnchor(null)}/>}
  </>;
 }

@@ -1,5 +1,6 @@
 import {test,expect,type Page} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
+import {inspect,model,plainCabinet,swingDoors} from './cabinet-form';
 
 async function create(page:Page,family:string){await page.goto(`/projects/new?type=${family}`);await page.getByLabel('Project name',{exact:true}).fill(`${family} review`);await page.getByRole('button',{name:'Create draft',exact:true}).click();await expect(page.locator('.cad-webgl canvas')).toBeVisible();}
 const design=(page:Page)=>page.evaluate(()=>JSON.parse(localStorage.getItem('cutplan.guest-drafts.v1')!).projects[0].design);
@@ -12,11 +13,11 @@ test('shoe rack edits shelves, doors and skirting, saves canonical geometry and 
 });
 
 test('bookshelf adjustable shelves and bounded wall preview require fixing information',async({page})=>{
- await create(page,'bookshelf');await page.getByRole('button',{name:'Dimensions',exact:true}).click();await page.getByLabel('Height (mm)',{exact:true}).fill('900');await page.getByLabel('Depth (mm)',{exact:true}).fill('250');await page.getByRole('button',{name:'Apply measurements'}).click();
+ await create(page,'bookshelf');await page.getByRole('button',{name:'Dimensions',exact:true}).click();await page.getByRole('dialog').getByLabel('Height (mm)',{exact:true}).fill('900');await page.getByRole('dialog').getByLabel('Depth (mm)',{exact:true}).fill('250');await page.getByRole('button',{name:'Apply measurements'}).click();
  await page.getByRole('button',{name:'Build',exact:true}).click();await expect(page.getByLabel('Inset doors',{exact:true})).toHaveCount(0);
  await page.getByLabel('Mounting',{exact:true}).selectOption('wall');await expect(page.getByRole('button',{name:'Apply measurements'})).toBeDisabled();await page.getByLabel('Wall substrate',{exact:true}).selectOption('concrete');await page.getByLabel('Fixing requirements',{exact:true}).fill('Installer must approve anchors and design loads');await page.getByLabel('Shelf support',{exact:true}).selectOption('adjustable');await page.getByRole('button',{name:'Apply measurements'}).click();
  await page.getByRole('button',{name:'Save browser design',exact:true}).click();await expect(page.getByText('Design saved.',{exact:true})).toBeVisible();expect(await design(page)).toMatchObject({family:'bookshelf',mounting:'wall',shelfMode:'adjustable',doorCount:0,shelfSideClearanceMm:2});await page.reload();
- await page.getByRole('button',{name:'Dimensions',exact:true}).click();await page.getByLabel('Width (mm)',{exact:true}).fill('900');await expect(page.getByRole('dialog').getByRole('alert')).toContainText('span');await expect(page.getByRole('button',{name:'Apply measurements'})).toBeDisabled();await page.keyboard.press('Escape');
+ await page.getByRole('button',{name:'Dimensions',exact:true}).click();await page.getByRole('dialog').getByLabel('Width (mm)',{exact:true}).fill('900');await expect(page.getByRole('dialog').getByRole('alert')).toContainText('span');await expect(page.getByRole('button',{name:'Apply measurements'})).toBeDisabled();await page.keyboard.press('Escape');
 });
 
 test('explode/collapse and door motion animate without changing design; X-ray and panel labels render',async({page})=>{
@@ -53,9 +54,17 @@ test('new family materials retain their panel namespace and recalculate neighbor
  }
 });
 
-test('reduced motion reaches the same presentation endpoints without changing the saved model',async({page})=>{
- await page.emulateMedia({reducedMotion:'reduce'});await create(page,'cabinet');const host=page.locator('.cad-webgl');
+test('reduced motion reaches the same presentation endpoints in the shoe rack viewer',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});await create(page,'shoe_rack');const host=page.locator('.cad-webgl');
  await page.getByRole('button',{name:'Explode',exact:true}).click();await expect(host).toHaveAttribute('data-explode-progress','1.000');await page.getByRole('button',{name:'Explode',exact:true}).click();await expect(host).toHaveAttribute('data-explode-progress','0.000');
  await page.getByRole('button',{name:'Open doors',exact:true}).click();await expect(host).toHaveAttribute('data-door-progress','1.000');
  await page.getByRole('button',{name:'X-ray',exact:true}).click();await expect(host).toHaveAttribute('data-xray','true');await page.getByRole('button',{name:'X-ray',exact:true}).click();await expect(host).toHaveAttribute('data-xray','false');
+});
+
+test('reduced motion opens doors and takes the cabinet apart at once in the click editor',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});await plainCabinet(page,'Reduced motion');const host=model(page),stored=await page.evaluate(()=>localStorage.getItem('cutplan.guest-drafts.v1'));
+ await inspect(page,'Explode');await expect(host).toHaveAttribute('data-explode','1.000');await inspect(page,'Explode');await expect(host).toHaveAttribute('data-explode','0.000');
+ await swingDoors(page,true);await swingDoors(page,false);
+ await inspect(page,'X-ray');await expect(host).toHaveAttribute('data-xray','true');await inspect(page,'X-ray');await expect(host).toHaveAttribute('data-xray','false');
+ expect(await page.evaluate(()=>localStorage.getItem('cutplan.guest-drafts.v1'))).toBe(stored);
 });

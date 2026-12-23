@@ -258,7 +258,7 @@ The record behind each decision: the context, the options, the reasoning, the ev
   - `cabinet-actions.ts` holds every click edit. Each returns a complete valid design or a reason, and group edits change all parts or none.
   - Shoe racks are real boards in the cut list (`rack` on a shelf section). Contents and drawing layout are saved fields that never change parts; they have no controls yet.
   - `src/components/furniture/studio/` and `studio-scene.ts` are the new workspace. One 3D scene lives for the whole session, so the camera stays still while building.
-  - **Try click editor** in the editor header switches between the two editors and is remembered per browser. The classic editor remains the default until Phase 8.
+  - A **Try click editor** switch in the header compared the two editors until Phase 8 removed it.
 - **Kept different from the reel:** CutPlan places a board between racks and drawers, so clear heights differ. A door-frame strip still appears only where doors hinge on both sides of an upright.
 - **Phase 3 test result:** 293 of 293 unit tests pass. In the browser, 92 of 120 pass, including all 10 new click-editor tests. 27 of the 28 failures are the baseline ones. The other, `panel-visibility`, timed out once waiting for the classic 3D view to load with three browsers running; it passed in the previous full run and 6 of 6 times alone.
 - **Open:** `check:docs` fails on a checkout without the reference videos, because the study links to them. Next.js 16.4.2 has a published security advisory and needs an upgrade.
@@ -296,7 +296,21 @@ The record behind each decision: the context, the options, the reasoning, the ev
   - The title block says the design is proposed and not approved for manufacture.
 - **Phase 7 decisions:** the button is named "Drawing sheet" because "Sheets" already means cutting sheets. Sheet settings add one saved option, `drawings.isoSide`, to the migration that is still waiting for approval.
 - **Phase 7 test result:** 320 of 320 unit tests pass, with the sheet laid out for all 72 templates without overlaps. In the browser, 104 of 130 pass, including all 20 click-editor tests. The 26 failures are all baseline ones; one baseline failure passed this time. Printed and saved PDFs were each checked as one A3 page.
-- **Next:** Phase 8, finish and switch over. The migration still needs approval before it reaches the hosted database.
+- **Phase 8, finish and switch over:** the owner asked to start it on 23 December 2026.
+  - The click editor is now the only 3D screen for cabinets, and the switch is gone. Other furniture, Home and Kitchen are unchanged. The old form is still under **Advanced**.
+  - Materials, door finishes, panels and cut list, cutting sheets, quote, photo suggestions, model export, assembly documents, commands and history are in the header's **More** menu. **Inspect** holds X-ray with its overlap check, Explode and Back.
+  - Phone, tablet and landscape layouts, touch, full keyboard use, reduced motion, first-use tips, Help and a units picker are in place.
+- **Phase 8 fixes found by testing:**
+  - On a phone, tapping a size field opened the Cabinet actions menu over the screen, so nothing could be typed. The same handler blocked the Paste menu in text fields on desktop. Text fields now keep their own menu.
+  - Red numbers caught taps meant for the space behind them.
+  - Drawings hid the model when a window was made narrow.
+  - The footer showed "inch/suta" for every unit except millimetres.
+  - Focusing a control near the edge could scroll the fixed workspace by a pixel. It no longer scrolls.
+  - Right-clicking empty space in the 3D view opens the cabinet's own actions again.
+- **Phase 8 acceptance:** the reel's wardrobe is built from an empty cabinet with clicks and typed sizes, without Advanced, then saved, reloaded and downloaded as a one-page PDF. Its 52 boards were checked by hand and are asserted in `cabinet-everywhere.spec.ts`. At 2000 mm CutPlan starts with three bays, so the build removes one upright and presses **Equal bays**. That gives two 964 mm bays with four doors.
+- **Phase 8 tests:** older cabinet tests now work through the click editor and Advanced, with shared steps in `tests/e2e/cabinet-form.ts`.
+- **Phase 8 test result:** 320 of 320 unit tests pass. In the browser, 111 of 137 pass on a production build, including all 26 click-editor tests. The 26 failures are all baseline ones, mostly tests that look for an `Enable compartments` button or a project-type picker the app no longer has.
+- **Next:** the owner's decision on a pull request. The migration still needs approval before it reaches the hosted database, and Next.js 16.4.2 still needs its security upgrade.
 
 ### Rule sources
 

@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {advanced} from './cabinet-form';
 
 test('extension-added body attributes do not warn or break hydration across studio pages',async({page})=>{
  const hydrationErrors:string[]=[];
@@ -20,6 +21,6 @@ test('extension-added body attributes do not warn or break hydration across stud
  await page.getByLabel('Project name',{exact:true}).fill('Extension hydration review');
  await page.getByRole('button',{name:'Create draft',exact:true}).click();await expect(page.locator('.cad-workspace')).toBeVisible();
  await page.reload();await expect(page.locator('body')).toHaveAttribute('data-gr-ext-installed','');
- await page.getByRole('button',{name:'Dimensions',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();
+ await advanced(page);await expect(page.getByRole('dialog')).toBeVisible();
  expect(hydrationErrors).toEqual([]);
 });

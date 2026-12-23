@@ -1,17 +1,17 @@
 import {test,expect} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
+import {inspect,model,plainCabinet,swingDoors} from './cabinet-form';
 
 test('X-ray checks visible assembled solids and pauses markers during inspection animations',async({page})=>{
- await page.goto('/projects/new?type=cabinet');await page.getByLabel('Project name',{exact:true}).fill('Collision inspection');await page.getByRole('button',{name:'Create draft',exact:true}).click();
- const viewport=page.locator('.cad-webgl');await expect(viewport).toHaveAttribute('data-clash-regions','0');
+ await plainCabinet(page,'Collision inspection');
+ const viewport=model(page);await expect(viewport).toHaveAttribute('data-clash-regions','0');const marks=page.getByRole('status',{name:'Panel overlap check'});
  const stored=await page.evaluate(()=>localStorage.getItem('cutplan.guest-drafts.v1'));
- await page.getByRole('button',{name:'X-ray',exact:true}).click();await expect(viewport).toHaveAttribute('data-collision-overlay-visible','true');await expect(viewport).toHaveAttribute('data-unchecked-panels','0');
- await expect(page.getByRole('status',{name:'Panel collision check'})).toHaveText('Assembled view: no overlaps above 1 mm');
- await page.getByRole('button',{name:'Hide doors',exact:true}).click();await page.getByRole('button',{name:'Hide back',exact:true}).click();await expect(viewport).toHaveAttribute('data-clash-regions','0');
- await page.getByRole('button',{name:'Explode',exact:true}).click();await expect(viewport).toHaveAttribute('data-collision-overlay-visible','false');await expect(page.getByRole('status',{name:'Panel collision check'})).toContainText('collapse model');
- await page.getByRole('button',{name:'Explode',exact:true}).click();await expect(viewport).toHaveAttribute('data-collision-overlay-visible','true');
- await page.getByRole('button',{name:'Open doors',exact:true}).click();await expect(viewport).toHaveAttribute('data-collision-overlay-visible','false');await page.getByRole('button',{name:'Open doors',exact:true}).click();await expect(viewport).toHaveAttribute('data-collision-overlay-visible','true');
+ await inspect(page,'X-ray');await expect(viewport).toHaveAttribute('data-clash-marks','shown');await expect(marks).toContainText('No panels overlap by more than 1 mm.');await expect(marks).not.toContainText('could not be checked');
+ const doors=page.getByRole('group',{name:'Show',exact:true}).getByRole('button',{name:'Doors',exact:true});await doors.click();await inspect(page,'Back');await expect(viewport).toHaveAttribute('data-clash-regions','0');
+ await inspect(page,'Explode');await expect(viewport).toHaveAttribute('data-clash-marks','paused');await expect(marks).toContainText('put the cabinet together');
+ await inspect(page,'Explode');await expect(viewport).toHaveAttribute('data-clash-marks','shown');
+ await doors.click();await swingDoors(page,true);await expect(viewport).toHaveAttribute('data-clash-marks','paused');await swingDoors(page,false);await expect(viewport).toHaveAttribute('data-clash-marks','shown');
  await mkdir('artifacts/review/collisions',{recursive:true});await page.screenshot({path:'artifacts/review/collisions/xray-assembly.png'});
- await page.getByRole('button',{name:'X-ray',exact:true}).click();await expect(page.getByRole('status',{name:'Panel collision check'})).toHaveCount(0);await expect(viewport).toHaveAttribute('data-collision-overlay-visible','false');
+ await inspect(page,'X-ray');await expect(marks).toHaveCount(0);await expect(viewport).toHaveAttribute('data-clash-marks','paused');
  expect(await page.evaluate(()=>localStorage.getItem('cutplan.guest-drafts.v1'))).toBe(stored);
 });

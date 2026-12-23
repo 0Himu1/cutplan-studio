@@ -367,4 +367,11 @@ The cabinet click editor uses its own paper, ink and red (`studio-*` tokens), sc
 - The active section cut is red on the plan. Text and line weights stay the same size at every cabinet size, and a measurement too short for its text shows only its line.
 - The drawing sheet is always white paper with dark ink and red measurements, in both themes. Line weights are set in paper millimetres in `drawing-sheet.ts`, so screen, print and PDF match.
 - Example contents use a thinner, paler line than boards and are never red. They cannot be selected and never show a measurement.
-- A warning is a slim red line, the bay's name, the reason, then **Show** and a fix when one works. Under 1200 px the drawings stack; under 900 px the panel hides.
+- A warning is a slim red line, the bay's name, the reason, then **Show** and a fix when one works. Under 1200 px the drawings stack. On an upright tablet they sit below the model, and on a phone they open over it with **Back to 3D**.
+- Small screens keep sizes, part tools and the selected part's strip in view. The rest goes behind **Setup** and **View**. On a phone on its side, the strip sits at the left and the tools at the right.
+- The cabinet is always framed inside the space the controls leave free.
+- With a finger, every control reaches 44 px. Red numbers stay small and carry a larger touch area. While parts are being placed, a tap on a number goes to the space behind it.
+- Everything works from the keyboard, with the drawings open or closed. Focus moves into the strip when a part is chosen and returns when it closes.
+- Reduced motion shows open doors and the exploded view at once.
+- Two short tips appear on first use, once per browser. **Help** explains the rest.
+- Tools that are not about shape (materials, cut list, cutting sheets, quote, photo, model export, documents, history) are in the header's **More** menu.
