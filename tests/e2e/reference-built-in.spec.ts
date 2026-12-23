@@ -1,19 +1,18 @@
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
+import {advanced,model,more,plainCabinet} from './cabinet-form';
 
 test('edit a stepped wall, reopen the draft and render a finished PNG',async({page},info)=>{
  test.setTimeout(120000);
  const button=(name:string)=>page.getByRole('button',{name,exact:true});
- await page.goto('/projects/new?type=cabinet');
- await page.getByLabel('Project name',{exact:true}).fill('Curved dining wall');
- await button('Create draft').click();
- await button('Dimensions').click();
+ await plainCabinet(page,'Curved dining wall');
+ await advanced(page);
  await button('Browse templates').click();
  await expect(page.locator('.cad-template > img')).toHaveCount(72);
  await page.getByRole('combobox',{name:'Room'}).selectOption('drawing');
  await page.getByLabel('Find a template').fill('rounded end');
  await expect(page.locator('.cad-template')).toHaveCount(1);
- await button('Inside').click();
+ await page.getByRole('dialog',{name:'Cabinet templates'}).getByRole('button',{name:'Inside',exact:true}).click();
  await expect(page.locator('.cad-template > img')).toHaveAttribute('src',/dining-curved-inside.webp/);
  await button('Preview Dining wall with rounded end shelves').click();
  await expect(page.locator('.cad-template-detail img')).toHaveJSProperty('naturalWidth',480);
@@ -25,19 +24,19 @@ test('edit a stepped wall, reopen the draft and render a finished PNG',async({pa
  await page.getByLabel('Right width (mm)').fill('305');
  await button('Walnut & sage').click();
  await button('Apply measurements').click();
- const canvas=page.locator('.cad-webgl');
+ const canvas=model(page);
  await expect(canvas).toHaveAttribute('data-details',/^[1-9]/);
  await expect(canvas).toHaveAttribute('data-glass-parts','5');
  await button('Save browser design').click();
  await expect(page.getByText('Design saved.',{exact:true})).toBeVisible();
  await page.reload();
  await expect(canvas).toHaveAttribute('data-glass-parts','5');
- await button('Dimensions').click();
+ await advanced(page);
  await expect(page.getByLabel('Upper depth (mm)')).toHaveValue('310');
  await expect(page.getByLabel('Base height (mm)')).toHaveValue('850');
  await expect(page.getByLabel('Right width (mm)')).toHaveValue('305');
  await button('Apply measurements').click();
- await button('Export 3D model').click();
+ await more(page,'Export 3D model');
  const file=page.waitForEvent('download',{timeout:45000});
  await page.getByRole('button',{name:/Studio render/}).click();
  const png=await file;
@@ -52,10 +51,8 @@ test('edit a stepped wall, reopen the draft and render a finished PNG',async({pa
 test('legacy template gallery filters, previews and fits a narrow screen',async({page},info)=>{
  test.setTimeout(90000);
  const button=(name:string)=>page.getByRole('button',{name,exact:true});
- await page.goto('/projects/new?type=cabinet');
- await page.getByLabel('Project name',{exact:true}).fill('Template library');
- await button('Create draft').click();
- await button('Dimensions').click();
+ await plainCabinet(page,'Template library');
+ await advanced(page);
  await button('Browse templates').click();
  const library=page.getByRole('dialog',{name:'Cabinet templates'});
  await expect(library.locator('.cad-template img').first()).toHaveJSProperty('naturalWidth',480);

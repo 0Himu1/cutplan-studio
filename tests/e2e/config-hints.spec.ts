@@ -1,13 +1,14 @@
 import {test,expect,type Page} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
-async function open(page:Page){await page.goto('/projects/new?type=cabinet');await page.getByLabel('Project name',{exact:true}).fill('Tooltip review');await page.getByRole('button',{name:'Create draft',exact:true}).click();await page.getByRole('button',{name:'Dimensions',exact:true}).click();}
+import {advanced,plainCabinet} from './cabinet-form';
+async function open(page:Page){await plainCabinet(page,'Tooltip review');await advanced(page);}
 
 test('configuration hints work on hover, focus and Escape without closing the editor',async({page})=>{
  await open(page);const help=page.getByRole('button',{name:'Size and units',exact:true});
  await help.hover();await expect(page.getByRole('tooltip')).toContainText('Display units convert');
  await page.getByRole('tooltip').hover();await expect(page.getByRole('tooltip')).toBeVisible();
  await page.keyboard.press('Escape');await expect(page.getByRole('tooltip')).toHaveCount(0);await expect(page.getByRole('dialog',{name:'Edit dimensions',exact:true})).toBeVisible();
- await page.getByLabel('Width (mm)',{exact:true}).focus();await help.focus();await expect(page.getByRole('tooltip')).toContainText('Carcass dimensions');
+ await page.getByRole('dialog').getByLabel('Width (mm)',{exact:true}).focus();await help.focus();await expect(page.getByRole('tooltip')).toContainText('Carcass dimensions');
  const fits=await page.getByRole('tooltip').evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight;});expect(fits).toBe(true);
  await page.keyboard.press('Escape');await page.getByRole('button',{name:'Enable compartments',exact:true}).click();
  const comp=page.locator('details[aria-label="Compartment 1"]');
@@ -23,7 +24,7 @@ test('configuration hints work on hover, focus and Escape without closing the ed
 test('compact accented form and tap hints fit light and dark phone layouts',async({browser,baseURL})=>{
  const context=await browser.newContext({baseURL,viewport:{width:390,height:844},hasTouch:true,isMobile:true});const page=await context.newPage();
  await open(page);await page.getByRole('button',{name:'Size and units',exact:true}).tap();await expect(page.getByRole('tooltip')).toBeVisible();
- await page.getByLabel('Width (mm)',{exact:true}).tap();await expect(page.getByRole('tooltip')).toHaveCount(0);
+ await page.getByRole('dialog').getByLabel('Width (mm)',{exact:true}).tap();await expect(page.getByRole('tooltip')).toHaveCount(0);
  await page.getByRole('button',{name:'Enable compartments',exact:true}).tap();
  await mkdir('artifacts/review/config-hints',{recursive:true});
  for(const theme of ['light','dark']){

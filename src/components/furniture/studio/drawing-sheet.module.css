@@ -1,0 +1,36 @@
+/* Drawing sheet. The paper stays white in both themes; tokens match the click editor in DESIGN.md. */
+.dialog {
+  --paper:#f5f0ec; --card:#fffdfb; --ink:#24211f; --soft:#6a625b; --rule:#d3c9c0; --red:#c9261d; --desk:#b9b1aa;
+  position:fixed; inset:0; width:100vw; height:100dvh; max-width:none; max-height:none; margin:0; padding:0; border:0; background:var(--desk); color:var(--ink); font-size:13px;
+}
+.dialog[open] {display:grid; grid-template-rows:auto minmax(0,1fr) auto;}
+:global(.dark) .dialog {--paper:#14141f; --card:#1f1f33; --ink:#eceaf6; --soft:#a9a6c0; --rule:#3a3a58; --red:#ff8573; --desk:#0c0c14;}
+.bar {display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:10px 16px; border-bottom:1px solid var(--rule); background:var(--paper);}
+.bar h2 {font-size:15px; font-weight:650;}
+.facts {margin-right:auto; color:var(--soft); font-variant-numeric:tabular-nums;}
+.bar>div {display:flex; flex-wrap:wrap; gap:6px;}
+.dialog button {display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:36px; min-width:36px; padding:0 10px; border:1px solid var(--rule); border-radius:7px; background:var(--card); color:var(--ink); font-size:12.5px; font-weight:500; white-space:nowrap;}
+.dialog button:hover:not(:disabled) {border-color:var(--ink);}
+.dialog button:disabled {opacity:.45;}
+.dialog button:focus-visible {outline:2px solid var(--red); outline-offset:2px;}
+.dialog .primary {background:var(--red); border-color:var(--red); color:#fff; font-weight:600;}
+:global(.dark) .dialog .primary {color:#241012;}
+.chip i {width:14px; height:14px; border:1.5px solid currentColor; border-radius:4px;}
+.dialog .chip[aria-pressed=true] i {background:var(--red); border-color:var(--red); box-shadow:inset 0 0 0 2px var(--card);}
+.desk {overflow:auto; display:grid; padding:18px;}
+.page {display:block; margin:auto; width:calc(min(100vw - 52px,(100dvh - 146px)*1.4141)*var(--zoom)); height:auto; background:#fff; box-shadow:0 6px 34px #0005;}
+.page text,.printed text {font-family:inherit; font-variant-numeric:tabular-nums;}
+.view {cursor:move; outline:none; touch-action:none;}
+.view[aria-disabled=true] {cursor:default; touch-action:auto;}
+.outline {fill:transparent; stroke:none;}
+.view:hover:not([aria-disabled=true]) .outline,.view:focus-visible .outline,.view[data-moving] .outline {stroke:#c9261d; stroke-width:.35; stroke-dasharray:2 1.4;}
+.view:focus-visible .outline {stroke-width:.6;}
+.note {min-height:36px; padding:9px 16px; border-top:1px solid var(--rule); background:var(--paper); color:var(--soft); font-size:12.5px;}
+.print {display:none;}
+@media(max-width:900px) {.bar button {position:relative;}.bar span:not(.facts) {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);}}
+@media(pointer:coarse) {.dialog button {min-height:44px; min-width:44px;}}
+@media print {
+  .print {display:block; position:absolute; inset:0 auto auto 0; width:420mm; height:296.8mm; overflow:hidden; background:#fff;}
+  .printed {display:block; width:420mm; height:297mm; print-color-adjust:exact; -webkit-print-color-adjust:exact;}
+  :global(body):has(>.print)>:not(.print) {display:none!important;}
+}

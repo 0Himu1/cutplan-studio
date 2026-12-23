@@ -15,8 +15,7 @@ test('a cabinet template draft can be loaded into a Home kitchen without changin
   await page.goto('/projects/new?type=cabinet');
   await page.getByLabel('Project name', { exact: true }).fill('Kitchen library');
   await button('Create draft').click();
-  await button('Dimensions').click();
-  await button('Browse templates').click();
+  await button('Templates').click();
   await page
     .getByRole('dialog', { name: 'Cabinet templates' })
     .getByLabel('Room', { exact: true })

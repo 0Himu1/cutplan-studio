@@ -78,6 +78,11 @@ Each decision has an ID used across this file. Columns: what was decided, who de
 | D24 | Include the crown within the requested height. Use supplier shapes for trim, arches and curved shelves. | Codex implementation choice | Implemented |
 | D25 | Use framed board sides with purchased glass panes. Retain D16. | Codex implementation choice | Implemented |
 | D26 | Refresh the earlier templates and show images when choosing a design. | Owner | Implemented for all 72 templates |
+| D27 | Rebuild the cabinet editor around clicking parts into spaces, in phases on `feature/click-editor`. | Owner | Active |
+| D28 | Use the demo's layout and drawing look with CutPlan branding. Keep dark theme and a real-colour switch. | Owner | Active |
+| D29 | Cabinets and templates first. Other furniture, Home and Kitchen keep their screens. | Owner | Active |
+| D30 | Keep the existing form as a closed Advanced panel. | Owner | Active |
+| D31 | Commit each phase locally. Ask before a hosted migration, push, pull request or merge. | Owner approval of the plan | Active |
 
 ### Decision log
 
@@ -243,6 +248,71 @@ The record behind each decision: the context, the options, the reasoning, the ev
 - The 144 local WebP images come from the same geometry as the exported model. Inside views remove door leaves and attached fittings. Drawer-only examples extend the first drawer. Open shelves use a second angle. These are illustrative views, without a movement or service-clearance simulation.
 - Rebuild the images and contact sheet with `node scripts/render-cabinet-templates.mjs`. Individual template IDs can be passed to regenerate just those pairs. Images live in `public/cabinet-templates`. No reference photos or private studio renders are shipped to browsers.
 - The preview review exposed an XYZ rotation error in corner elevations. The corrected bounds now agree with the viewport. Elevation checks also account for legs, return rods, mirrors and face details.
+
+**D27–D31. Click-based editor.**
+- **Context:** the owner found the form slow to use and asked for the interaction shown in the [wardrobe study](cabinet-reel.md). The phases and tests are in the [approved plan](plan-click-editor.md).
+- **Finding, saving:** with all earlier migrations applied to a local test database, the save check rejected all 72 templates because it accepted only the original field names. `202612230001_cabinet_design_options.sql` accepts all 72 locally. The hosted database has not been checked or changed.
+- **Finding, 3D:** the viewport rebuilt its WebGL renderer on every edit, which is too slow for clicking parts into place.
+- **Browser baseline:** on unmodified `c645ecc`, 83 of 110 browser tests passed and 27 failed, mostly because they look for controls the current app no longer has (for example `Enable compartments`). New work is compared with that list.
+- **Built so far (Phases 0–3):**
+  - `cabinet-actions.ts` holds every click edit. Each returns a complete valid design or a reason, and group edits change all parts or none.
+  - Shoe racks are real boards in the cut list (`rack` on a shelf section). Contents and drawing layout are saved fields that never change parts; they have no controls yet.
+  - `src/components/furniture/studio/` and `studio-scene.ts` are the new workspace. One 3D scene lives for the whole session, so the camera stays still while building.
+  - A **Try click editor** switch in the header compared the two editors until Phase 8 removed it.
+- **Kept different from the reel:** CutPlan places a board between racks and drawers, so clear heights differ. A door-frame strip still appears only where doors hinge on both sides of an upright.
+- **Phase 3 test result:** 293 of 293 unit tests pass. In the browser, 92 of 120 pass, including all 10 new click-editor tests. 27 of the 28 failures are the baseline ones. The other, `panel-visibility`, timed out once waiting for the classic 3D view to load with three browsers running; it passed in the previous full run and 6 of 6 times alone.
+- **Open:** `check:docs` fails on a checkout without the reference videos, because the study links to them. Next.js 16.4.2 has a published security advisory and needs an upgrade.
+- **Phase 4, doors and inspection:** the owner approved starting it after the Phase 3 checkpoint.
+  - `opening.ts` decides what can open. Right-click, or **Open** beside a selected part, opens one door or drawer. The door settings slider moves every door. Opening and hiding are preview only and never enter the design.
+  - A drawer behind doors opens them first, and stays in while a visible door in front of it is closed. A sliding pair opens as one unit.
+  - Door type, handles, doors per bay and hinge side are single undoable edits in `cabinet-actions.ts`. A handle choice applies to the whole cabinet and replaces handles set per bay.
+  - Right-click on any other part still opens the panel menu. Doors and drawers reach it through the **…** button.
+  - Fixed: board doors and drawers did not show their handles and hinges in the click editor.
+- **Phase 4 test result:** 301 of 301 unit tests pass. In the browser, 95 of 123 pass, including all 13 click-editor tests. 27 of the 28 failures are the baseline ones. The other, `door-finishes` in the classic editor, ran past its 30 second limit with three browsers running and passed 4 of 4 times alone.
+- **Different from the reel:** its door counter is a total for the wardrobe. CutPlan allows up to two doors per bay, so the counter is per bay and shows the total beside it. Flaps, door styles and per-bay handles stay in Advanced.
+- **Phase 5, live drawings and warnings:** the owner asked to start it on 23 December 2026.
+  - `drawings.ts` slices the calculated boards into 2D lines in millimetres: front with or without doors, a section at any place across the width, and a plan at any height with door swings. Phase 7 will put the same lines on the sheet.
+  - The right panel shows the front, section and plan together and follows every edit. **+** beside Section places a new cut on the plan (up to six). Cuts drag, move with the arrow keys and can be removed. They are saved with the design, are undoable and never change a part.
+  - `design-warnings.ts` groups the calculator's own warnings by bay. **Show** selects the part. A fix button appears only when applying the fix clears that warning: add a divider, use side-mount slides, or use two doors. General advice sits under **General notes**.
+  - Bought-in pieces (arch, worktop, mirror, cornice, rounded shelves, legs) are drawn where they stand.
+  - Fixed: a pressed button lost its label while the pointer was over it.
+- **Phase 5 observations:** a cut stays inside a bay, because a slice along an upright shows one solid board. The first cut sits a third of the way into the first bay, since the middle falls in the gap between two doors. The long-span warning on the board between two sections has no fix button: an upright above that board does not support it.
+- **Phase 5 test result:** 310 of 310 unit tests pass, with the drawings checked on all 72 templates. In the browser, 99 of 126 pass, including all 16 click-editor tests. 26 of the 27 failures are baseline ones. The other, a `foundation` page check, hit a one-off Chrome screenshot error and passed 3 of 3 times alone.
+- **Phase 6, contents:** the owner asked to start it on 23 December 2026.
+  - `contents.ts` draws clothes, shoes, boxes, pillows, folded clothes, books and drawer organisers from the saved choice and the calculated boards. The 3D model, front and section use the same outlines.
+  - Buttons beside the selection offer only what that part can hold, work on several parts at once, and remove the contents when clicked again. Each click is one undo step. **Contents** in the lower row hides them without changing the design.
+  - Drawer contents move with the drawer when it opens.
+  - Contents never enter `calculateCabinet`, so the cut list, sheets, purchased items, warnings and G-code stay identical. Tests compare them.
+  - Fixed: the cutting-sheet workspace treated any design change as new boards, so moving a section cut would have cleared its settings, custom parts and finished ticks. It now ignores section cuts and contents (`partsKey`).
+- **Phase 6 observations:** contents belong to a shelf, rail, rack or drawer, so an open space standing on the cabinet floor cannot be dressed until it has a shelf or rail. The plan leaves contents out, as the reel does, to stay readable.
+- **Phase 6 test result:** 314 of 314 unit tests pass, with contents checked against every board on all 72 templates. In the browser, 101 of 128 pass, including all 18 click-editor tests, and the 27 failures are exactly the baseline ones. An earlier run caught the wider edit strip covering a height label; the strip now steps clear of measurements.
+- **Phase 7, drawing sheet:** the owner asked to start it on 23 December 2026.
+  - **Drawing sheet** in the click editor's header opens an A3 page with both fronts, every section, the plan, an isometric view and a title block.
+  - All views share one true scale. The layout picks the largest common scale that fits. The reel's 2000 × 2200 × 600 mm wardrobe comes out at 1:25, the same as in the reel.
+  - Views can be dragged or moved with the arrow keys, and stay inside the border. Each move is one undo step and is saved with the design. **Auto-arrange** puts everything back.
+  - **Turn isometric** shows the other side. L-shaped corner units start from their open side.
+  - `drawing-sheet.ts` produces one list of lines and text in paper millimetres. The screen, print and PDF all draw that list. `isometric.ts` hides covered edges by drawing nearer boards last.
+  - The PDF has vector lines and real text. A project name the built-in PDF fonts cannot write, such as Bangla, is added as an image.
+  - The title block says the design is proposed and not approved for manufacture.
+- **Phase 7 decisions:** the button is named "Drawing sheet" because "Sheets" already means cutting sheets. Sheet settings add one saved option, `drawings.isoSide`, to the migration that is still waiting for approval.
+- **Phase 7 test result:** 320 of 320 unit tests pass, with the sheet laid out for all 72 templates without overlaps. In the browser, 104 of 130 pass, including all 20 click-editor tests. The 26 failures are all baseline ones; one baseline failure passed this time. Printed and saved PDFs were each checked as one A3 page.
+- **Phase 8, finish and switch over:** the owner asked to start it on 23 December 2026.
+  - The click editor is now the only 3D screen for cabinets, and the switch is gone. Other furniture, Home and Kitchen are unchanged. The old form is still under **Advanced**.
+  - Materials, door finishes, panels and cut list, cutting sheets, quote, photo suggestions, model export, assembly documents, commands and history are in the header's **More** menu. **Inspect** holds X-ray with its overlap check, Explode and Back.
+  - Phone, tablet and landscape layouts, touch, full keyboard use, reduced motion, first-use tips, Help and a units picker are in place.
+- **Phase 8 fixes found by testing:**
+  - On a phone, tapping a size field opened the Cabinet actions menu over the screen, so nothing could be typed. The same handler blocked the Paste menu in text fields on desktop. Text fields now keep their own menu.
+  - Red numbers caught taps meant for the space behind them.
+  - Drawings hid the model when a window was made narrow.
+  - The footer showed "inch/suta" for every unit except millimetres.
+  - Focusing a control near the edge could scroll the fixed workspace by a pixel. It no longer scrolls.
+  - Right-clicking empty space in the 3D view opens the cabinet's own actions again.
+- **Phase 8 acceptance:** the reel's wardrobe is built from an empty cabinet with clicks and typed sizes, without Advanced, then saved, reloaded and downloaded as a one-page PDF. Its 52 boards were checked by hand and are asserted in `cabinet-everywhere.spec.ts`. At 2000 mm CutPlan starts with three bays, so the build removes one upright and presses **Equal bays**. That gives two 964 mm bays with four doors.
+- **Phase 8 tests:** older cabinet tests now work through the click editor and Advanced, with shared steps in `tests/e2e/cabinet-form.ts`.
+- **Phase 8 test result:** 320 of 320 unit tests pass. In the browser, 111 of 137 pass on a production build, including all 26 click-editor tests. The 26 failures are all baseline ones, mostly tests that look for an `Enable compartments` button or a project-type picker the app no longer has.
+- **Pull request:** [Build cabinets by clicking parts into place](https://github.com/0Himu1/cutplan-studio/pull/3), opened on 23 December 2026.
+- **Migration postponed by the owner (23 December 2026).** `202612230001_cabinet_design_options.sql` is not applied. The hosted CutPlan Studio project's address did not resolve that day, so the project may be paused, and the Supabase account connected to the session had no access to it. The owner says the project is still in their dashboard.
+- **Next:** restore the hosted project, sign in with the account that owns it, check its data and migration history, then apply only this migration. Do this before merging. Next.js 16.4.2 still needs its security upgrade.
 
 ### Rule sources
 

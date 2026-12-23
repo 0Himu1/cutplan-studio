@@ -1,7 +1,8 @@
 import {test,expect} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
+import {advanced,plainCabinet} from './cabinet-form';
 test('top-down compact sections leave manual space empty and save without inserting fillers',async({page})=>{
- await page.goto('/projects/new?type=cabinet');await page.getByLabel('Project name',{exact:true}).fill('Top-down cabinet');await page.getByRole('button',{name:'Create draft',exact:true}).click();await page.getByRole('button',{name:'Dimensions',exact:true}).click();await page.getByRole('button',{name:'Enable compartments',exact:true}).click();
+ await plainCabinet(page,'Top-down cabinet');await advanced(page);await page.getByRole('button',{name:'Enable compartments',exact:true}).click();
  const comp=page.locator('details[aria-label="Compartment 1"]'),rows=comp.locator(':scope > [data-section-id]');
  await rows.first().getByLabel('Section type',{exact:true}).selectOption('hanging');await rows.first().getByRole('switch',{name:'Automatic height',exact:true}).click();await rows.first().getByLabel('Section height (mm)',{exact:true}).fill('300');
  await expect(rows).toHaveCount(1);await expect(comp.getByRole('group',{name:'Height allocation',exact:true})).toContainText('Available empty space');await expect(comp.getByRole('group',{name:'Height allocation',exact:true}).locator('[data-space-tone="danger"]')).toContainText('864 mm');await expect(page.getByRole('button',{name:'Apply measurements',exact:true})).toBeEnabled();
@@ -12,6 +13,6 @@ test('top-down compact sections leave manual space empty and save without insert
  for(const [width,height] of [[1440,900],[390,844]]){await page.setViewportSize({width,height});await rows.first().scrollIntoViewIfNeeded();expect(await rows.first().evaluate(e=>e.getBoundingClientRect().height)).toBeLessThan(width>600?220:300);await page.screenshot({path:`artifacts/review/top-down-sections/form-${width}.png`});}
  await page.getByRole('button',{name:'Apply measurements',exact:true}).click();await page.getByRole('button',{name:'Save browser design',exact:true}).click();await expect(page.getByText('Design saved.',{exact:true})).toBeVisible();
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('cutplan.guest-drafts.v1')!).projects[0].cabinet);expect(saved.compartments[0].sections.map((s:{heightMm:number})=>s.heightMm)).toEqual([200,300]);
- await page.reload();await page.getByRole('button',{name:'Dimensions',exact:true}).click();await expect(rows.first().getByLabel('Section height (mm)',{exact:true})).toHaveValue('300');await expect(rows.last().getByLabel('Section height (mm)',{exact:true})).toHaveValue('200');await expect(rows).toHaveCount(2);
+ await page.reload();await advanced(page);await expect(rows.first().getByLabel('Section height (mm)',{exact:true})).toHaveValue('300');await expect(rows.last().getByLabel('Section height (mm)',{exact:true})).toHaveValue('200');await expect(rows).toHaveCount(2);
  await rows.last().getByRole('button',{name:'Remove section 2',exact:true}).click();await expect(rows).toHaveCount(1);await expect(rows.first().getByRole('switch',{name:'Automatic height',exact:true})).toHaveAttribute('aria-checked','false');await expect(comp.getByRole('group',{name:'Height allocation',exact:true})).toContainText('864 mm');
 });

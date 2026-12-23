@@ -1,6 +1,7 @@
 import {test,expect,type Page,type Locator} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
-async function create(page:Page){await page.goto('/projects/new?type=cabinet');await page.getByLabel('Project name',{exact:true}).fill('Reorder review');await page.getByRole('button',{name:'Create draft',exact:true}).click();await page.getByRole('button',{name:'Dimensions',exact:true}).click();await page.getByRole('button',{name:'Enable compartments',exact:true}).click();}
+import {advanced,plainCabinet} from './cabinet-form';
+async function create(page:Page){await plainCabinet(page,'Reorder review');await advanced(page);await page.getByRole('button',{name:'Enable compartments',exact:true}).click();}
 const rows=(comp:Locator)=>comp.locator(':scope > [data-section-id]');
 async function ids(comp:Locator){return rows(comp).evaluateAll(nodes=>nodes.map(node=>(node as HTMLElement).dataset.sectionId!));}
 async function drag(page:Page,comp:Locator,cancel=false){
@@ -15,13 +16,13 @@ test('mouse drag reorders complete sections, cancels cleanly and persists as one
  await create(page);let comp=page.locator('details[aria-label="Compartment 1"]');
  const first=rows(comp).first();await first.getByLabel('Section type',{exact:true}).selectOption('hanging');await first.getByRole('switch',{name:'Automatic height',exact:true}).click();await first.getByLabel('Section height (mm)',{exact:true}).fill('300');await comp.getByRole('button',{name:'Add section',exact:true}).click();await rows(comp).last().getByLabel('Section height (mm)',{exact:true}).fill('200');
  await page.getByRole('button',{name:'Apply measurements',exact:true}).click();await page.getByRole('button',{name:'Save browser design',exact:true}).click();await expect(page.getByText('Design saved.',{exact:true})).toBeVisible();
- await page.getByRole('button',{name:'Dimensions',exact:true}).click();comp=page.locator('details[aria-label="Compartment 1"]');const before=await ids(comp);
+ await advanced(page);comp=page.locator('details[aria-label="Compartment 1"]');const before=await ids(comp);
  await drag(page,comp,true);expect(await ids(comp)).toEqual(before);await expect(page.getByRole('dialog')).toBeVisible();
  await drag(page,comp);await expect.poll(()=>ids(comp)).toEqual([...before].reverse());
  await expect(rows(comp).last().locator(':scope > summary')).toHaveCount(0);await expect(rows(comp).last().getByLabel('Section height (mm)',{exact:true})).toHaveValue('300');await expect(rows(comp).last().getByLabel('Section type',{exact:true})).toHaveValue('hanging');
  await page.getByRole('button',{name:'Apply measurements',exact:true}).click();await page.getByRole('button',{name:'Undo cabinet change',exact:true}).click();await page.getByRole('button',{name:'Redo cabinet change',exact:true}).click();await page.getByRole('button',{name:'Save browser design',exact:true}).click();await expect(page.getByText('Design saved.',{exact:true})).toBeVisible();
  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('cutplan.guest-drafts.v1')!).projects[0].cabinet);expect(saved.compartments[0].sections.map((s:{id:string})=>s.id)).toEqual(before);expect(saved.compartments[0].sections[0].heightMm).toBe(300);
- await page.reload();await page.getByRole('button',{name:'Dimensions',exact:true}).click();expect(await ids(page.locator('details[aria-label="Compartment 1"]'))).toEqual([...before].reverse());
+ await page.reload();await advanced(page);expect(await ids(page.locator('details[aria-label="Compartment 1"]'))).toEqual([...before].reverse());
 });
 
 test('keyboard moves stay within their nested compartment and retain focus',async({page})=>{
