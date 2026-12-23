@@ -260,6 +260,8 @@ The record behind each decision: the context, the options, the reasoning, the ev
   - `src/components/furniture/studio/` and `studio-scene.ts` are the new workspace. One 3D scene lives for the whole session, so the camera stays still while building.
   - **Try click editor** in the editor header switches between the two editors and is remembered per browser. The classic editor remains the default until Phase 8.
 - **Kept different from the reel:** CutPlan places a board between racks and drawers, so clear heights differ. A door-frame strip still appears only where doors hinge on both sides of an upright.
+- **Phase 3 test result:** 293 of 293 unit tests pass. In the browser, 92 of 120 pass, including all 10 new click-editor tests. 27 of the 28 failures are the baseline ones. The other, `panel-visibility`, timed out once waiting for the classic 3D view to load with three browsers running; it passed in the previous full run and 6 of 6 times alone.
+- **Open:** `check:docs` fails on a checkout without the reference videos, because the study links to them. Next.js 16.4.2 has a published security advisory and needs an upgrade.
 - **Next:** the owner tries Phase 3 before Phase 4 (doors, opening and handles) starts. The migration still needs approval before it reaches the hosted database.
 
 ### Rule sources
