@@ -286,7 +286,17 @@ The record behind each decision: the context, the options, the reasoning, the ev
   - Fixed: the cutting-sheet workspace treated any design change as new boards, so moving a section cut would have cleared its settings, custom parts and finished ticks. It now ignores section cuts and contents (`partsKey`).
 - **Phase 6 observations:** contents belong to a shelf, rail, rack or drawer, so an open space standing on the cabinet floor cannot be dressed until it has a shelf or rail. The plan leaves contents out, as the reel does, to stay readable.
 - **Phase 6 test result:** 314 of 314 unit tests pass, with contents checked against every board on all 72 templates. In the browser, 101 of 128 pass, including all 18 click-editor tests, and the 27 failures are exactly the baseline ones. An earlier run caught the wider edit strip covering a height label; the strip now steps clear of measurements.
-- **Next:** Phase 7, the A3 drawing sheet. The migration still needs approval before it reaches the hosted database.
+- **Phase 7, drawing sheet:** the owner asked to start it on 23 December 2026.
+  - **Drawing sheet** in the click editor's header opens an A3 page with both fronts, every section, the plan, an isometric view and a title block.
+  - All views share one true scale. The layout picks the largest common scale that fits. The reel's 2000 × 2200 × 600 mm wardrobe comes out at 1:25, the same as in the reel.
+  - Views can be dragged or moved with the arrow keys, and stay inside the border. Each move is one undo step and is saved with the design. **Auto-arrange** puts everything back.
+  - **Turn isometric** shows the other side. L-shaped corner units start from their open side.
+  - `drawing-sheet.ts` produces one list of lines and text in paper millimetres. The screen, print and PDF all draw that list. `isometric.ts` hides covered edges by drawing nearer boards last.
+  - The PDF has vector lines and real text. A project name the built-in PDF fonts cannot write, such as Bangla, is added as an image.
+  - The title block says the design is proposed and not approved for manufacture.
+- **Phase 7 decisions:** the button is named "Drawing sheet" because "Sheets" already means cutting sheets. Sheet settings add one saved option, `drawings.isoSide`, to the migration that is still waiting for approval.
+- **Phase 7 test result:** 320 of 320 unit tests pass, with the sheet laid out for all 72 templates without overlaps. In the browser, 104 of 130 pass, including all 20 click-editor tests. The 26 failures are all baseline ones; one baseline failure passed this time. Printed and saved PDFs were each checked as one A3 page.
+- **Next:** Phase 8, finish and switch over. The migration still needs approval before it reaches the hosted database.
 
 ### Rule sources
 

@@ -187,7 +187,8 @@ begin
  -- Drawing layout: section-cut positions, plan height and moved sheet views. No effect on parts.
  if c ? 'drawings' then
   o:=c->'drawings';
-  if not public.cutplan_only_keys(o,array['cutsMm','planMm','sheet']) then return false; end if;
+  if not public.cutplan_only_keys(o,array['cutsMm','planMm','sheet','isoSide']) then return false; end if;
+  if o ? 'isoSide' and not public.cutplan_one_of(o->'isoSide',array['left','right']) then return false; end if;
   if o ? 'cutsMm' then
    if jsonb_typeof(o->'cutsMm')<>'array' then return false; end if;
    if jsonb_array_length(o->'cutsMm')>6 then return false; end if;

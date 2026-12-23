@@ -37,10 +37,10 @@ export const SHOE_RACK={frontMm:50,gapMm:150,front:[40,150],gap:[80,600],lipMm:1
 export const SECTION_CONTENTS=['clothes','shoes','boxes','pillows','folded','books','organiser'] as const;
 export type SectionContents=typeof SECTION_CONTENTS[number];
 /** Saved drawing layout: section cuts from the left, plan height, and moved sheet views (paper mm). No effect on parts. */
-export type DrawingLayout={cutsMm?:number[];planMm?:number;sheet?:Record<string,[number,number]>};
+export type DrawingLayout={cutsMm?:number[];planMm?:number;sheet?:Record<string,[number,number]>;isoSide?:'left'|'right'};
 export function validDrawingLayout(v:unknown):v is DrawingLayout{
  const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x),num=(x:unknown,min:number,max:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=min&&x<=max;
- return obj(v)&&Object.keys(v).every(k=>['cutsMm','planMm','sheet'].includes(k))
+ return obj(v)&&Object.keys(v).every(k=>['cutsMm','planMm','sheet','isoSide'].includes(k))&&(v.isoSide===undefined||v.isoSide==='left'||v.isoSide==='right')
   &&(v.cutsMm===undefined||(Array.isArray(v.cutsMm)&&v.cutsMm.length<=6&&v.cutsMm.every(x=>num(x,0,100000))))
   &&(v.planMm===undefined||num(v.planMm,0,100000))
   &&(v.sheet===undefined||(obj(v.sheet)&&Object.keys(v.sheet).length<=12&&Object.entries(v.sheet).every(([k,at])=>/^[a-z0-9-]{1,24}$/.test(k)&&Array.isArray(at)&&at.length===2&&at.every(x=>num(x,-2000,2000)))));

@@ -241,3 +241,34 @@ test('each part offers only the contents it can hold, and choosing one again rem
   await expect(strip(page).getByRole('group',{name:'Contents'}).getByRole('button')).toHaveCount(4);await expect(contents(page,'Clothes')).toHaveCount(0);
   await contents(page,'Pillows').click();await contents(page,'Boxes').click();await expect(contents(page,'Pillows')).toHaveAttribute('aria-pressed','false');await expect(contents(page,'Boxes')).toHaveAttribute('aria-pressed','true');
 });
+
+const paper=(page:Page)=>page.getByRole('dialog',{name:'Drawing sheet'});
+const placed=(page:Page,id:string)=>paper(page).locator(`[data-view="${id}"]`);
+async function openSheet(page:Page){await page.getByRole('button',{name:'Drawing sheet',exact:true}).click();await expect(paper(page).getByRole('group',{name:/^A3 drawing sheet/})).toBeVisible();}
+
+test('the drawing sheet lays out six true-scale views that can be dragged, nudged, undone and auto-arranged',async({page})=>{
+  await open(page);await tool(page,'rail').click();await clickSpace(page,0);await clickSpace(page,1);await contents(page,'Clothes').click();await page.keyboard.press('Escape');
+  const parts=await panels(page);await openSheet(page);
+  for(const id of ['front-doors','front','section-a','plan','isometric'])await expect(placed(page,id)).toBeVisible();
+  await expect(paper(page).locator('[data-title]')).toContainText('Click build');await expect(paper(page).locator('[data-title]')).toContainText('2 rails');
+  await mkdir(OUT,{recursive:true});await page.screenshot({path:`${OUT}/drawing-sheet.png`});
+  const iso=placed(page,'isometric'),before=(await iso.boundingBox())!,auto=await iso.getAttribute('transform');
+  await page.mouse.move(before.x+before.width/2,before.y+before.height/2);await page.mouse.down();await page.mouse.move(before.x+before.width/2-90,before.y+before.height/2+20,{steps:6});await expect(iso).toHaveAttribute('data-moving','true');await page.mouse.up();
+  const after=(await iso.boundingBox())!;expect(Math.abs(after.x-before.x+90)).toBeLessThan(6);expect((await design(page)).drawings.sheet.isometric).toHaveLength(2);
+  const dragged=await iso.getAttribute('transform');await iso.focus();await page.keyboard.press('ArrowRight');await expect(iso).not.toHaveAttribute('transform',dragged!);
+  await page.keyboard.press('Control+z');await expect(iso).toHaveAttribute('transform',dragged!);
+  await paper(page).getByRole('button',{name:'Turn isometric'}).click();expect((await design(page)).drawings.isoSide).toBe('right');
+  await paper(page).getByRole('button',{name:'Auto-arrange'}).click();await expect(iso).toHaveAttribute('transform',auto!);await expect(paper(page).getByRole('button',{name:'Auto-arrange'})).toBeDisabled();
+  await page.keyboard.press('Escape');await expect(paper(page)).toHaveCount(0);await expect(page.getByRole('button',{name:'Drawing sheet',exact:true})).toBeFocused();expect(await panels(page)).toBe(parts);
+});
+
+test('the drawing sheet prints on one A3 page and downloads as a vector PDF',async({page})=>{
+  await open(page);await openSheet(page);
+  const {PDFDocument}=await import('pdf-lib'),a3=async(bytes:Uint8Array)=>{const pdf=await PDFDocument.load(bytes);expect(pdf.getPageCount()).toBe(1);const {width,height}=pdf.getPage(0).getSize();expect(Math.abs(width/72*25.4-420)).toBeLessThan(1);expect(Math.abs(height/72*25.4-297)).toBeLessThan(1);};
+  await mkdir(OUT,{recursive:true});const printed=await page.pdf({preferCSSPageSize:true,printBackground:true,path:`${OUT}/drawing-sheet-print.pdf`});await a3(printed);
+  await page.evaluate(()=>{(window as unknown as {printed:number}).printed=0;window.print=()=>{(window as unknown as {printed:number}).printed++;};});
+  await paper(page).getByRole('button',{name:'Print'}).click();expect(await page.evaluate(()=>(window as unknown as {printed:number}).printed)).toBe(1);
+  const [file]=await Promise.all([page.waitForEvent('download'),paper(page).getByRole('button',{name:'Save PDF'}).click()]);expect(file.suggestedFilename()).toBe('click-build-drawing-sheet.pdf');
+  await file.saveAs(`${OUT}/drawing-sheet.pdf`);const {readFile}=await import('node:fs/promises'),bytes=await readFile(`${OUT}/drawing-sheet.pdf`);await a3(bytes);expect(bytes.includes('/Subtype /Image')).toBe(false);
+  await expect(paper(page).getByRole('status')).toContainText('Downloaded');
+});

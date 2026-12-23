@@ -3,6 +3,7 @@
 import type {Calculation,CabinetInput,Panel} from './cabinet.ts';
 import {calculateCabinet} from './cabinet.ts';
 import {asTree} from './cabinet-actions.ts';
+import type {DrawingLayout} from './compartments.ts';
 import {archOutline,roundedOutline} from './detail-profiles.ts';
 import {contentFront,contentSide,contentsAtCut,type ContentItem} from './contents.ts';
 import {panelBounds} from './editor.ts';
@@ -10,8 +11,8 @@ import {panelContour} from './panel-contour.ts';
 import {panelPresentation} from './presentation.ts';
 
 export type Point=[number,number];
-/** content: example clothes, boxes and so on, never a part. bought: worktops, arches, mirrors, legs and other bought-in pieces. cut: sliced by the view. face: seen face-on. beyond: seen past the slice. dash: swing or pull direction. ground: floor line. */
-export type LineKind='cut'|'face'|'beyond'|'dash'|'ground'|'rod'|'bought'|'content';
+/** content: example clothes, boxes and so on, never a part. bought: worktops, arches, mirrors, legs and other bought-in pieces. cut: sliced by the view. face: seen face-on. beyond: seen past the slice. dash: swing or pull direction. ground: floor line. blank and edge: a face and its outline drawn apart, in the isometric. */
+export type LineKind='cut'|'face'|'beyond'|'dash'|'ground'|'rod'|'bought'|'content'|'blank'|'edge';
 export type Shape={id:string;kind:LineKind;points:Point[];closed:boolean;panelId?:string;glass?:boolean};
 /** Measuring line. top and right are rows outside the drawing; in sits at `at` inside it. */
 export type Dimension={id:string;axis:'x'|'y';from:number;to:number;side:'top'|'right'|'in';row:number;at?:number};
@@ -20,14 +21,14 @@ export type Bay={id:string;label:string;x:number;widthMm:number};
 
 const EPS=.01,DRAWN_GAP_MM=20;
 export const PLAN_HEIGHT_MM=900,MAX_CUTS=6;
-type Vec3=[number,number,number];
+export type Vec3=[number,number,number];
 
 /** Rows of the panel's rotation: world = position + rows · local (three.js intrinsic XYZ order). */
-function rotation(panel:Panel):[Vec3,Vec3,Vec3]{
+export function rotation(panel:Panel):[Vec3,Vec3,Vec3]{
   const [x,y,z]=panel.pose.rotationRad,cx=Math.cos(x),sx=Math.sin(x),cy=Math.cos(y),sy=Math.sin(y),cz=Math.cos(z),sz=Math.sin(z);
   return [[cy*cz,-cy*sz,sy],[cx*sz+sx*sy*cz,cx*cz-sx*sy*sz,-sx*cy],[sx*sz-cx*sy*cz,sx*cz+cx*sy*sz,cx*cy]];
 }
-const world=(panel:Panel,rows:[Vec3,Vec3,Vec3],[x,y,z]:Vec3):Vec3=>rows.map((row,i)=>panel.pose.positionMm[i]+row[0]*x+row[1]*y+row[2]*z) as Vec3;
+export const world=(panel:Panel,rows:[Vec3,Vec3,Vec3],[x,y,z]:Vec3):Vec3=>rows.map((row,i)=>panel.pose.positionMm[i]+row[0]*x+row[1]*y+row[2]*z) as Vec3;
 
 /** Where a board is sliced by the plane world[axis]=at. Notches are kept. */
 export function slicePanel(panel:Panel,axis:0|1,at:number):Vec3[][]{
@@ -54,9 +55,9 @@ export function slicePanel(panel:Panel,axis:0|1,at:number):Vec3[][]{
   return [hits.sort((a,b)=>Math.atan2(a[v]-mv,a[u]-mu)-Math.atan2(b[v]-mv,b[u]-mu))];
 }
 
-const boards=(calculation:Calculation)=>[...calculation.panels,...calculation.glassParts??[]];
+export const boards=(calculation:Calculation)=>[...calculation.panels,...calculation.glassParts??[]];
 const rectangle=(x0:number,y0:number,x1:number,y1:number):Point[]=>[[x0,y0],[x1,y0],[x1,y1],[x0,y1]];
-function finished(id:string,title:string,shapes:Shape[],dimensions:Dimension[]):Drawing{
+export function finished(id:string,title:string,shapes:Shape[],dimensions:Dimension[]):Drawing{
   const points=shapes.filter(s=>s.kind!=='ground').flatMap(s=>s.points),pick=(axis:0|1,f:(...v:number[])=>number)=>points.length?points.reduce((m,p)=>f(m,p[axis]),points[0][axis]):0;
   return {id,title,shapes,dimensions,min:[pick(0,Math.min),pick(1,Math.min)],max:[pick(0,Math.max),pick(1,Math.max)]};
 }
@@ -97,7 +98,7 @@ export function heightChain(input:CabinetInput,calculation:Calculation,x:number)
   return chain;
 }
 /** Bought-in pieces with a real place and size: worktop, lining, arch, rounded shelves, cornice and legs. */
-function boughtIn(calculation:Calculation):{id:string;shape?:string;min:Vec3;max:Vec3}[]{
+export function boughtIn(calculation:Calculation):{id:string;shape?:string;min:Vec3;max:Vec3}[]{
   const out:{id:string;shape?:string;min:Vec3;max:Vec3}[]=[];
   for(const item of calculation.purchased??[]){
     if(!item.positionMm)continue;
@@ -202,7 +203,9 @@ export function planDrawing(input:CabinetInput,calculation:Calculation,height:nu
   ]);
 }
 
-/** Save cut positions and plan height with the design. Parts are never affected. */
-export function withDrawings(input:CabinetInput,patch:{cutsMm?:number[];planMm?:number}):CabinetInput{
-  return {...input,drawings:{...input.drawings,...patch}};
+/** Save cut positions, plan height and sheet views with the design. Undefined returns a setting to automatic. Parts are never affected. */
+export function withDrawings(input:CabinetInput,patch:DrawingLayout):CabinetInput{
+  const drawings={...input.drawings,...patch};
+  for(const key of Object.keys(drawings) as (keyof DrawingLayout)[])if(drawings[key]===undefined)delete drawings[key];
+  return {...input,drawings};
 }

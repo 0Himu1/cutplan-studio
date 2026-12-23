@@ -15,7 +15,7 @@ import type {CabinetInput as CabinetDesign} from '@/lib/furniture/cabinet';
 import {layoutPaths,panelTarget} from '@/lib/furniture/cabinet';
 import { materialAssignments,validateMaterials, type MaterialCatalog } from '@/lib/furniture/materials';
 import Link from 'next/link';
-import { ArrowLeft, Box, Check, FileText, ImagePlus, Expand, DoorOpen, DoorClosed, PanelTop, Palette, Eye, FolderOpen, Layers, SwatchBook, MousePointer2, Redo2, Ruler, Save, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeft, Box, Check, FileText, ImagePlus, Expand, DoorOpen, DoorClosed, PanelTop, Printer, Palette, Eye, FolderOpen, Layers, SwatchBook, MousePointer2, Redo2, Ruler, Save, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { EditorDialog } from './editor-dialog';
 import {ModelExportMenu} from './model-export-menu';
 import {ViewGizmo,type GizmoAxes} from './view-gizmo';
@@ -30,6 +30,7 @@ const CommandWorkflow=dynamic(()=>import('./command-workflow').then(module=>modu
 const PhotoWorkflow=dynamic(()=>import('../photos/photo-workflow').then(module=>module.PhotoWorkflow),{ssr:false});
 const QuoteWorkflow=dynamic(()=>import('../commerce/quote-workflow').then(module=>module.QuoteWorkflow),{ssr:false});
 const CabinetStudio=dynamic(()=>import('./studio/cabinet-studio').then(module=>module.CabinetStudio),{ssr:false});
+const DrawingSheetDialog=dynamic(()=>import('./studio/drawing-sheet-dialog').then(module=>module.DrawingSheetDialog),{ssr:false});
 const CabinetViewport=dynamic(()=>import('./cabinet-viewport').then(module=>module.CabinetViewport),{ssr:false});
 
 /** Temporary while the click editor is built: remembers which cabinet editor this browser uses. */
@@ -85,7 +86,7 @@ export function CabinetEditor({ commerce, family='cabinet', projectName='Furnitu
   function dismissTask(input:CabinetInput){if(closingTask)return;setClosingTask(true);closeTimer.current=setTimeout(()=>{setTask(null);setDraft(null);setRaw(fields(input));setMessage('');setClosingTask(false);},window.matchMedia('(prefers-reduced-motion: reduce)').matches?0:260);}
   function closeTask(){dismissTask(history.present);}
 
-  const [clickEditor,setClickEditor]=useState(false),[templates,setTemplates]=useState(false);
+  const [clickEditor,setClickEditor]=useState(false),[templates,setTemplates]=useState(false),[sheetOpen,setSheetOpen]=useState(false);
   const [baseVersion,setBaseVersion]=useState(version);
   const [savedKey,setSavedKey]=useState(initial?configurationKey(initial):'');
   const [ready,setReady]=useState(readOnly);
@@ -214,6 +215,7 @@ export function CabinetEditor({ commerce, family='cabinet', projectName='Furnitu
         <button type="button" aria-label={`Undo ${title.toLowerCase()} change`} title="Undo" disabled={locked||Boolean(task)||!history.past.length} onClick={()=>travel('undo')}><Undo2 size={18}/><span>Undo</span></button>
         <button type="button" aria-label={`Redo ${title.toLowerCase()} change`} title="Redo" disabled={locked||Boolean(task)||!history.future.length} onClick={()=>travel('redo')}><Redo2 size={18}/><span>Redo</span></button>
         {!readOnly&&<button type="button" className="cad-primary" title={saveLabel} disabled={locked||Boolean(task)||(!dirty&&Boolean(initial))} onClick={()=>void save()}><Save size={17}/><span>{working?'Saving…':saveLabel}</span></button>}
+        {clickEditor&&family==='cabinet'&&<button type="button" aria-label="Drawing sheet" title="Drawing sheet (A3)" disabled={Boolean(task)||!ready||(readOnly&&!initial)} onClick={()=>setSheetOpen(true)}><Printer size={18}/><span className="max-xl:hidden">Drawing sheet</span></button>}
         <button type="button" aria-label="Photo suggestions" title="Photo suggestions" onClick={()=>openTask('photo')}><ImagePlus size={19}/></button>
         <ModelExportMenu input={preview} catalog={catalog} name={projectName} disabled={!ready||(readOnly&&!initial)}/>
         <button type="button" aria-label="Quote and order" title="Quote and order" onClick={()=>openTask('quote')}><FileText size={19}/></button>
@@ -250,6 +252,7 @@ export function CabinetEditor({ commerce, family='cabinet', projectName='Furnitu
     </div>
     <footer className="cad-status"><button type="button" onClick={()=>openTask('recovery')}>{message||recoveryProblem||(!readOnly&&baseVersion!==version?'Saved project changed — review recovery':readOnly?'Saved revision — read-only':dirty?'Design has unsaved changes.':'Design matches the saved project.')}</button><span>Proposed construction · {unit==='mm'?'mm':'inch/suta'}</span><span className="cad-size">W {current.widthMm} · H {current.heightMm} · D {current.depthMm}</span></footer>
     {context&&<EditorDialog anchor={context} title={active&&panelMode?active.label:`${title} actions`} onClose={()=>setContext(null)}><div className="cad-context" role="group" aria-label="Cabinet context actions">{active?.role==='door'&&<button type="button" onClick={()=>openTask('finishings')}>Select Finishings</button>}{(['dimensions','construction','materials','cutlist','commands','assembly'] as const).filter(value=>family!=='cabinet'||value!=='construction').map(value=><button type="button" key={value} onClick={()=>openTask(value)}>{value==='dimensions'?'Edit dimensions':value==='construction'?'Construction':value==='materials'?'Panel materials':value==='commands'?'Editor commands':value==='assembly'?'Assembly documents':'Cut list'}</button>)}</div></EditorDialog>}
+    {sheetOpen&&<DrawingSheetDialog input={preview as CabinetDesign} name={projectName} disabled={locked} onCommit={commit} onTravel={travel} onClose={()=>setSheetOpen(false)}/>}
     {templates&&<TemplatePicker current={current as CabinetDesign} customised={history.past.length>0||Boolean(initial)} onPick={input=>{commit(input);setTemplates(false);}} onClose={()=>setTemplates(false)}/>}
     {task&&<EditorDialog docked closing={closingTask} title={taskTitle} onClose={closeTask}>
       {family==='cabinet'&&(task==='dimensions'||task==='construction')&&<CabinetConfig catalog={catalog} catalogLoading={catalogLoading} catalogError={catalogError} retryCatalog={()=>{setCatalogLoading(true);setCatalogAttempt(value=>value+1);}} input={candidate} disabled={locked} onChange={input=>{setDraft(input);setRaw(fields(input));}} onApply={apply} onCancel={closeTask} onHighlight={setHighlightPath} error={validation.blockingErrors[0]?.message}/>}

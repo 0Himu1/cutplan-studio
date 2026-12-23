@@ -23,12 +23,12 @@ test('account saves accept every template and click-built designs, and reject ma
   let input=A.starterCabinet(furnitureInput(defaultFurniture('cabinet')));
   for(const tool of ['rack','drawer','shelf','rail']){const spaces=A.cabinetSpaces(input),result=A.placePart(input,{tool,spaceId:spaces.at(-1).id});assert.equal(result.ok,true,result.reason);input=result.input;}
   input=A.setContents(input,[{kind:'rail',path:A.cabinetSpaces(input).find(s=>s.rail).path}],'clothes').input;
-  assert.equal(await valid({...input,drawings:{cutsMm:[300,900],planMm:1200,sheet:{front:[10,20]}}}),true);
+  assert.equal(await valid({...input,drawings:{cutsMm:[300,900],planMm:1200,sheet:{front:[10,20]},isoSide:'right'}}),true);
 
   const section=cabinet=>cabinet.compartments[0].sections[0],bad=[
     c=>{c.unknown=1;},c=>{c.compartments[0].doorType='carved';},c=>{c.compartments[0].extra=true;},c=>{delete c.compartments[0].widthMm;},
     c=>{section(c).lit='yes';},c=>{section(c).rack={frontMm:50};},c=>{section(c).contents='gold';},c=>{section(c).heightMm='tall';},c=>{c.handleType=5;},
-    c=>{c.fixingNotes='a\u0007b';},c=>{c.legs={section:'square'};},c=>{c.builtIn={baseHeightMm:800,upper:{}};},c=>{c.drawings={cutsMm:'all'};},c=>{c.drawings={sheet:{front:[1]}};},
+    c=>{c.fixingNotes='a\u0007b';},c=>{c.legs={section:'square'};},c=>{c.builtIn={baseHeightMm:800,upper:{}};},c=>{c.drawings={cutsMm:'all'};},c=>{c.drawings={sheet:{front:[1]}};},c=>{c.drawings={isoSide:'top'};},
     c=>{c.panelOverrides={'cabinet/../x':{}};},c=>{c.compartments=[];},
   ];
   for(const change of bad)assert.equal(await valid(input,change),false,String(change));
