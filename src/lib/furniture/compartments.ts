@@ -27,10 +27,29 @@ export type CabinetSection={id:string;heightMm:number;type:'open'|'shelf'|'hangi
  /** Optional (top-level sections): an LED strip under the top of the section, front edge. */
  lit?:true;
  /** Top-level fixed board shelves only. Independent of the light at the section top. */
- litShelves?:true};
+ litShelves?:true;
+ /** Optional (shelf sections): shoe racks. shelfCount racks, each a tray board with a front lip frontMm high and gapMm clear above it. */
+ rack?:ShoeRack;
+ /** Optional: example contents drawn in previews and drawings. Never a part, never priced. */
+ contents?:SectionContents};
+export type ShoeRack={frontMm:number;gapMm:number};
+export const SHOE_RACK={frontMm:50,gapMm:150,front:[40,150],gap:[80,600],lipMm:12} as const;
+export const SECTION_CONTENTS=['clothes','shoes','boxes','pillows','folded','books','organiser'] as const;
+export type SectionContents=typeof SECTION_CONTENTS[number];
+/** Saved drawing layout: section cuts from the left, plan height, and moved sheet views (paper mm). No effect on parts. */
+export type DrawingLayout={cutsMm?:number[];planMm?:number;sheet?:Record<string,[number,number]>};
+export function validDrawingLayout(v:unknown):v is DrawingLayout{
+ const obj=(x:unknown):x is Record<string,unknown>=>!!x&&typeof x==='object'&&!Array.isArray(x),num=(x:unknown,min:number,max:number)=>typeof x==='number'&&Number.isFinite(x)&&x>=min&&x<=max;
+ return obj(v)&&Object.keys(v).every(k=>['cutsMm','planMm','sheet'].includes(k))
+  &&(v.cutsMm===undefined||(Array.isArray(v.cutsMm)&&v.cutsMm.length<=6&&v.cutsMm.every(x=>num(x,0,100000))))
+  &&(v.planMm===undefined||num(v.planMm,0,100000))
+  &&(v.sheet===undefined||(obj(v.sheet)&&Object.keys(v.sheet).length<=12&&Object.entries(v.sheet).every(([k,at])=>/^[a-z0-9-]{1,24}$/.test(k)&&Array.isArray(at)&&at.length===2&&at.every(x=>num(x,-2000,2000)))));
+}
+/** Height a rack group takes: every rack keeps its own clear space above it. */
+export const rackHeight=(count:number,rack:ShoeRack)=>count*(rack.frontMm+rack.gapMm);
 
 export function canLightShelves(s:CabinetSection){
- return s.type==='shelf'&&s.shelfMode==='fixed'&&s.shelfMaterial!=='glass'&&s.shelfCount>0;
+ return s.type==='shelf'&&s.shelfMode==='fixed'&&s.shelfMaterial!=='glass'&&!s.rack&&s.shelfCount>0;
 }
 export type CabinetCompartment={id:string;widthMm:number;doorCount:number;sections:CabinetSection[];
  /** Optional, P1 (top-level compartments only). Absent means slab, hinged, automatic hinge side, cabinet handle. */
@@ -50,11 +69,11 @@ export type CabinetOpening={id:string;label:string;kind:'compartment'|'section'|
 export const sectionDefault=(id:string):CabinetSection=>({id,heightMm:0,type:'open',shelfCount:1,shelfMode:'fixed',external:false,rodOffsetMm:50,slideClearanceMm:12.7,drawers:[{id:'drawer-1',heightMm:150,depthMm:0}],children:[]});
 export const compartmentDefault=(id:string,widthMm:number,doorCount=2):CabinetCompartment=>({id,widthMm,doorCount,sections:[sectionDefault('section-1')]});
 /** Optional cabinet-level P1 options, copied in this order when present. */
-export const CABINET_OPTION_KEYS=['mounting','elevationMm','wallSubstrate','fixingNotes','backSetbackMm','hingeSide','handleType','backFitting','grooveDepthMm','grooveOffsetMm','edgeBandDeduct','slideSystem','topStyle','legs','corner','topOverhang','glassTop','basin','builtIn','arch','glassSides','corniceMm'] as const;
+export const CABINET_OPTION_KEYS=['mounting','elevationMm','wallSubstrate','fixingNotes','backSetbackMm','hingeSide','handleType','backFitting','grooveDepthMm','grooveOffsetMm','edgeBandDeduct','slideSystem','topStyle','legs','corner','topOverhang','glassTop','basin','builtIn','arch','glassSides','corniceMm','drawings'] as const;
 const COMPARTMENT_OPTION_KEYS=['doorType','doorKind','hingeSide','handleType','faceDivisions','faceColumns','cableOutlet'] as const;
 export function cabinetExtras(c:CabinetInput){
  const pick=<T extends object>(v:T,keys:readonly string[])=>Object.fromEntries(keys.filter(k=>(v as Record<string,unknown>)[k]!==undefined).map(k=>[k,(v as Record<string,unknown>)[k]]));
- const normalize=(v:CabinetCompartment):CabinetCompartment=>({id:v.id,widthMm:v.widthMm,doorCount:v.doorCount,sections:v.sections.map(s=>({id:s.id,heightMm:s.heightMm,type:s.type,shelfCount:s.shelfCount,shelfMode:s.shelfMode,external:s.external,rodOffsetMm:s.rodOffsetMm,slideClearanceMm:s.slideClearanceMm,drawers:s.drawers.map(d=>({id:d.id,heightMm:d.heightMm,depthMm:d.depthMm,...(d.files?{files:true as const}:{})})),children:s.children.map(normalize),...(s.shelfMaterial?{shelfMaterial:s.shelfMaterial}:{}),...(s.shelfLoad?{shelfLoad:s.shelfLoad}:{}),...(s.doorType?{doorType:s.doorType}:{}),...(s.openFront?{openFront:true}:{}),...(s.doorBreak?{doorBreak:true}:{}),...(s.appliance?{appliance:s.appliance}:{}),...(s.lit?{lit:true as const}:{}),...(s.litShelves?{litShelves:true as const}:{})})),...pick(v,COMPARTMENT_OPTION_KEYS)});
+ const normalize=(v:CabinetCompartment):CabinetCompartment=>({id:v.id,widthMm:v.widthMm,doorCount:v.doorCount,sections:v.sections.map(s=>({id:s.id,heightMm:s.heightMm,type:s.type,shelfCount:s.shelfCount,shelfMode:s.shelfMode,external:s.external,rodOffsetMm:s.rodOffsetMm,slideClearanceMm:s.slideClearanceMm,drawers:s.drawers.map(d=>({id:d.id,heightMm:d.heightMm,depthMm:d.depthMm,...(d.files?{files:true as const}:{})})),children:s.children.map(normalize),...(s.shelfMaterial?{shelfMaterial:s.shelfMaterial}:{}),...(s.shelfLoad?{shelfLoad:s.shelfLoad}:{}),...(s.doorType?{doorType:s.doorType}:{}),...(s.openFront?{openFront:true}:{}),...(s.doorBreak?{doorBreak:true}:{}),...(s.appliance?{appliance:s.appliance}:{}),...(s.lit?{lit:true as const}:{}),...(s.litShelves?{litShelves:true as const}:{}),...(s.rack?{rack:{frontMm:s.rack.frontMm,gapMm:s.rack.gapMm}}:{}),...(s.contents?{contents:s.contents}:{})})),...pick(v,COMPARTMENT_OPTION_KEYS)});
  return {...pick(c,CABINET_OPTION_KEYS),...(c.materialDefaults?{materialDefaults:parseMaterialDefaults(c.materialDefaults)!}:{}),...(c.doorPosition?{doorPosition:c.doorPosition}:{}),...(c.compartmentMode?{compartmentMode:c.compartmentMode}:{}),...(c.compartments?{compartments:c.compartments.map(normalize)}:{})};
 }
 /** Top of the overlay front zone: the cabinet top, or the underside of an overhanging top. */
@@ -97,6 +116,7 @@ export function cabinetDrawerDepth(c:CabinetInput,external:boolean){return cabin
 /** Minimum allocation implied by existing contents; additions must not shrink them below this. */
 export function sectionMinimumHeight(section:CabinetSection,t:number):number{
  if(section.type==='drawer')return section.drawers.reduce((sum,drawer)=>sum+drawer.heightMm,0)+Math.max(0,section.drawers.length-1)*t;
+ if(section.type==='shelf'&&section.rack)return Math.max(50,rackHeight(section.shelfCount,section.rack));
  if(section.type==='shelf')return (section.shelfCount+1)*50+section.shelfCount*t;
  if(section.type==='hanging')return Math.max(50,section.rodOffsetMm+12.5);
  if(section.type==='divider')return Math.max(50,...section.children.map(comp=>comp.sections.reduce((sum,child)=>sum+Math.max(child.heightMm,sectionMinimumHeight(child,t)),0)+Math.max(0,comp.sections.length-1)*t));
@@ -112,8 +132,10 @@ export function validCompartments(value:unknown):value is CabinetCompartment[]{
  const list=(v:unknown,depth:number,path:string):boolean=>Array.isArray(v)&&v.length>0&&v.length<=6&&depth<=3&&v.every(c=>{
   if(++nodes>64||!obj(c)||Object.keys(c).some(k=>!['id','widthMm','doorCount','sections',...COMPARTMENT_OPTION_KEYS].includes(k))||(c.doorType!==undefined&&!DOOR_TYPES.includes(c.doorType as DoorType))||(c.doorKind!==undefined&&!DOOR_KINDS.includes(c.doorKind as DoorKind))||(c.hingeSide!==undefined&&!['left','right'].includes(String(c.hingeSide)))||(c.handleType!==undefined&&!HANDLE_TYPES.includes(c.handleType as HandleType))||(c.faceDivisions!==undefined&&(!Number.isInteger(c.faceDivisions)||Number(c.faceDivisions)<2||Number(c.faceDivisions)>5))||(c.faceColumns!==undefined&&(!Number.isInteger(c.faceColumns)||Number(c.faceColumns)<2||Number(c.faceColumns)>3))||(c.cableOutlet!==undefined&&c.cableOutlet!==true)||(depth>0&&COMPARTMENT_OPTION_KEYS.some(k=>c[k]!==undefined))||!id(c.id,path)||!num(c.widthMm)||!num(c.doorCount,0,2)||!Number.isInteger(c.doorCount)||(depth>0&&c.doorCount!==0)||!Array.isArray(c.sections)||!c.sections.length||c.sections.length>8)return false;
   return c.sections.every(s=>{
-   if(++nodes>64||!obj(s)||Object.keys(s).some(k=>!['id','heightMm','type','shelfCount','shelfMode','external','rodOffsetMm','slideClearanceMm','drawers','children','shelfMaterial','shelfLoad','doorType','openFront','doorBreak','appliance','lit','litShelves'].includes(k))||(s.lit!==undefined&&(depth>0||s.lit!==true))||(s.appliance!==undefined&&(depth>0||s.type!=='open'||!Object.hasOwn(APPLIANCES,String(s.appliance))))||(s.openFront!==undefined&&(depth>0||typeof s.openFront!=='boolean'))||(s.doorBreak!==undefined&&(depth>0||typeof s.doorBreak!=='boolean'))||(s.shelfLoad!==undefined&&!['light','general','books'].includes(String(s.shelfLoad)))||(s.shelfMaterial!==undefined&&!['board','glass'].includes(String(s.shelfMaterial)))||(s.doorType!==undefined&&(depth>0||(s.doorType==='none'||!DOOR_TYPES.includes(s.doorType as DoorType))))||!id(s.id,path+'/'+c.id)||!num(s.heightMm)||!['open','shelf','hanging','drawer','divider'].includes(String(s.type))||!num(s.shelfCount,0,20)||!Number.isInteger(s.shelfCount)||!['fixed','adjustable'].includes(String(s.shelfMode))||typeof s.external!=='boolean'||!num(s.rodOffsetMm)||!num(s.slideClearanceMm,0,30)||!Array.isArray(s.drawers)||s.drawers.length>6||!Array.isArray(s.children))return false;
+   if(++nodes>64||!obj(s)||Object.keys(s).some(k=>!['id','heightMm','type','shelfCount','shelfMode','external','rodOffsetMm','slideClearanceMm','drawers','children','shelfMaterial','shelfLoad','doorType','openFront','doorBreak','appliance','lit','litShelves','rack','contents'].includes(k))||(s.lit!==undefined&&(depth>0||s.lit!==true))||(s.appliance!==undefined&&(depth>0||s.type!=='open'||!Object.hasOwn(APPLIANCES,String(s.appliance))))||(s.openFront!==undefined&&(depth>0||typeof s.openFront!=='boolean'))||(s.doorBreak!==undefined&&(depth>0||typeof s.doorBreak!=='boolean'))||(s.shelfLoad!==undefined&&!['light','general','books'].includes(String(s.shelfLoad)))||(s.shelfMaterial!==undefined&&!['board','glass'].includes(String(s.shelfMaterial)))||(s.doorType!==undefined&&(depth>0||(s.doorType==='none'||!DOOR_TYPES.includes(s.doorType as DoorType))))||!id(s.id,path+'/'+c.id)||!num(s.heightMm)||!['open','shelf','hanging','drawer','divider'].includes(String(s.type))||!num(s.shelfCount,0,20)||!Number.isInteger(s.shelfCount)||!['fixed','adjustable'].includes(String(s.shelfMode))||typeof s.external!=='boolean'||!num(s.rodOffsetMm)||!num(s.slideClearanceMm,0,30)||!Array.isArray(s.drawers)||s.drawers.length>6||!Array.isArray(s.children))return false;
    if(s.litShelves!==undefined&&(depth>0||s.litShelves!==true||!canLightShelves(s as CabinetSection)))return false;
+   if(s.rack!==undefined&&(s.type!=='shelf'||s.shelfMode!=='fixed'||s.shelfMaterial==='glass'||!obj(s.rack)||Object.keys(s.rack).some(k=>!['frontMm','gapMm'].includes(k))||!num(s.rack.frontMm,...SHOE_RACK.front)||!num(s.rack.gapMm,...SHOE_RACK.gap)))return false;
+   if(s.contents!==undefined&&!SECTION_CONTENTS.includes(s.contents as SectionContents))return false;
    if(s.type==='drawer'&&!s.drawers.length)return false;
    if(!s.drawers.every(d=>obj(d)&&!Object.keys(d).some(k=>!['id','heightMm','depthMm','files'].includes(k))&&(d.files===undefined||d.files===true)&&id(d.id,path+'/'+c.id+'/'+s.id)&&num(d.heightMm,50)&&num(d.depthMm)))return false;
    return s.type==='divider'?list(s.children,depth+1,path+'/'+c.id+'/'+s.id):s.children.length===0;
@@ -199,7 +221,7 @@ export function buildCompartments(c:CabinetInput,add:Add,error:(field:string,mes
    comp.sections.forEach((sec,si)=>{
     const sh=allocation.resolved[si],sid=id+'/'+sec.id,label=`${ci+1}.${comp.sections.length-si}`,fronted=doors&&doorLeaves(comp)>0&&!sec.openFront;
     if(sh<50){error('compartments','Every section needs at least 50 mm clear height.',sid);return;}
-    opening?.({id:sid,label:`${sec.type==='drawer'?'Drawer':sec.type==='hanging'?'Hanging':sec.type==='divider'?'Divided':sec.type==='shelf'?'Shelf':'Open'} section ${label}`,kind:'section',x:cx,y:sy,widthMm:cw,heightMm:sh});
+    opening?.({id:sid,label:`${sec.type==='drawer'?'Drawer':sec.type==='hanging'?'Hanging':sec.type==='divider'?'Divided':sec.type==='shelf'?(sec.rack?'Shoe rack':'Shelf'):'Open'} section ${label}`,kind:'section',x:cx,y:sy,widthMm:cw,heightMm:sh});
     if(si)shelf(sid+'/separator','Section separator '+label,sy-t/2);
     const strip=(owner:string,underside:number,underShelf:boolean)=>{
      // Separators and shelves stop short of the carcass front. Seat the profile on its support.
@@ -221,7 +243,17 @@ export function buildCompartments(c:CabinetInput,add:Add,error:(field:string,mes
      const size:[number,number,number]=[Math.min(spec.body.w,cw),Math.min(spec.body.h,sh),Math.min(spec.body.d,depth)];
      sinks?.appliance?.({id:'cabinet/'+sid+'/appliance',kind:sec.appliance,label:spec.label,positionMm:[cx+cw/2,sy+size[1]/2,rz+depth-size[2]/2],sizeMm:size});
     }
-    if(sec.type==='shelf'){
+    if(sec.type==='shelf'&&sec.rack){
+     // Fixed trays: the board sits just below the lip so shoes cannot slide off the front.
+     const {frontMm,gapMm}=sec.rack,used=rackHeight(sec.shelfCount,sec.rack);
+     if(used>sh+.1)error('compartments',`Shoe racks ${label} need ${Math.round(used)} mm; this space is ${Math.round(sh)} mm.`,sid);
+     else if(t>25.4)error('compartments',`Shoe racks ${label} need a body board of 25 mm or thinner for the front lip.`,sid);
+     else for(let k=0;k<sec.shelfCount;k++){
+      const base=sy+k*(frontMm+gapMm),top=base+frontMm-SHOE_RACK.lipMm;
+      shelf(`${sid}/shelf-${k+1}`,`Shoe rack ${label}.${k+1}`,top-t/2,0,false,false,'light');
+      add(`${sid}/rack-${k+1}/front`,`Shoe rack lip ${label}.${k+1}`,'shelf','body',cw,frontMm,t,[cx+cw/2,base+frontMm/2,rz+internalPanelDepth+t/2],[0,0,0]);
+     }
+    }else if(sec.type==='shelf'){
      const clearance=sec.shelfMode==='adjustable'?c.shelfSideClearanceMm:0,opening=(sh-sec.shelfCount*t)/(sec.shelfCount+1);
      if(opening<50)error('compartments','Shelves must leave at least 50 mm clear openings.',sid);
      if(sec.shelfMode==='adjustable'&&sec.shelfCount&&sec.shelfMaterial!=='glass'){const rows=Math.max(1,Math.floor((sh-2*BORING.pitchMm)/BORING.pitchMm)+1);sinks?.bore?.({id:sid+'/line-boring',panelId:'cabinet/'+sid,kind:'shelf-pin',diameterMm:BORING.pinDiameterMm,depthMm:BORING.pinDepthMm,count:4*rows,linesMm:{x:[rearX,rearX+rearWidth],z:[rz+BORING.setbackMm,rz+internalPanelDepth-BORING.setbackMm],y:sy+BORING.pitchMm,rows,pitchMm:BORING.pitchMm},note:`Four System-32 columns (${BORING.setbackMm} mm from the front and rear edges of both carrying panels), ${rows} holes each at ${BORING.pitchMm} mm pitch from ${BORING.pitchMm} mm above the section floor.`});}

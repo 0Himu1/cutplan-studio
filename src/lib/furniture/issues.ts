@@ -19,7 +19,7 @@ export function applyFix(input:CabinetInput,issue:Issue):CabinetInput{
   const walk=(comps:CabinetCompartment[],path:string):CabinetCompartment[]=>comps.map(comp=>{const id=path+'/'+comp.id;return {...comp,sections:comp.sections.map(section=>{
    const sid=id+'/'+section.id;
    if(sid===issue.target&&section.type==='shelf'){
-    const slot=(n:number):CabinetCompartment=>({...compartmentDefault(`${section.id}-slot-${n}`,0,0),sections:[{...sectionDefault('section-1'),type:'shelf',shelfCount:section.shelfCount,shelfMode:section.shelfMode,...(section.shelfLoad?{shelfLoad:section.shelfLoad}:{}),...(section.shelfMaterial?{shelfMaterial:section.shelfMaterial}:{})}]});
+    const slot=(n:number):CabinetCompartment=>({...compartmentDefault(`${section.id}-slot-${n}`,0,0),sections:[{...sectionDefault('section-1'),type:'shelf',shelfCount:section.shelfCount,shelfMode:section.shelfMode,...(section.shelfLoad?{shelfLoad:section.shelfLoad}:{}),...(section.rack?{rack:section.rack}:{}),...(section.shelfMaterial?{shelfMaterial:section.shelfMaterial}:{})}]});
     return {...section,type:'divider' as const,children:equalWidths([slot(1),slot(2)],comp.widthMm,t)};
    }
    return section.children.length?{...section,children:walk(section.children,sid)}:section;

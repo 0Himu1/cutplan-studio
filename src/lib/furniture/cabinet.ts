@@ -3,7 +3,7 @@ import type {CornerNotch} from './panel-contour.ts';
 import {doorFrameLayout} from './door-frames.ts';
 import {BASIN,GLASS_TOP,ROD_HEIGHT_MM,TOP_RAIL_MM,BACK_FIXING_PITCH_MM,BACK_JOINT_PROFILE,EDGE_TRIM_MM,GROOVE,HINGE,MAX_LEAF_WIDTH_MM,PLINTH_RAIL_FROM_MM,STABILITY,TALL_DOOR_MM,fittingsPerJoint,hingePositions,shelfSpanLimitMm} from './construction-rules.ts';
 import { materialForPanel,parseMaterialDefaults,parseOverrides, type MaterialDefaults,type PanelOverrides } from './materials.ts';
-import {buildCompartments,cabinetCompartments,glassPart,cabinetRearZ,validCompartments,CABINET_OPTION_KEYS,type CabinetAppliance,type CabinetCompartment,type CabinetHardware,type CabinetOpening} from './compartments.ts';
+import {buildCompartments,cabinetCompartments,glassPart,cabinetRearZ,validCompartments,validDrawingLayout,CABINET_OPTION_KEYS,type DrawingLayout,type CabinetAppliance,type CabinetCompartment,type CabinetHardware,type CabinetOpening} from './compartments.ts';
 import {HANDLE_TYPES,LEG_MATERIALS,LEG_SECTIONS,LEG_STRETCHERS,WALL_SUBSTRATES,handleItems,hingeItems,legItems,wallMountItems,type LegStand,type HandleType,type PurchasedItem,type WallSubstrate} from './purchased.ts';
 /** Pure cabinet mathematics. No browser, renderer, database or provider dependencies.
  * Adapted from the legacy body/door/shelf calculators; see docs/delivery/phase-06-report.md.
@@ -62,6 +62,8 @@ export type CabinetInput = {
   glassSides?: true;
   arch?: true;
   corniceMm?: number;
+  /** Saved positions of section cuts and sheet views. Never changes parts. */
+  drawings?: DrawingLayout;
 };
 export type Panel = {
   panelId: string; componentId: string; label: string;
@@ -215,6 +217,7 @@ function calculateCore(value: unknown, shelfFrontGapMm:number, locate:Map<string
   if(record.panelOverrides !== undefined && !parseOverrides(record.panelOverrides)) error('panelOverrides','Panel materials are invalid.');
   if(record.materialDefaults!==undefined&&!parseMaterialDefaults(record.materialDefaults))error('materialDefaults','Invalid board defaults or preview colors.');
   if(record.doorPosition!==undefined&&!['inset','overlay'].includes(String(record.doorPosition)))error('doorPosition','Choose inset or overlay doors.');
+  if(record.drawings!==undefined&&!validDrawingLayout(record.drawings))error('drawings','The saved drawing layout is invalid.');
   if(record.compartmentMode!==undefined&&!['auto','manual'].includes(String(record.compartmentMode)))error('compartments','Choose automatic or manual compartments.');
   if(record.compartments!==undefined&&!validCompartments(record.compartments))error('compartments','Invalid compartment tree. Use up to 6 compartments, 8 sections per compartment and 3 nested divider levels (64 nodes total).');
   if(record.compartments!==undefined&&record.compartmentMode===undefined)error('compartments','Select a compartment layout mode.');
