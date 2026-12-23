@@ -105,3 +105,14 @@ test('losing and regaining the graphics context keeps the editor and its model',
   await expect.poll(async()=>Number(await view(page).getAttribute('data-updates'))).toBeGreaterThan(updates);expect(await panels(page)).toBe(count);
   await clickSpace(page,1);await expect(strip(page)).toContainText('2 total');
 });
+
+test('a new project saved before any edit keeps the size shown on screen',async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('cutplan.editor.layout','studio'));
+  await page.goto('/projects/new?type=cabinet');await page.getByLabel('Project name',{exact:true}).fill('Untouched');await page.getByRole('button',{name:'Create draft',exact:true}).click();
+  await expect(view(page)).toHaveAttribute('data-panels',/\d+/);await expect(page.locator('.cad-size')).toHaveText('W 1200 · H 2200 · D 600');
+  await page.getByRole('button',{name:'Save browser design'}).click();await expect(page.locator('.cad-save-state')).toHaveText('Saved');
+  await page.reload();await expect(page.locator('.cad-size')).toHaveText('W 1200 · H 2200 · D 600');
+  // Switching editors must not alter the design either.
+  await page.getByRole('button',{name:'Classic editor'}).click();await expect(page.locator('.cad-size')).toHaveText('W 1200 · H 2200 · D 600');await expect(page.locator('.cad-save-state')).toHaveText('Saved');
+  await page.getByRole('button',{name:'Try click editor'}).click();await expect(page.locator('.cad-save-state')).toHaveText('Saved');
+});

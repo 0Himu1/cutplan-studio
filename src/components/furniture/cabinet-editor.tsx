@@ -99,6 +99,7 @@ export function CabinetEditor({ commerce, family='cabinet', projectName='Furnitu
     let active=true;
     queueMicrotask(()=>{
     if(!active)return;
+    let opened=start;
     try {
       let tabId=sessionStorage.getItem('cutplan.editor.tab-id');
       if(!tabId){tabId=crypto.randomUUID();sessionStorage.setItem('cutplan.editor.tab-id',tabId);}
@@ -108,9 +109,9 @@ export function CabinetEditor({ commerce, family='cabinet', projectName='Furnitu
       const recovered=parseRecovery(stored);
       if(stored&&!recovered){setRecoveryRaw(stored);setRecoveryProblem('The editor recovery record is unreadable or from a newer version. Download it or reset this editor recovery before editing.');}
       if(recovered&&familyOf(recovered.input)!==family){setRecoveryRaw(stored);setRecoveryProblem('Recovery belongs to another furniture family. Download or reset it before editing.');}
-      if(recovered&&familyOf(recovered.input)===family){setHistory(initialHistory(recovered.input));setRaw(fields(recovered.input));setBaseVersion(configurationKey(recovered.input)===configurationKey(start)?version:recovered.baseVersion);}
+      if(recovered&&familyOf(recovered.input)===family){opened=recovered.input;setHistory(initialHistory(recovered.input));setRaw(fields(recovered.input));setBaseVersion(configurationKey(recovered.input)===configurationKey(start)?version:recovered.baseVersion);}
     } catch {setStorageKey(`${recoveryKey}.${crypto.randomUUID()}`);setRecoveryProblem('Browser recovery is unavailable. Keep this page open and enable site storage before saving.');}
-    try{if(localStorage.getItem(LAYOUT_KEY)==='studio')openClickEditor();}catch{/* storage unavailable: classic editor */}
+    try{if(localStorage.getItem(LAYOUT_KEY)==='studio')openClickEditor(opened);}catch{/* storage unavailable: classic editor */}
     setReady(true);
     });
     return ()=>{active=false;};
@@ -136,13 +137,15 @@ export function CabinetEditor({ commerce, family='cabinet', projectName='Furnitu
 
   const studio=clickEditor&&family==='cabinet'&&mode==='3d'&&!webglUnavailable;
   /** A project that has never been saved or edited opens as an empty wardrobe, ready for its first click. */
-  function openClickEditor(){
+  function openClickEditor(present:CabinetInput){
     setClickEditor(true);
-    if(!initial&&!readOnly&&family==='cabinet')setHistory(previous=>configurationKey(previous.present)===configurationKey(start)?initialHistory(starterCabinet(start as CabinetDesign)):previous);
+    const untouched=!initial&&!readOnly&&family==='cabinet'&&configurationKey(present)===configurationKey(start),next=untouched?starterCabinet(start as CabinetDesign):present;
+    if(untouched)setHistory(initialHistory(next));
+    // Saving reads the form fields, so they must always describe the design on screen.
+    setRaw(fields(next));
   }
   function switchEditor(){
-    if(clickEditor)setClickEditor(false);else openClickEditor();
-    setRaw(fields(history.present));
+    if(clickEditor)setClickEditor(false);else openClickEditor(history.present);
     try{localStorage.setItem(LAYOUT_KEY,clickEditor?'classic':'studio');}catch{/* the choice lasts for this page only */}
   }
   function commit(input:CabinetInput){
@@ -207,7 +210,7 @@ export function CabinetEditor({ commerce, family='cabinet', projectName='Furnitu
       <span className="cad-save-state"><Check size={14}/>{readOnly?'Read-only revision':dirty?'Unsaved changes':'Saved'}</span>
       <div className="cad-command-actions">
         <ThemeToggle/>
-        {family==='cabinet'&&<button type="button" disabled={Boolean(task)||!ready} onClick={switchEditor}><MousePointer2 size={18}/><span>{clickEditor?'Classic editor':'Try click editor'}</span></button>}
+        {family==='cabinet'&&<button type="button" className={clickEditor?undefined:'max-sm:hidden!'} disabled={Boolean(task)||!ready} aria-label={clickEditor?'Classic editor':'Try click editor'} title={clickEditor?'Classic editor':'Try click editor'} onClick={switchEditor}><MousePointer2 size={18}/><span className="max-xl:hidden">{clickEditor?'Classic editor':'Try click editor'}</span></button>}
         <button type="button" aria-label={`Undo ${title.toLowerCase()} change`} title="Undo" disabled={locked||Boolean(task)||!history.past.length} onClick={()=>travel('undo')}><Undo2 size={18}/><span>Undo</span></button>
         <button type="button" aria-label={`Redo ${title.toLowerCase()} change`} title="Redo" disabled={locked||Boolean(task)||!history.future.length} onClick={()=>travel('redo')}><Redo2 size={18}/><span>Redo</span></button>
         {!readOnly&&<button type="button" className="cad-primary" title={saveLabel} disabled={locked||Boolean(task)||(!dirty&&Boolean(initial))} onClick={()=>void save()}><Save size={17}/><span>{working?'Saving…':saveLabel}</span></button>}
