@@ -78,6 +78,11 @@ Each decision has an ID used across this file. Columns: what was decided, who de
 | D24 | Include the crown within the requested height. Use supplier shapes for trim, arches and curved shelves. | Codex implementation choice | Implemented |
 | D25 | Use framed board sides with purchased glass panes. Retain D16. | Codex implementation choice | Implemented |
 | D26 | Refresh the earlier templates and show images when choosing a design. | Owner | Implemented for all 72 templates |
+| D27 | Rebuild the cabinet editor around clicking parts into spaces, in phases on `feature/click-editor`. | Owner | Active |
+| D28 | Use the demo's layout and drawing look with CutPlan branding. Keep dark theme and a real-colour switch. | Owner | Active |
+| D29 | Cabinets and templates first. Other furniture, Home and Kitchen keep their screens. | Owner | Active |
+| D30 | Keep the existing form as a closed Advanced panel. | Owner | Active |
+| D31 | Commit each phase locally. Ask before a hosted migration, push, pull request or merge. | Owner approval of the plan | Active |
 
 ### Decision log
 
@@ -243,6 +248,11 @@ The record behind each decision: the context, the options, the reasoning, the ev
 - The 144 local WebP images come from the same geometry as the exported model. Inside views remove door leaves and attached fittings. Drawer-only examples extend the first drawer. Open shelves use a second angle. These are illustrative views, without a movement or service-clearance simulation.
 - Rebuild the images and contact sheet with `node scripts/render-cabinet-templates.mjs`. Individual template IDs can be passed to regenerate just those pairs. Images live in `public/cabinet-templates`. No reference photos or private studio renders are shipped to browsers.
 - The preview review exposed an XYZ rotation error in corner elevations. The corrected bounds now agree with the viewport. Elevation checks also account for legs, return rods, mirrors and face details.
+
+**D27–D31. Click-based editor.**
+- **Context:** the owner found the form slow to use and asked for the interaction shown in the [wardrobe study](cabinet-reel.md). The phases and tests are in the [approved plan](plan-click-editor.md).
+- **Finding, saving:** with all earlier migrations applied to a local test database, the save check rejected all 72 templates because it accepted only the original field names. `202612230001_cabinet_design_options.sql` accepts all 72 locally. The hosted database has not been checked or changed.
+- **Finding, 3D:** the viewport rebuilt its WebGL renderer on every edit, which is too slow for clicking parts into place.
 
 ### Rule sources
 
