@@ -1,0 +1,87 @@
+/* Click editor. Paper, ink and one red; tokens are recorded in DESIGN.md under "Studio". */
+.studio {
+  --paper:#f5f0ec; --card:#fffdfb; --ink:#24211f; --soft:#6a625b; --rule:#d3c9c0; --red:#c9261d; --red-soft:#fbe1dc; --fill:#ffffff; --hover:#f4b3a8; --on:#e8352c;
+  position:absolute; inset:0; display:grid; grid-template-columns:minmax(0,1fr); background:var(--paper); color:var(--ink); font-size:13px;
+}
+.studio[data-drawings] {grid-template-columns:minmax(0,1fr) clamp(250px,24vw,380px);}
+:global(.dark) .studio {--paper:#14141f; --card:#1f1f33; --ink:#eceaf6; --soft:#a9a6c0; --rule:#3a3a58; --red:#ff8573; --red-soft:#4a2a30; --fill:#3a3a4e; --hover:#7c4a4c; --on:#d2463b;}
+.model {position:relative; min-width:0; min-height:0; overflow:hidden;}
+.canvas,.overlay {position:absolute; inset:0;}
+.canvas canvas {display:block; width:100%; height:100%; touch-action:none;}
+.overlay {pointer-events:none; overflow:hidden;}
+.overlay>* {position:absolute; left:0; top:0; pointer-events:auto; will-change:transform;}
+
+.studio button {min-height:36px; padding:0 10px; border:1px solid var(--rule); border-radius:7px; background:var(--card); color:var(--ink); font-size:12px; font-weight:500; white-space:nowrap;}
+.studio button:hover:not(:disabled) {border-color:var(--ink); background:var(--card);}
+.studio button[aria-pressed=true] {background:var(--ink); border-color:var(--ink); color:var(--paper);}
+
+.dimension button {min-height:26px; min-width:34px; padding:0 6px; border-color:transparent; border-radius:5px; background:var(--paper); color:var(--red); font-size:12.5px; font-weight:600; font-variant-numeric:tabular-nums;}
+.dimension button:hover:not(:disabled) {border-color:var(--red); background:var(--card);}
+.dimension button:disabled {opacity:1;}
+.dimension .field {border-color:var(--red); color:var(--red); box-shadow:0 2px 10px #0002;}
+
+.field {display:inline-flex; align-items:center; gap:5px; min-height:36px; padding:0 9px; border:1px solid var(--rule); border-radius:7px; background:var(--card); color:var(--ink); font-size:12px; white-space:nowrap;}
+.field:focus-within {border-color:var(--red);}
+.field>span:first-child:not(.unit) {color:var(--soft); font-weight:600;}
+.field input {min-width:0; border:0; padding:0; background:transparent; color:inherit; font:600 13px/1 inherit; font-variant-numeric:tabular-nums; text-align:right;}
+.studio .field input:focus-visible {outline:none;}
+.field input[aria-invalid] {color:var(--red); text-decoration:underline wavy;}
+.unit {color:var(--soft); font-size:11px;}
+.stepper {display:inline-flex; align-items:center;}
+.stepper output {min-width:26px; text-align:center; font-weight:650; font-variant-numeric:tabular-nums;}
+.studio .stepper button {width:36px; padding:0;}
+
+.bar {position:absolute; inset:16px 16px auto; display:flex; align-items:flex-start; justify-content:space-between; gap:12px; pointer-events:none;}
+.bar>*,.lead>* {pointer-events:auto;}
+.lead {display:flex; flex-wrap:wrap; gap:8px; min-width:0; pointer-events:none;}
+.size {display:flex; flex-wrap:wrap; gap:6px;}
+.bar :global(.cad-mode) {position:static; transform:none; gap:0; padding:0; border:1px solid var(--rule); border-radius:7px; background:var(--card); overflow:hidden;}
+.studio .bar :global(.cad-mode) button {min-height:34px; padding:0 12px; border:0; border-radius:0;}
+.more {flex-basis:100%; display:flex; flex-direction:column; align-items:flex-start; gap:6px;}
+.studio .more {pointer-events:none;}.more button {pointer-events:auto;}
+.tools {display:flex; flex:none; gap:6px;}
+.studio .tools button {width:62px; min-height:56px; padding:5px 2px; flex-direction:column; gap:3px; font-size:11px;}
+.studio .tools button[aria-pressed=true] {background:var(--red); border-color:var(--red); color:var(--card);}
+:global(.dark) .studio .tools button[aria-pressed=true] {color:#241012;}
+
+.chips,.views {position:absolute; bottom:16px; display:flex; flex-wrap:wrap; gap:6px;}
+.chips {left:16px; max-width:calc(100% - 420px);}
+.views {right:16px; justify-content:flex-end;}
+.chip i {width:14px; height:14px; border:1.5px solid currentColor; border-radius:4px;}
+.studio .chip[aria-pressed=true] {background:var(--card); color:var(--ink); border-color:var(--rule);}
+.studio .chip[aria-pressed=true] i {background:var(--red); border-color:var(--red); box-shadow:inset 0 0 0 2px var(--card);}
+
+.caption {padding:1px 6px; border-radius:4px; background:color-mix(in srgb,var(--card) 82%,transparent); color:var(--ink); font-size:11px; font-weight:550; white-space:nowrap;}
+.studio .overlay .caption {pointer-events:none;}
+
+.strip {display:flex; align-items:center; gap:8px; max-width:min(620px,calc(100% - 32px)); flex-wrap:wrap; padding:7px 8px 7px 12px; margin-top:-46px; border:1px solid var(--rule); border-radius:10px; background:var(--card); box-shadow:0 8px 28px #0000002b;}
+.strip strong {font-size:12.5px; font-weight:650; white-space:nowrap;}
+.strip small {color:var(--soft); font-size:11.5px; white-space:nowrap;}
+.studio .strip .danger {width:36px; padding:0; color:var(--red);}
+.studio .strip .danger:hover:not(:disabled) {background:var(--red-soft); border-color:var(--red);}
+
+.notes {position:absolute; left:50%; bottom:66px; transform:translateX(-50%); display:grid; justify-items:center; gap:8px; width:min(560px,calc(100% - 32px)); pointer-events:none;}
+.notes p {display:flex; align-items:center; gap:12px; padding:9px 14px; border-radius:9px; background:var(--ink); color:var(--paper); font-size:13px; line-height:1.45; box-shadow:0 6px 22px #0003; pointer-events:auto;}
+.notes .help {padding:5px 6px 5px 14px; background:var(--card); color:var(--ink); border:1px solid var(--rule);}
+
+.side {min-width:0; min-height:0; display:grid; grid-template-rows:auto minmax(0,1fr); gap:10px; padding:16px; border-left:1px solid var(--rule); background:var(--card);}
+.side header {display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; min-height:36px;}
+.side h2 {font-size:13px; font-weight:650;}
+.side header div {display:flex; gap:4px;}
+.front {width:100%; height:100%; max-height:70vh; touch-action:none;}
+.board,.rod {fill:var(--fill); stroke:var(--ink); stroke-width:1; vector-effect:non-scaling-stroke;}
+.board[data-pick],.rod[role=button] {cursor:pointer;}
+.board[data-glass] {fill-opacity:.35;}
+.rod {fill:var(--soft);}
+.board[data-hover] {fill:var(--hover);}
+.board[data-selected],.rod[data-selected] {fill:var(--on);}
+.space {fill:var(--red); fill-opacity:.05; stroke:var(--red); stroke-width:1; stroke-dasharray:4 4; vector-effect:non-scaling-stroke; cursor:crosshair;}
+.space[data-aimed=ready] {fill-opacity:.16;}
+.space[data-aimed=blocked] {fill:var(--ink); fill-opacity:.12; cursor:not-allowed;}
+.studio .space:focus-visible,.studio .board:focus-visible {outline:none; stroke-width:3;}
+.ghost {pointer-events:none;}
+.ghost rect {fill:var(--red); fill-opacity:.35; stroke:var(--red); stroke-width:1.5; vector-effect:non-scaling-stroke;}
+
+@media(max-width:1100px) {.studio .tools button {width:46px; min-height:44px;}.tools button span {display:none;}}
+@media(max-width:900px) {.studio[data-drawings] {grid-template-columns:minmax(0,1fr);}.side {display:none;}}
+@media(pointer:coarse) {.studio button,.field {min-height:44px;}.studio .stepper button {width:44px;}}

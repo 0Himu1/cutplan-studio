@@ -30,6 +30,20 @@ colors:
   danger-fill: "#B91C1C"
   danger-hover: "#991B1B"
   dialog-backdrop: "rgb(0 0 0 / 65%)"
+  studio-light-paper: "#F5F0EC"
+  studio-light-card: "#FFFDFB"
+  studio-light-ink: "#24211F"
+  studio-light-rule: "#D3C9C0"
+  studio-light-red: "#C9261D"
+  studio-light-selected: "#E8352C"
+  studio-light-hover: "#F4B3A8"
+  studio-dark-paper: "#14141F"
+  studio-dark-card: "#1F1F33"
+  studio-dark-ink: "#ECEAF6"
+  studio-dark-rule: "#3A3A58"
+  studio-dark-red: "#FF8573"
+  studio-dark-selected: "#D2463B"
+  studio-dark-hover: "#7C4A4C"
 typography:
   display:
     fontFamily: "Inter, sans-serif"
@@ -337,3 +351,13 @@ Keep the existing compact inspector, typography and theme tokens. Group Body, Ba
 ### Material catalog — 25 October 2026
 
 Use a searchable grid rather than simultaneous list and long form. Cards show a quiet material mark or actual finish swatch, specification, price and labelled state. Clicking replaces the grid with a centered compact editor; successful saves return to the grid. Preserve the existing Inter typography and paired white/ink/indigo theme tokens. Reuse cabinet fields and tooltips, separate editing tasks, and keep the Save footer visible within the available viewport. Phone controls use 44 px targets.
+
+## Click editor (Studio) — 23 December 2026
+
+The cabinet click editor uses its own paper, ink and red (`studio-*` tokens), scoped to `cabinet-studio.module.css` and `STUDIO_PALETTES` in `studio-scene.ts`. The rest of the app keeps the indigo accent.
+
+- The model is a line drawing: plain faces with thin dark outlines. **Real colours** shows the chosen boards.
+- Red means measurement, the active part tool, or a selected part. Hover is a paler red. Nothing else uses it.
+- Measurements sit on the model and are typed in place. Every edit applies at once and is one undo step.
+- A refused edit changes nothing and says why.
+- The front view offers every space and part to the keyboard.

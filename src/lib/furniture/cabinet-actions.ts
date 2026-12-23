@@ -112,9 +112,11 @@ function locate(value:CabinetInput,input:CabinetInput,panelId:string,calculated:
     const own=findSection(comps,parent(id)),up=own??findSection(comps,parent(parent(id)));
     if(up){
       const path=own?parent(id):parent(parent(id)),prefix=`cabinet/${path}/`;
+      // Door leaves are named after the lowest section they cover, but they are not part of its contents.
+      const inside=(p:string)=>p.startsWith(prefix)&&p!==prefix+'separator'&&!/\/door-\d+$/.test(p);
       if(own&&tail==='separator')return make('shelf',path,'Shelf',p=>p===prefix+'separator');
-      if(up.section.type==='drawer')return make('drawer',path,up.section.drawers.length>1?'Drawers':'Drawer',p=>p.startsWith(prefix)&&p!==prefix+'separator');
-      if(up.section.rack)return make('rack',path,up.section.shelfCount>1?'Shoe racks':'Shoe rack',p=>p.startsWith(prefix)&&p!==prefix+'separator');
+      if(up.section.type==='drawer')return make('drawer',path,up.section.drawers.length>1?'Drawers':'Drawer',inside);
+      if(up.section.rack)return make('rack',path,up.section.shelfCount>1?'Shoe racks':'Shoe rack',inside);
       if(up.section.type==='shelf'&&/^shelf-\d+$/.test(tail)){
         const legacy=!value.compartmentMode;
         return make('shelves',path,up.section.shelfCount>1?'Shelves':'Shelf',p=>legacy?/^cabinet\/shelf-\d+$/.test(p):p.startsWith(prefix)&&/shelf-\d+$/.test(p));

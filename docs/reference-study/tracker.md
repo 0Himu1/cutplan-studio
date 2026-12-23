@@ -253,6 +253,14 @@ The record behind each decision: the context, the options, the reasoning, the ev
 - **Context:** the owner found the form slow to use and asked for the interaction shown in the [wardrobe study](cabinet-reel.md). The phases and tests are in the [approved plan](plan-click-editor.md).
 - **Finding, saving:** with all earlier migrations applied to a local test database, the save check rejected all 72 templates because it accepted only the original field names. `202612230001_cabinet_design_options.sql` accepts all 72 locally. The hosted database has not been checked or changed.
 - **Finding, 3D:** the viewport rebuilt its WebGL renderer on every edit, which is too slow for clicking parts into place.
+- **Browser baseline:** on unmodified `c645ecc`, 83 of 110 browser tests passed and 27 failed, mostly because they look for controls the current app no longer has (for example `Enable compartments`). New work is compared with that list.
+- **Built so far (Phases 0–3):**
+  - `cabinet-actions.ts` holds every click edit. Each returns a complete valid design or a reason, and group edits change all parts or none.
+  - Shoe racks are real boards in the cut list (`rack` on a shelf section). Contents and drawing layout are saved fields that never change parts; they have no controls yet.
+  - `src/components/furniture/studio/` and `studio-scene.ts` are the new workspace. One 3D scene lives for the whole session, so the camera stays still while building.
+  - **Try click editor** in the editor header switches between the two editors and is remembered per browser. The classic editor remains the default until Phase 8.
+- **Kept different from the reel:** CutPlan places a board between racks and drawers, so clear heights differ. A door-frame strip still appears only where doors hinge on both sides of an upright.
+- **Next:** the owner tries Phase 3 before Phase 4 (doors, opening and handles) starts. The migration still needs approval before it reaches the hosted database.
 
 ### Rule sources
 

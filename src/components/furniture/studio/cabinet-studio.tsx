@@ -1,0 +1,193 @@
+'use client';
+import {useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
+import {ArrowLeftToLine,ArrowRightToLine,Box,LayoutTemplate,Maximize2,PanelRight,SlidersHorizontal,SwatchBook,Trash2,ZoomIn,ZoomOut} from 'lucide-react';
+import {calculateCabinet,type CabinetInput} from '@/lib/furniture/cabinet';
+import {SHOE_RACK} from '@/lib/furniture/compartments';
+import {cabinetParts,cabinetSpaces,equalBays,extendShelf,placePart,removeParts,resizeCabinet,sectionOf,setBayWidth,setCount,setDrawerHeight,setGap,setRack,setRailOffset,type ActionResult,type Part,type Space,type ToolKind} from '@/lib/furniture/cabinet-actions';
+import {panelBounds} from '@/lib/furniture/editor';
+import type {MaterialCatalog} from '@/lib/furniture/materials';
+import type {Aim,StudioView} from '@/components/three/studio-scene';
+import {useMeasurementUnit} from '@/components/measurement/unit-provider';
+import {formatMeasurement,isImperial} from '@/lib/measurement';
+import {LengthField,PartIcon,Stepper} from './studio-fields';
+import {StudioFront} from './studio-front';
+import {StudioViewport,type Ghost} from './studio-viewport';
+import styles from './cabinet-studio.module.css';
+
+const TOOLS:[ToolKind,string,string][]=[['drawer','Drawer','a drawer'],['shelf','Shelf','a shelf'],['rack','Shoe rack','a shoe rack'],['rail','Rail','a hanging rail'],['upright','Upright','an upright']];
+const PLURAL:Partial<Record<Part['kind'],string>>={drawer:'drawer stacks',rack:'shoe rack stacks',rail:'rails',shelf:'shelves',shelves:'shelf sets',upright:'uprights',door:'doors',carcass:'panels'};
+const EDITABLE=new Set<Part['kind']>(['drawer','rack','rail','shelf','shelves','upright']);
+type Props={
+  input:CabinetInput;catalog:MaterialCatalog;disabled:boolean;
+  /** The editor's 3D, 2D and Sheets switch, placed inside this toolbar. */
+  modes:ReactNode;
+  onCommit:(input:CabinetInput)=>void;onAdvanced:()=>void;onMaterials:()=>void;onTemplates:()=>void;onPanel:(panelId:string)=>void;
+  onContext:(panelId:string,at:{x:number;y:number})=>void;onUnavailable:()=>void;
+};
+/** Position and size identify a board: ids may be reused when a space is split. */
+const signature=(p:{pose:{positionMm:number[]};widthMm:number;heightMm:number;role:string})=>[p.role,...p.pose.positionMm.map(v=>Math.round(v)),Math.round(p.widthMm),Math.round(p.heightMm)].join();
+const same=(values:number[])=>values.every(value=>Math.abs(value-values[0])<.05);
+
+/** Everything the editor derives from one design, recalculated only when the design changes. */
+function useModel(input:CabinetInput){
+  return useMemo(()=>{
+    const calculation=calculateCabinet(input),spaces=cabinetSpaces(input,calculation),parts=cabinetParts(input,calculation),byId=new Map<string,Part>();
+    for(const part of parts){for(const id of part.panelIds)byId.set(id,part);if(part.kind==='rail')byId.set(part.path+'/rod',part);}
+    return {calculation,spaces,parts,byId};
+  },[input]);
+}
+
+export function CabinetStudio({input,catalog,disabled,modes,onCommit,onAdvanced,onMaterials,onTemplates,onPanel,onContext,onUnavailable}:Props){
+  const {unit}=useMeasurementUnit();
+  const [tool,setTool]=useState<ToolKind|null>(null),[aim,setAim]=useState<Aim>(null),[hoverId,setHoverId]=useState(''),[selection,setSelection]=useState<string[]>([]),[several,setSeveral]=useState(false);
+  const [doors,setDoors]=useState(true),[base,setBase]=useState(true),[dimensions,setDimensions]=useState(true),[labels,setLabels]=useState(false),[realColors,setRealColors]=useState(false),[frontDoors,setFrontDoors]=useState(false),[drawings,setDrawings]=useState(true);
+  const [typing,setTyping]=useState(''),[notice,setNotice]=useState<{text:string;serial:number}|null>(null),[command,setCommand]=useState<{view:StudioView;serial:number}>({view:'iso',serial:0});
+  const {calculation,spaces,parts,byId}=useModel(input);
+  const active=disabled?null:tool,selected=useMemo(()=>selection.flatMap(id=>parts.find(part=>part.id===id)??[]),[selection,parts]);
+  const ids=useCallback((part:Part)=>part.kind==='rail'?[part.path+'/rod']:part.panelIds,[]);
+  const marks=useMemo(()=>({selected:new Set(selected.flatMap(ids)),hover:new Set(!active&&byId.get(hoverId)?ids(byId.get(hoverId)!):[])}),[selected,hoverId,byId,active,ids]);
+  const visibility=useMemo(()=>({doors,base,dimensions}),[doors,base,dimensions]);
+  const hasDoors=calculation.panels.some(p=>p.role==='door')||Boolean(calculation.glassParts?.some(p=>p.role==='door')),hasBase=input.skirtingHeightMm>0||Boolean(input.legs);
+  const snapMm=isImperial(unit)?25.4:50;
+
+  // Pointer moves inside one 5 mm step keep the same aim, so the preview is not recalculated for them.
+  const pointAt=useCallback((next:Aim)=>setAim(previous=>{
+    if(!next)return null;
+    const x=Math.round(next.x/5)*5,y=Math.round(next.y/5)*5;
+    return previous&&previous.space===next.space&&previous.x===x&&previous.y===y?previous:{space:next.space,x,y};
+  }),[]);
+  // The preview is the real result of the click, so what is shown is what is added.
+  const ghost=useMemo<Ghost>(()=>{
+    if(!active||!aim||!spaces.some(space=>space.id===aim.space.id))return null;
+    const result=placePart(input,{tool:active,spaceId:aim.space.id,xMm:aim.x,yMm:aim.y,snapMm});if(!result.ok)return {space:aim.space,ok:false,panels:[],rods:[]};
+    const next=calculateCabinet(result.input),old=new Set(calculation.panels.map(signature)),rods=new Set((calculation.hardware??[]).map(rod=>rod.positionMm.map(Math.round).join()));
+    return {space:aim.space,ok:true,panels:next.panels.filter(p=>p.role!=='back'&&p.role!=='door'&&!old.has(signature(p))),rods:(next.hardware??[]).filter(rod=>!rods.has(rod.positionMm.map(Math.round).join()))};
+  },[active,aim,input,calculation,spaces,snapMm]);
+
+  const say=useCallback((text:string)=>setNotice(previous=>({text,serial:(previous?.serial??0)+1})),[]);
+  useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(null),7000);return()=>clearTimeout(timer);},[notice]);
+  /** One action, one undo step. A refusal changes nothing and says why. */
+  function run(result:ActionResult){if(!result.ok){say(result.reason);return false;}setNotice(null);onCommit(result.input);return true;}
+  function choose(next:ToolKind){setAim(null);setTyping('');if(tool===next){setTool(null);return;}setTool(next);setSelection([]);setDoors(false);setNotice(null);}
+  function finish(){setTool(null);setAim(null);}
+  function place(target:Aim){
+    if(!active||!target)return;
+    const result=placePart(input,{tool:active,spaceId:target.space.id,xMm:target.x,yMm:target.y,snapMm});
+    // Parts added in one go stay selected together, so the strip can size them all.
+    if(run(result)&&result.ok&&result.created)setSelection(previous=>[...previous.filter(id=>id.split(':')[0]===active),result.created!]);
+  }
+  function select(id:string,additive:boolean){
+    setTyping('');const part=byId.get(id);
+    if(!part){if(!additive&&!several)setSelection([]);return;}
+    onPanel(part.panelIds.includes(id)?id:'');
+    setSelection(previous=>{
+      if(!(additive||several))return [part.id];
+      if(previous.includes(part.id))return previous.filter(value=>value!==part.id);
+      return [...previous.filter(value=>value.split(':')[0]===part.kind),part.id];
+    });
+  }
+  const editable=selected.filter(part=>EDITABLE.has(part.kind));
+  function remove(){if(editable.length&&run(removeParts(input,editable)))setSelection([]);}
+  const keys=useRef<(event:KeyboardEvent)=>void>(()=>{});
+  useEffect(()=>{keys.current=event=>{
+    if(disabled||event.defaultPrevented||(event.target as HTMLElement).closest?.('input,select,textarea,dialog,[contenteditable=true]'))return;
+    if(event.key==='Escape'){if(tool)finish();else setSelection([]);}
+    if((event.key==='Delete'||event.key==='Backspace')&&editable.length&&!tool){event.preventDefault();remove();}
+  };});
+  useEffect(()=>{const listen=(event:KeyboardEvent)=>keys.current(event);window.addEventListener('keydown',listen);return()=>window.removeEventListener('keydown',listen);},[]);
+  const look=(view:StudioView)=>setCommand(previous=>({view,serial:previous.serial+1}));
+
+  const front=useMemo(()=>{const side=calculation.panels.find(p=>p.role==='side');return side?side.pose.positionMm[2]+side.widthMm/2:input.depthMm;},[calculation,input.depthMm]);
+  const bays=(calculation.openings??[]).filter(o=>o.kind==='compartment'&&o.id.startsWith('layout/')&&o.id.split('/').length===2);
+  const show=(mm:number)=>formatMeasurement(mm,unit).replace(/ mm$/,'');
+  const dimension=(key:string,label:string,mm:number,at:number[],apply:(mm:number)=>ActionResult,span?:number[],least=20)=><div key={key} className={styles.dimension} data-at={at.join()} data-span={span?.join()} data-least={least}>
+    {typing===key?<LengthField label={label} mm={mm} autoFocus onCommit={value=>run(apply(value))} onDone={()=>setTyping('')}/>:<button type="button" disabled={disabled} aria-label={`${label}: ${formatMeasurement(mm,unit)}. Change`} onClick={()=>setTyping(key)}>{show(mm)}</button>}</div>;
+  const gap=(space:Space)=>dimension('gap:'+space.id,`Clear height, ${space.bay}`,space.heightMm,[space.x+space.widthMm*.82,space.y+space.heightMm/2,front],value=>setGap(input,space.id,value),[space.x,space.y,front,space.x,space.y+space.heightMm,front]);
+
+  function centreOf(part:Part){
+    const rod=part.kind==='rail'?calculation.hardware?.find(item=>item.id===part.path+'/rod'):undefined;
+    if(rod)return [rod.positionMm[0],rod.positionMm[1],front];
+    const boxes=calculation.panels.filter(p=>part.panelIds.includes(p.panelId)).map(panelBounds);if(!boxes.length)return null;
+    const middle=(axis:0|1)=>(Math.min(...boxes.map(b=>b.min[axis]))+Math.max(...boxes.map(b=>b.max[axis])))/2;
+    return [middle(0)-Math.min(120,input.widthMm*.08),middle(1),front];
+  }
+  function strip(){
+    if(!selected.length||typing)return null;
+    const kind=selected[0].kind,sections=selected.map(part=>sectionOf(input,part.path)),first=sections[0],last=selected.at(-1)!;
+    const boxes=calculation.panels.filter(p=>ids(last).includes(p.panelId)).map(p=>({x:p.pose.positionMm[0],y:panelBounds(p).max[1]}));
+    const rod=kind==='rail'?calculation.hardware?.find(item=>item.id===last.path+'/rod'):undefined;
+    const at=rod?[rod.positionMm[0],rod.positionMm[1],front]:boxes.length?[boxes.reduce((sum,b)=>sum+b.x,0)/boxes.length,Math.max(...boxes.map(b=>b.y)),front]:[input.widthMm/2,input.heightMm/2,front];
+    const title=selected.length>1?`${selected.length} ${PLURAL[kind]??'parts'}`:selected[0].kind==='carcass'||kind==='door'?calculation.panels.find(p=>p.panelId===selected[0].panelIds[0])?.label??selected[0].label:selected[0].label;
+    const counts=sections.map(section=>kind==='drawer'?section?.drawers.length??1:section?.shelfCount??1),total=counts.reduce((a,b)=>a+b,0);
+    const drawerHeights=sections.flatMap(section=>section?.drawers.map(d=>d.heightMm)??[]),bay=kind==='upright'?calculation.openings?.find(o=>o.id===leftOf(input,last.path)):undefined;
+    const shelf=kind==='shelf'&&selected.length===1?calculation.panels.find(p=>p.panelId===selected[0].panelIds[0]):undefined;
+    const beside=(direction:-1|1)=>shelf&&spaces.find(space=>!space.blocked&&shelf.pose.positionMm[1]>space.y&&shelf.pose.positionMm[1]<space.y+space.heightMm&&(direction<0?Math.abs(space.x+space.widthMm-(shelf.pose.positionMm[0]-shelf.widthMm/2)):Math.abs(space.x-(shelf.pose.positionMm[0]+shelf.widthMm/2)))<60);
+    const extend=(direction:-1|1)=>{const space=beside(direction);if(!space||!shelf)return null;const Icon=direction<0?ArrowLeftToLine:ArrowRightToLine,label=`Extend shelf into the bay on the ${direction<0?'left':'right'}`;
+      return <button type="button" aria-label={label} title={label} onClick={()=>{const result=extendShelf(input,shelf.panelId,space.id);if(run(result)&&result.ok&&result.created)setSelection([result.created]);}}><Icon size={17}/></button>;};
+    return <div className={styles.strip} role="group" aria-label={`Edit ${title}`} data-at={at.join()} data-clamp="76,16,118,16" style={kind==='upright'?{marginTop:-84}:undefined}>
+      <strong>{title}</strong>
+      {(kind==='drawer'||kind==='rack'||kind==='shelves')&&<><Stepper label={kind==='drawer'?'Drawers':kind==='rack'?'Shoe racks':'Shelves'} value={counts[0]} mixed={!same(counts)} max={kind==='drawer'?6:kind==='rack'?8:20} disabled={disabled} onChange={count=>run(setCount(input,selected,count))}/>{selected.length>1&&<small>{same(counts)?`${counts[0]} each · `:''}{total} total</small>}</>}
+      {kind==='drawer'&&drawerHeights.length>0&&<LengthField label="Drawer height" short="H" mm={drawerHeights[0]} mixed={!same(drawerHeights)} disabled={disabled} onCommit={value=>run(setDrawerHeight(input,selected,value))}/>}
+      {kind==='rack'&&first?.rack&&<><LengthField label="Rack front height" short="Front" mm={first.rack.frontMm} mixed={!same(sections.map(s=>s?.rack?.frontMm??SHOE_RACK.frontMm))} disabled={disabled} onCommit={value=>run(setRack(input,selected,{frontMm:value}))}/><LengthField label="Space above each rack" short="Space" mm={first.rack.gapMm} mixed={!same(sections.map(s=>s?.rack?.gapMm??SHOE_RACK.gapMm))} disabled={disabled} onCommit={value=>run(setRack(input,selected,{gapMm:value}))}/></>}
+      {kind==='rail'&&first&&<LengthField label="Rail distance from the top" short="From top" mm={first.rodOffsetMm} mixed={!same(sections.map(s=>s?.rodOffsetMm??0))} disabled={disabled} onCommit={value=>run(setRailOffset(input,selected,value))}/>}
+      {bay&&selected.length===1&&<LengthField label="Width of the bay on the left" short="Left bay" mm={bay.widthMm} disabled={disabled} onCommit={value=>run(setBayWidth(input,bay.id,value))}/>}
+      {extend(-1)}{extend(1)}
+      {!EDITABLE.has(kind)&&<button type="button" onClick={onMaterials}><SwatchBook size={16}/>Material</button>}
+      {editable.length>0&&<button type="button" className={styles.danger} aria-label={`Delete ${title}`} title="Delete" disabled={disabled} onClick={remove}><Trash2 size={17}/></button>}
+    </div>;
+  }
+  const chip=(label:string,pressed:boolean,toggle:()=>void)=><button type="button" className={styles.chip} aria-pressed={pressed} onClick={toggle}><i aria-hidden="true"/>{label}</button>;
+  const help=active?`Click a space to add ${TOOLS.find(([id])=>id===active)![2]}. Press Esc when you are done.`:several?'Click parts of the same kind to edit them together.':'';
+
+  return <div className={styles.studio} data-drawings={drawings||undefined} data-tool={active??'none'} aria-label="Click editor" role="group">
+    <div className={styles.model}>
+      <StudioViewport input={input} calculation={calculation} catalog={catalog} realColors={realColors} visibility={visibility} marks={marks} spaces={spaces} placing={Boolean(active)} ghost={ghost} command={command}
+        onAim={pointAt} onPlace={place} onHover={setHoverId} onSelect={select} onContext={(id,at)=>{const part=byId.get(id);if(part)setSelection([part.id]);if(part?.panelIds.includes(id))onContext(id,at);}} onUnavailable={onUnavailable}>
+        {dimensions&&<>
+          {dimension('width','Cabinet width',input.widthMm,[input.widthMm/2,-70,front+40],widthMm=>resizeCabinet(input,{widthMm}))}
+          {dimension('height','Cabinet height',input.heightMm,[-110,input.heightMm/2,front],heightMm=>resizeCabinet(input,{heightMm}))}
+          {dimension('depth','Cabinet depth',input.depthMm,[input.widthMm+110,0,input.depthMm/2],depthMm=>resizeCabinet(input,{depthMm}))}
+          {bays.length>1&&bays.map(bay=>dimension('bay:'+bay.id,`${bay.label} width`,bay.widthMm,[bay.x+bay.widthMm/2,input.heightMm+45,front],value=>setBayWidth(input,bay.id,value),[bay.x,0,front,bay.x+bay.widthMm,0,front],34))}
+          {!doors&&spaces.map(gap)}
+        </>}
+        {labels&&!doors&&parts.filter(part=>['drawer','rack','shelf','shelves','rail'].includes(part.kind)).map(part=>{const at=centreOf(part);return at&&<span key={'label:'+part.id} className={styles.caption} data-at={at.join()}>{part.label}</span>;})}
+        {strip()}
+      </StudioViewport>
+      <div className={styles.bar}><div className={styles.lead}><div className={styles.size} role="group" aria-label="Cabinet size">
+        <LengthField label="Width" short="W" mm={input.widthMm} disabled={disabled} onCommit={widthMm=>run(resizeCabinet(input,{widthMm}))}/>
+        <LengthField label="Height" short="H" mm={input.heightMm} disabled={disabled} onCommit={heightMm=>run(resizeCabinet(input,{heightMm}))}/>
+        <LengthField label="Depth" short="D" mm={input.depthMm} disabled={disabled} onCommit={depthMm=>run(resizeCabinet(input,{depthMm}))}/>
+      </div>{modes}
+      <div className={styles.more}>
+        <button type="button" onClick={onTemplates} disabled={disabled}><LayoutTemplate size={16}/>Templates</button>
+        <button type="button" onClick={onAdvanced} disabled={disabled}><SlidersHorizontal size={16}/>Advanced</button>
+        {input.compartmentMode==='manual'&&bays.length>1&&!same(bays.map(bay=>bay.widthMm))&&<button type="button" disabled={disabled} onClick={()=>run(equalBays(input))}>Equal bays</button>}
+      </div></div>
+      <div className={styles.tools} role="toolbar" aria-label="Add parts">{TOOLS.map(([id,label])=>{const Icon=PartIcon[id];return <button key={id} type="button" aria-label={`Add ${label.toLowerCase()}`} aria-pressed={active===id} disabled={disabled} onClick={()=>choose(id)}><Icon/><span>{label}</span></button>;})}</div></div>
+      <div className={styles.notes}>
+        {notice&&<p key={notice.serial} role="alert">{notice.text}</p>}
+        {help&&<p role="status" className={styles.help}>{help}<button type="button" onClick={()=>{finish();setSeveral(false);}}>Done</button></p>}
+      </div>
+      <div className={styles.chips} role="group" aria-label="Show">
+        {hasBase&&chip('Base',base,()=>setBase(value=>!value))}
+        {hasDoors&&chip('Doors',doors,()=>{setDoors(value=>!value);if(!doors)finish();})}
+        {chip('Dimensions',dimensions,()=>setDimensions(value=>!value))}
+        {chip('Labels',labels,()=>setLabels(value=>!value))}
+        {chip('Real colours',realColors,()=>setRealColors(value=>!value))}
+        {chip('Select several',several,()=>{setSeveral(value=>!value);finish();})}
+      </div>
+      <div className={styles.views} role="group" aria-label="View">
+        <button type="button" onClick={()=>look('iso')}><Box size={16}/>3D</button><button type="button" onClick={()=>look('front')}>Front</button><button type="button" onClick={()=>look('side')}>Side</button><button type="button" onClick={()=>look('top')}>Top</button>
+        <button type="button" aria-label="Zoom out" onClick={()=>look('out')}><ZoomOut size={16}/></button><button type="button" aria-label="Zoom in" onClick={()=>look('in')}><ZoomIn size={16}/></button><button type="button" aria-label="Fit cabinet" onClick={()=>look('fit')}><Maximize2 size={16}/></button>
+        <button type="button" aria-label="Drawings" aria-pressed={drawings} title="Drawings" onClick={()=>setDrawings(value=>!value)}><PanelRight size={16}/></button>
+      </div>
+    </div>
+    {drawings&&<aside className={styles.side} aria-label="Drawings"><header><h2>Front view</h2>{hasDoors&&<div role="group" aria-label="Front view doors"><button type="button" aria-pressed={!frontDoors} onClick={()=>setFrontDoors(false)}>Inside</button><button type="button" aria-pressed={frontDoors} onClick={()=>setFrontDoors(true)}>With doors</button></div>}</header>
+      <StudioFront input={input} calculation={calculation} spaces={spaces} parts={byId} marks={marks} ghost={ghost} placing={active?TOOLS.find(([id])=>id===active)![1].toLowerCase():null} doors={frontDoors&&!active} onAim={pointAt} onPlace={place} onSelect={select} onHover={setHoverId}/></aside>}
+  </div>;
+}
+/** The bay an upright closes on its left side. */
+function leftOf(input:CabinetInput,path:string){
+  const siblings=(calculateCabinet(input).openings??[]).filter(o=>o.kind==='compartment'&&o.id.slice(0,o.id.lastIndexOf('/'))===path.slice(0,path.lastIndexOf('/')));
+  return siblings[siblings.findIndex(o=>o.id===path)-1]?.id??'';
+}

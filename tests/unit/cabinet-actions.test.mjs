@@ -126,6 +126,17 @@ test('a rail is listed as a part and can be deleted',()=>{
   assert.equal(parts(input,'rail').length,1);assert.equal(parts(ok(A.removeParts(input,parts(input,'rail'))),'rail').length,0);
 });
 
+test('selecting a drawer or rack never includes the doors in front of it',()=>{
+  for(const tool of ['drawer','rack']){
+    let input=wardrobe();input=ok(place(input,tool,inBay(input,0)[0]));
+    const part=parts(input,tool)[0];assert.ok(part.panelIds.length>1);assert.ok(part.panelIds.every(id=>!/door-\d+$/.test(id)),part.panelIds.join());
+  }
+  for(const preset of CABINET_PRESETS){
+    const input=furnitureInput(cabinetPreset(preset.id)),roles=new Map(calculateCabinet(input).panels.map(p=>[p.panelId,p.role]));
+    for(const part of A.cabinetParts(input))if(part.kind!=='door'&&part.kind!=='carcass')assert.ok(part.panelIds.every(id=>roles.get(id)!=='door'),`${preset.id} ${part.id}`);
+  }
+});
+
 test('contents never change the parts',()=>{
   const input=wardrobe(),path=inBay(input,0)[0].path,full=ok(A.setContents(input,[{kind:'rail',path}],'clothes'));
   assert.equal(A.sectionOf(full,path).contents,'clothes');assert.deepEqual(calculateCabinet(full).panels,calculateCabinet(input).panels);
