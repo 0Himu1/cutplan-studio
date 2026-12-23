@@ -172,3 +172,47 @@ test('door type, handles, count and hinge side are single edits with undo',async
   await page.getByRole('group',{name:'Doors per bay'}).getByRole('button',{name:/^Fewer/}).click();await expect(button(page,'Add doors')).toBeVisible();
   await button(page,'Add doors').click();await expect(view(page)).toHaveAttribute('data-visible-doors','4');
 });
+
+const drawing=(page:Page,id:string)=>page.locator(`svg[data-drawing="${id}"]`);
+const cutLine=(page:Page,letter:string)=>page.getByRole('slider',{name:`Section ${letter} position`});
+
+test('section cuts are placed, dragged, moved by keyboard, removed and saved without changing a part',async({page})=>{
+  await open(page);await tool(page,'drawer').click();await clickSpace(page,0);await page.keyboard.press('Escape');await page.keyboard.press('Escape');
+  const count=await panels(page),parts=JSON.stringify((await design(page)).compartments);
+  await expect(drawing(page,'section-a').locator('[class*=cut]').first()).toBeVisible();await expect(cutLine(page,'A')).toHaveAttribute('aria-valuetext',/from the left/);
+  await page.getByRole('button',{name:'Add a section'}).click();await expect(page.getByRole('status').filter({hasText:'Click to place section B'})).toBeVisible();
+  const plan=(await drawing(page,'plan').boundingBox())!;await page.mouse.move(plan.x+plan.width*.55,plan.y+plan.height*.5);await page.mouse.move(plan.x+plan.width*.6,plan.y+plan.height*.5);
+  await page.mouse.click(plan.x+plan.width*.6,plan.y+plan.height*.5);
+  await expect(page.getByRole('button',{name:'Section B',exact:true})).toHaveAttribute('aria-pressed','true');await expect(drawing(page,'section-b')).toBeVisible();await expect(cutLine(page,'A')).toBeVisible();
+  const at=async()=>Number(await cutLine(page,'B').getAttribute('aria-valuenow')),placed=await at();expect((await design(page)).drawings.cutsMm).toHaveLength(2);
+  const line=(await cutLine(page,'B').locator('circle').boundingBox())!,y=line.y+line.height/2;await page.mouse.move(line.x+line.width/2,y);await page.mouse.down();await page.mouse.move(line.x-30,y,{steps:5});await page.mouse.up();
+  const dragged=await at();expect(dragged).toBeLessThan(placed-50);expect(Math.round((await design(page)).drawings.cutsMm[1])).toBe(dragged);
+  await undo(page);await expect.poll(at).toBe(placed);
+  await cutLine(page,'B').focus();await page.keyboard.press('ArrowLeft');await expect.poll(at).toBe(placed-10);
+  await page.getByRole('button',{name:'Remove section B'}).click();await expect(cutLine(page,'B')).toHaveCount(0);await expect(page.getByRole('button',{name:/^Remove section/})).toHaveCount(0);
+  await page.getByRole('button',{name:'Add a section'}).click();await page.keyboard.press('Escape');await expect(cutLine(page,'B')).toHaveCount(0);
+  await page.getByRole('button',{name:'Add a section'}).click();await page.keyboard.press('Enter');await expect(cutLine(page,'B')).toBeVisible();const kept=await at();
+  expect(await panels(page)).toBe(count);expect(JSON.stringify((await design(page)).compartments)).toBe(parts);
+  await page.getByRole('button',{name:'Save browser design'}).click();await expect(page.locator('.cad-save-state')).toContainText('Saved');await page.reload();await expect.poll(at).toBe(kept);
+});
+
+test('drawings follow every edit, and parts can be picked in the section',async({page})=>{
+  await open(page);await expect(drawing(page,'plan').locator('polyline')).toHaveCount(4);const before=await drawing(page,'section-a').locator('polygon').count();
+  await tool(page,'drawer').click();await clickSpace(page,0);await page.keyboard.press('Escape');await page.keyboard.press('Escape');
+  await expect.poll(()=>drawing(page,'section-a').locator('polygon').count()).toBeGreaterThan(before);
+  await drawing(page,'section-a').locator('polygon[class*=beyond][data-pick]').last().click();await expect(strip(page)).toContainText('Drawer');await page.keyboard.press('Escape');
+  const depth=page.getByLabel('Depth (mm)',{exact:true});await depth.fill('500');await depth.press('Enter');await expect(drawing(page,'section-a').getByText('500',{exact:true})).toBeVisible();await expect(drawing(page,'plan').getByText('500',{exact:true})).toBeVisible();
+  const height=page.getByLabel(/^Plan height/);await height.fill('100');await height.press('Enter');expect((await design(page)).drawings.planMm).toBe(100);await expect(page.getByRole('group',{name:/^Plan, cut 100 mm/})).toBeVisible();
+  await page.getByRole('button',{name:'With doors',exact:true}).click();await expect(drawing(page,'front-doors').locator('polyline[class*=dash]')).toHaveCount(4);
+});
+
+test('warnings name the bay, show the part and offer a fix as one undo step',async({page})=>{
+  await open(page);const list=page.getByRole('region',{name:'Warnings'});await expect(list).toContainText('No problems found');
+  const doors=await panels(page),left=await onFront(page,.1,.3);await expect(view(page)).toHaveAttribute('data-visible-doors','4');await page.mouse.click(left.x,left.y);await strip(page).getByRole('button',{name:'Fewer: Doors in this bay'}).click();
+  await expect(view(page)).toHaveAttribute('data-visible-doors','3');const single=await panels(page),item=list.getByRole('listitem').filter({hasText:'Hinged leaves over'});
+  await expect(item).toHaveCount(1);await expect(item).toContainText('Compartment 1');await expect(list).not.toContainText('No problems found');
+  await page.keyboard.press('Escape');await expect(strip(page)).toHaveCount(0);await item.getByRole('button',{name:'Show'}).click();await expect(strip(page)).toContainText('Door');
+  await mkdir(OUT,{recursive:true});await page.screenshot({path:`${OUT}/warnings-light.png`});
+  await item.getByRole('button',{name:'Use two doors'}).click();await expect(item).toHaveCount(0);expect(await panels(page)).toBe(doors);
+  await undo(page);await expect(item).toHaveCount(1);expect(await panels(page)).toBe(single);
+});

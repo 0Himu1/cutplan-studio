@@ -4,6 +4,8 @@ import {ArrowLeftRight,ArrowLeftToLine,ArrowRightToLine,Box,ChevronUp,DoorOpen,E
 import {calculateCabinet,type CabinetInput} from '@/lib/furniture/cabinet';
 import {SHOE_RACK} from '@/lib/furniture/compartments';
 import {bayOf,cabinetParts,cabinetSpaces,doorSummary,equalBays,extendShelf,placePart,removeParts,resizeCabinet,sectionOf,setBayWidth,setCount,setDoorCount,setDoorKind,setHandle,setHingeSide,setDrawerHeight,setGap,setRack,setRailOffset,type ActionResult,type Part,type Space,type ToolKind} from '@/lib/furniture/cabinet-actions';
+import {designWarnings,type DesignWarning} from '@/lib/furniture/design-warnings';
+import {drawingBays} from '@/lib/furniture/drawings';
 import {openDoors,openUnits,shownOpen,toggleOpen,type OpenState} from '@/lib/furniture/opening';
 import type {HandleType} from '@/lib/furniture/purchased';
 import {panelBounds} from '@/lib/furniture/editor';
@@ -12,7 +14,7 @@ import type {Aim,StudioView} from '@/components/three/studio-scene';
 import {useMeasurementUnit} from '@/components/measurement/unit-provider';
 import {formatMeasurement,isImperial} from '@/lib/measurement';
 import {LengthField,PartIcon,Stepper} from './studio-fields';
-import {StudioFront} from './studio-front';
+import {StudioDrawings} from './studio-drawings';
 import {StudioViewport,type Ghost} from './studio-viewport';
 import styles from './cabinet-studio.module.css';
 
@@ -21,6 +23,7 @@ const DOOR_KINDS=[['hinged','Hinged doors'],['sliding','Sliding doors']] as cons
 const HANDLES:[HandleType,string][]=[['knob','Knobs'],['bar','Bar handles'],['profile','Edge profile handles'],['push','Push to open'],['none','No handles']];
 const PLURAL:Partial<Record<Part['kind'],string>>={drawer:'drawer stacks',rack:'shoe rack stacks',rail:'rails',shelf:'shelves',shelves:'shelf sets',upright:'uprights',door:'doors',carcass:'panels'};
 const EDITABLE=new Set<Part['kind']>(['drawer','rack','rail','shelf','shelves','upright']);
+const LABELLED=new Set<Part['kind']>(['drawer','rack','shelf','shelves','rail']);
 type Props={
   input:CabinetInput;catalog:MaterialCatalog;disabled:boolean;
   /** The editor's 3D, 2D and Sheets switch, placed inside this toolbar. */
@@ -44,7 +47,7 @@ function useModel(input:CabinetInput){
 export function CabinetStudio({input,catalog,disabled,modes,onCommit,onAdvanced,onMaterials,onTemplates,onPanel,onContext,onUnavailable}:Props){
   const {unit}=useMeasurementUnit();
   const [tool,setTool]=useState<ToolKind|null>(null),[aim,setAim]=useState<Aim>(null),[hoverId,setHoverId]=useState(''),[selection,setSelection]=useState<string[]>([]),[several,setSeveral]=useState(false);
-  const [doors,setDoors]=useState(true),[base,setBase]=useState(true),[dimensions,setDimensions]=useState(true),[labels,setLabels]=useState(false),[realColors,setRealColors]=useState(false),[frontDoors,setFrontDoors]=useState(false),[drawings,setDrawings]=useState(true);
+  const [doors,setDoors]=useState(true),[base,setBase]=useState(true),[dimensions,setDimensions]=useState(true),[labels,setLabels]=useState(false),[realColors,setRealColors]=useState(false),[drawings,setDrawings]=useState(true);
   const [typing,setTyping]=useState(''),[notice,setNotice]=useState<{text:string;serial:number}|null>(null),[command,setCommand]=useState<{view:StudioView;serial:number}>({view:'iso',serial:0});
   const [opened,setOpened]=useState<OpenState>({}),[doorMenu,setDoorMenu]=useState(false);
   const {calculation,spaces,parts,byId,units,doorway}=useModel(input);
@@ -105,6 +108,15 @@ export function CabinetStudio({input,catalog,disabled,modes,onCommit,onAdvanced,
     // The second leaf may be gone, so keep the first one selected.
     if(result.ok)setSelection(previous=>[...new Set(previous.map(id=>id.startsWith('door:')?id.replace(/door-\d+$/,'door-1'):id))]);
   }
+  const bays=useMemo(()=>drawingBays(input,calculation),[input,calculation]);
+  const warnings=useMemo(()=>designWarnings(input,calculation),[input,calculation]);
+  /** Select the part a warning is about, with the doors out of the way unless it is a door. */
+  function showWarning({target,panelId}:DesignWarning){
+    const owner=target?.slice(0,target.lastIndexOf('/'));
+    const part=(panelId&&byId.get(panelId))||(target&&byId.get(target+'/rod'))||parts.find(item=>item.path===target)||parts.find(item=>item.path===owner)||parts.find(item=>target&&item.path.startsWith(target+'/'));
+    if(!part)return;
+    finish();setTyping('');setSelection([part.id]);setDoors(part.kind==='door');
+  }
   const editable=selected.filter(part=>EDITABLE.has(part.kind));
   function remove(){if(editable.length&&run(removeParts(input,editable)))setSelection([]);}
   const keys=useRef<(event:KeyboardEvent)=>void>(()=>{});
@@ -117,7 +129,6 @@ export function CabinetStudio({input,catalog,disabled,modes,onCommit,onAdvanced,
   const look=(view:StudioView)=>setCommand(previous=>({view,serial:previous.serial+1}));
 
   const front=useMemo(()=>{const side=calculation.panels.find(p=>p.role==='side');return side?side.pose.positionMm[2]+side.widthMm/2:input.depthMm;},[calculation,input.depthMm]);
-  const bays=(calculation.openings??[]).filter(o=>o.kind==='compartment'&&o.id.startsWith('layout/')&&o.id.split('/').length===2);
   const show=(mm:number)=>formatMeasurement(mm,unit).replace(/ mm$/,'');
   const dimension=(key:string,label:string,mm:number,at:number[],apply:(mm:number)=>ActionResult,span?:number[],least=20)=><div key={key} className={styles.dimension} data-at={at.join()} data-span={span?.join()} data-least={least}>
     {typing===key?<LengthField label={label} mm={mm} autoFocus onCommit={value=>run(apply(value))} onDone={()=>setTyping('')}/>:<button type="button" disabled={disabled} aria-label={`${label}: ${formatMeasurement(mm,unit)}. Change`} onClick={()=>setTyping(key)}>{show(mm)}</button>}</div>;
@@ -130,6 +141,7 @@ export function CabinetStudio({input,catalog,disabled,modes,onCommit,onAdvanced,
     const middle=(axis:0|1)=>(Math.min(...boxes.map(b=>b.min[axis]))+Math.max(...boxes.map(b=>b.max[axis])))/2;
     return [middle(0)-Math.min(120,input.widthMm*.08),middle(1),front];
   }
+  const markings=labels?parts.filter(part=>LABELLED.has(part.kind)).flatMap(part=>{const at=centreOf(part);return at?[{id:part.id,at:[at[0],at[1]] as [number,number],text:part.label}]:[];}):[];
   function strip(){
     if(!selected.length||typing)return null;
     const kind=selected[0].kind,sections=selected.map(part=>sectionOf(input,part.path)),first=sections[0],last=selected.at(-1)!;
@@ -178,7 +190,7 @@ export function CabinetStudio({input,catalog,disabled,modes,onCommit,onAdvanced,
           {bays.length>1&&bays.map(bay=>dimension('bay:'+bay.id,`${bay.label} width`,bay.widthMm,[bay.x+bay.widthMm/2,input.heightMm+45,front],value=>setBayWidth(input,bay.id,value),[bay.x,0,front,bay.x+bay.widthMm,0,front],34))}
           {!doors&&spaces.map(gap)}
         </>}
-        {labels&&!doors&&parts.filter(part=>['drawer','rack','shelf','shelves','rail'].includes(part.kind)).map(part=>{const at=centreOf(part);return at&&<span key={'label:'+part.id} className={styles.caption} data-at={at.join()}>{part.label}</span>;})}
+        {labels&&!doors&&parts.filter(part=>LABELLED.has(part.kind)).map(part=>{const at=centreOf(part);return at&&<span key={'label:'+part.id} className={styles.caption} data-at={at.join()}>{part.label}</span>;})}
         {strip()}
       </StudioViewport>
       <div className={styles.bar}><div className={styles.lead}><div className={styles.size} role="group" aria-label="Cabinet size">
@@ -217,8 +229,8 @@ export function CabinetStudio({input,catalog,disabled,modes,onCommit,onAdvanced,
         <button type="button" aria-label="Drawings" aria-pressed={drawings} title="Drawings" onClick={()=>setDrawings(value=>!value)}><PanelRight size={16}/></button>
       </div>
     </div>
-    {drawings&&<aside className={styles.side} aria-label="Drawings"><header><h2>Front view</h2>{hasDoors&&<div role="group" aria-label="Front view doors"><button type="button" aria-pressed={!frontDoors} onClick={()=>setFrontDoors(false)}>Inside</button><button type="button" aria-pressed={frontDoors} onClick={()=>setFrontDoors(true)}>With doors</button></div>}</header>
-      <StudioFront input={input} calculation={calculation} spaces={spaces} parts={byId} marks={marks} ghost={ghost} placing={active?TOOLS.find(([id])=>id===active)![1].toLowerCase():null} doors={frontDoors&&!active} onAim={pointAt} onPlace={place} onSelect={select} onHover={setHoverId} onContext={context}/></aside>}
+    {drawings&&<StudioDrawings bays={bays} input={input} calculation={calculation} spaces={spaces} parts={byId} marks={marks} ghost={ghost} placing={active?TOOLS.find(([id])=>id===active)![1].toLowerCase():null} markings={markings} hasDoors={hasDoors} disabled={disabled} warnings={warnings}
+      onAim={pointAt} onPlace={place} onSelect={select} onHover={setHoverId} onContext={context} onCommit={onCommit} onShow={showWarning} onFix={warning=>{if(warning.fix)run({ok:true,input:warning.fix.input});}}/>}
   </div>;
 }
 /** The bay an upright closes on its left side. */

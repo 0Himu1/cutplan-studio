@@ -270,7 +270,15 @@ The record behind each decision: the context, the options, the reasoning, the ev
   - Fixed: board doors and drawers did not show their handles and hinges in the click editor.
 - **Phase 4 test result:** 301 of 301 unit tests pass. In the browser, 95 of 123 pass, including all 13 click-editor tests. 27 of the 28 failures are the baseline ones. The other, `door-finishes` in the classic editor, ran past its 30 second limit with three browsers running and passed 4 of 4 times alone.
 - **Different from the reel:** its door counter is a total for the wardrobe. CutPlan allows up to two doors per bay, so the counter is per bay and shows the total beside it. Flaps, door styles and per-bay handles stay in Advanced.
-- **Next:** Phase 5, live drawings and warnings. The migration still needs approval before it reaches the hosted database.
+- **Phase 5, live drawings and warnings:** the owner asked to start it on 23 December 2026.
+  - `drawings.ts` slices the calculated boards into 2D lines in millimetres: front with or without doors, a section at any place across the width, and a plan at any height with door swings. Phase 7 will put the same lines on the sheet.
+  - The right panel shows the front, section and plan together and follows every edit. **+** beside Section places a new cut on the plan (up to six). Cuts drag, move with the arrow keys and can be removed. They are saved with the design, are undoable and never change a part.
+  - `design-warnings.ts` groups the calculator's own warnings by bay. **Show** selects the part. A fix button appears only when applying the fix clears that warning: add a divider, use side-mount slides, or use two doors. General advice sits under **General notes**.
+  - Bought-in pieces (arch, worktop, mirror, cornice, rounded shelves, legs) are drawn where they stand.
+  - Fixed: a pressed button lost its label while the pointer was over it.
+- **Phase 5 observations:** a cut stays inside a bay, because a slice along an upright shows one solid board. The first cut sits a third of the way into the first bay, since the middle falls in the gap between two doors. The long-span warning on the board between two sections has no fix button: an upright above that board does not support it.
+- **Phase 5 test result:** 310 of 310 unit tests pass, with the drawings checked on all 72 templates. In the browser, 99 of 126 pass, including all 16 click-editor tests. 26 of the 27 failures are baseline ones. The other, a `foundation` page check, hit a one-off Chrome screenshot error and passed 3 of 3 times alone.
+- **Next:** Phase 6, contents as light outlines. The migration still needs approval before it reaches the hosted database.
 
 ### Rule sources
 
