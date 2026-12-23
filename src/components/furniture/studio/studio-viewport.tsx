@@ -4,13 +4,14 @@ import {useTheme} from 'next-themes';
 import {StudioScene,type Aim,type Marks,type StudioView,type Visibility} from '@/components/three/studio-scene';
 import type {Calculation,CabinetInput,Panel} from '@/lib/furniture/cabinet';
 import type {Space} from '@/lib/furniture/cabinet-actions';
+import type {ContentItem} from '@/lib/furniture/contents';
 import type {OpenState} from '@/lib/furniture/opening';
 import type {MaterialCatalog} from '@/lib/furniture/materials';
 import styles from './cabinet-studio.module.css';
 
 export type Ghost={space:Space;ok:boolean;panels:Panel[];rods:NonNullable<Calculation['hardware']>}|null;
 type Props={
-  input:CabinetInput;calculation:Calculation;catalog:MaterialCatalog;realColors:boolean;visibility:Visibility;marks:Marks;opening:OpenState;
+  input:CabinetInput;calculation:Calculation;contents:ContentItem[];catalog:MaterialCatalog;realColors:boolean;visibility:Visibility;marks:Marks;opening:OpenState;
   spaces:Space[];placing:boolean;ghost:Ghost;command:{view:StudioView;serial:number};
   onAim:(aim:Aim)=>void;onPlace:(aim:Aim)=>void;onHover:(id:string)=>void;onSelect:(id:string,additive:boolean)=>void;onContext:(id:string,at:{x:number;y:number})=>void;onUnavailable:()=>void;
   /** Labels and controls that follow points in the model through data-at. */
@@ -20,7 +21,7 @@ const none:Space[]=[];
 
 /** Thin React wrapper: every prop maps to one scene call, so changing a selection never rebuilds the model. */
 export function StudioViewport(props:Props){
-  const {input,calculation,catalog,realColors,visibility,marks,opening,spaces,placing,ghost,command}=props;
+  const {input,calculation,contents,catalog,realColors,visibility,marks,opening,spaces,placing,ghost,command}=props;
   const host=useRef<HTMLDivElement>(null),overlay=useRef<HTMLDivElement>(null),scene:RefObject<StudioScene|null>=useRef(null),latest=useRef(props);
   const [attempt,setAttempt]=useState(0);
   const theme=useTheme().resolvedTheme==='dark'?'dark':'light';
@@ -36,7 +37,7 @@ export function StudioViewport(props:Props){
     }catch{retry=setTimeout(()=>{if(attempt<2)setAttempt(attempt+1);else latest.current.onUnavailable();},700);}
     return ()=>{clearTimeout(retry);scene.current?.dispose();scene.current=null;};
   },[attempt]);
-  useLayoutEffect(()=>{scene.current?.setModel({input,calculation,catalog,realColors,theme});},[input,calculation,catalog,realColors,theme,attempt]);
+  useLayoutEffect(()=>{scene.current?.setModel({input,calculation,contents,catalog,realColors,theme});},[input,calculation,contents,catalog,realColors,theme,attempt]);
   useLayoutEffect(()=>{scene.current?.setVisibility(visibility);},[visibility,attempt]);
   useLayoutEffect(()=>{scene.current?.setOpening(opening);},[opening,attempt]);
   useLayoutEffect(()=>{scene.current?.setMarks(marks);},[marks,attempt]);

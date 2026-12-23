@@ -278,7 +278,15 @@ The record behind each decision: the context, the options, the reasoning, the ev
   - Fixed: a pressed button lost its label while the pointer was over it.
 - **Phase 5 observations:** a cut stays inside a bay, because a slice along an upright shows one solid board. The first cut sits a third of the way into the first bay, since the middle falls in the gap between two doors. The long-span warning on the board between two sections has no fix button: an upright above that board does not support it.
 - **Phase 5 test result:** 310 of 310 unit tests pass, with the drawings checked on all 72 templates. In the browser, 99 of 126 pass, including all 16 click-editor tests. 26 of the 27 failures are baseline ones. The other, a `foundation` page check, hit a one-off Chrome screenshot error and passed 3 of 3 times alone.
-- **Next:** Phase 6, contents as light outlines. The migration still needs approval before it reaches the hosted database.
+- **Phase 6, contents:** the owner asked to start it on 23 December 2026.
+  - `contents.ts` draws clothes, shoes, boxes, pillows, folded clothes, books and drawer organisers from the saved choice and the calculated boards. The 3D model, front and section use the same outlines.
+  - Buttons beside the selection offer only what that part can hold, work on several parts at once, and remove the contents when clicked again. Each click is one undo step. **Contents** in the lower row hides them without changing the design.
+  - Drawer contents move with the drawer when it opens.
+  - Contents never enter `calculateCabinet`, so the cut list, sheets, purchased items, warnings and G-code stay identical. Tests compare them.
+  - Fixed: the cutting-sheet workspace treated any design change as new boards, so moving a section cut would have cleared its settings, custom parts and finished ticks. It now ignores section cuts and contents (`partsKey`).
+- **Phase 6 observations:** contents belong to a shelf, rail, rack or drawer, so an open space standing on the cabinet floor cannot be dressed until it has a shelf or rail. The plan leaves contents out, as the reel does, to stay readable.
+- **Phase 6 test result:** 314 of 314 unit tests pass, with contents checked against every board on all 72 templates. In the browser, 101 of 128 pass, including all 18 click-editor tests, and the 27 failures are exactly the baseline ones. An earlier run caught the wider edit strip covering a height label; the strip now steps clear of measurements.
+- **Next:** Phase 7, the A3 drawing sheet. The migration still needs approval before it reaches the hosted database.
 
 ### Rule sources
 

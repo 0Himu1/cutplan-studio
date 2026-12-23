@@ -4,6 +4,7 @@ import type {Calculation,CabinetInput,Panel} from '@/lib/furniture/cabinet';
 import type {Space} from '@/lib/furniture/cabinet-actions';
 import {materialForPanel,previewBoardColor,previewPanelColor,type MaterialCatalog} from '@/lib/furniture/materials';
 import {advancePresentation,panelPresentation} from '@/lib/furniture/presentation';
+import type {ContentItem} from '@/lib/furniture/contents';
 import {unitId,type OpenState} from '@/lib/furniture/opening';
 import {panelGeometry} from '@/components/furniture/panel-geometry';
 import {cabinetDetails} from './cabinet-details';
@@ -12,8 +13,8 @@ import {applianceObject,attachHardware,glassPartObject,grommetObjects,hardwareMa
 
 /** Drawing colours for the click editor. Kept beside the DESIGN.md studio tokens. */
 export const STUDIO_PALETTES={
-  light:{fill:'#ffffff',edge:'#24211f',metal:'#bdb5ac',hover:'#f4b3a8',selected:'#e8352c',accent:'#c9261d'},
-  dark:{fill:'#3a3a4e',edge:'#d5d2ea',metal:'#8f8ca8',hover:'#7c4a4c',selected:'#d2463b',accent:'#ff8573'},
+  light:{fill:'#ffffff',edge:'#24211f',metal:'#bdb5ac',content:'#fbf8f5',contentEdge:'#aaa096',hover:'#f4b3a8',selected:'#e8352c',accent:'#c9261d'},
+  dark:{fill:'#3a3a4e',edge:'#d5d2ea',metal:'#8f8ca8',content:'#2e2e42',contentEdge:'#85829f',hover:'#7c4a4c',selected:'#d2463b',accent:'#ff8573'},
 } as const;
 export type StudioTheme=keyof typeof STUDIO_PALETTES;
 export type Aim={space:Space;x:number;y:number}|null;
@@ -23,9 +24,9 @@ type Callbacks={
   select:(id:string,additive:boolean)=>void;context:(id:string,at:{x:number;y:number})=>void;lost:()=>void;
 };
 type Item={id:string;panel?:Panel;unit?:string;object:THREE.Object3D;faces:THREE.Mesh[];base:Map<THREE.Mesh,THREE.Material|THREE.Material[]>;edges:THREE.LineSegments[]};
-export type StudioModel={input:CabinetInput;calculation:Calculation;catalog:MaterialCatalog;realColors:boolean;theme:StudioTheme};
+export type StudioModel={input:CabinetInput;calculation:Calculation;/** Example contents, drawn as light outlines. */contents:ContentItem[];catalog:MaterialCatalog;realColors:boolean;theme:StudioTheme};
 export type Marks={selected:Set<string>;hover:Set<string>};
-export type Visibility={doors:boolean;base:boolean;dimensions:boolean};
+export type Visibility={contents:boolean;doors:boolean;base:boolean;dimensions:boolean};
 
 const isBase=(id:string)=>/^cabinet\/plinth/.test(id);
 const flatten=(object:THREE.Object3D,visit:(mesh:THREE.Mesh)=>void)=>object.traverse(child=>{if(child instanceof THREE.Mesh)visit(child);});
@@ -35,10 +36,10 @@ const flatten=(object:THREE.Object3D,visit:(mesh:THREE.Mesh)=>void)=>object.trav
 export class StudioScene{
   private renderer:THREE.WebGLRenderer;private scene=new THREE.Scene();private camera=new THREE.PerspectiveCamera(32,1,10,60000);private controls:OrbitControls;
   private model=new THREE.Group();private ghost=new THREE.Group();private lines=new THREE.Group();
-  private items=new Map<string,Item>();private extras:{legs?:THREE.Object3D|null}={};
-  private shared=new Set<THREE.Material>();private paint!:{fill:THREE.Material;hover:THREE.Material;selected:THREE.Material;metal:THREE.Material;edge:THREE.LineBasicMaterial;edgeOn:THREE.LineBasicMaterial;dash:THREE.LineDashedMaterial;dim:THREE.LineBasicMaterial;ghost:THREE.Material;space:THREE.Material;bad:THREE.Material};
+  private items=new Map<string,Item>();private extras:{legs?:THREE.Object3D|null}={};private contents:THREE.Object3D[]=[];
+  private shared=new Set<THREE.Material>();private paint!:{fill:THREE.Material;hover:THREE.Material;selected:THREE.Material;metal:THREE.Material;content:THREE.Material;contentEdge:THREE.LineBasicMaterial;edge:THREE.LineBasicMaterial;edgeOn:THREE.LineBasicMaterial;dash:THREE.LineDashedMaterial;dim:THREE.LineBasicMaterial;ghost:THREE.Material;space:THREE.Material;bad:THREE.Material};
   private painted='';private dirty=true;private disposeLighting:()=>void;private observer:ResizeObserver;private stopped=false;
-  private size=new THREE.Vector3(1,1,1);private current?:StudioModel;private spaces:Space[]=[];private placing=false;private seen:Visibility={doors:true,base:true,dimensions:true};
+  private size=new THREE.Vector3(1,1,1);private current?:StudioModel;private spaces:Space[]=[];private placing=false;private seen:Visibility={contents:true,doors:true,base:true,dimensions:true};
   private marks:Marks={selected:new Set(),hover:new Set()};private down={x:0,y:0,button:0};private lastHover='';private ray=new THREE.Raycaster();private queued:PointerEvent|null=null;
   private opening:OpenState={};private progress=new Map<string,number>();private ticked=0;private calm=window.matchMedia('(prefers-reduced-motion: reduce)');
   private generation=0;private textures=new Map<string,THREE.Texture>();private loader=new THREE.TextureLoader();
@@ -83,7 +84,7 @@ export class StudioScene{
     // The offset keeps board outlines crisp instead of fighting with their own faces.
     const solid=(color:string)=>keep(new THREE.MeshLambertMaterial({color,toneMapped:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}));
     const glass=(color:string,opacity:number)=>keep(new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false}));
-    this.paint={fill:solid(p.fill),hover:solid(p.hover),selected:solid(p.selected),metal:solid(p.metal),
+    this.paint={fill:solid(p.fill),hover:solid(p.hover),selected:solid(p.selected),metal:solid(p.metal),content:solid(p.content),contentEdge:keep(new THREE.LineBasicMaterial({color:p.contentEdge})),
       edge:keep(new THREE.LineBasicMaterial({color:p.edge})),edgeOn:keep(new THREE.LineBasicMaterial({color:p.accent})),dash:keep(new THREE.LineDashedMaterial({color:p.edge,dashSize:34,gapSize:26})),dim:keep(new THREE.LineBasicMaterial({color:p.accent,depthTest:false,transparent:true})),
       ghost:glass(p.accent,.38),space:glass(p.hover,.32),bad:glass(p.edge,.14)};
   }
@@ -121,6 +122,26 @@ export class StudioScene{
     this.host.dataset.open=open.sort().join(' ');this.dirty=true;
   }
 
+  /** Contents are drawings only: they cannot be picked, and drawer contents ride on the drawer's bottom board. */
+  private addContents(items:ContentItem[]){
+    this.contents=[];
+    for(const unit of new Set(items.map(item=>item.unit??''))){
+      const group=new THREE.Group();
+      for(const item of items.filter(item=>(item.unit??'')===unit)){
+        // The outline is drawn flat, given its length, then turned to run along the cabinet's width when needed.
+        const geometry=new THREE.ExtrudeGeometry(new THREE.Shape(item.outline.map(([u,v])=>new THREE.Vector2(item.axis==='x'?-u:u,v))),{depth:item.to-item.from,bevelEnabled:false});
+        geometry.translate(0,0,item.from);if(item.axis==='x')geometry.rotateY(Math.PI/2);
+        const mesh=new THREE.Mesh(geometry,this.paint.content),edges=new THREE.LineSegments(new THREE.EdgesGeometry(geometry,40),this.paint.contentEdge);mesh.raycast=edges.raycast=()=>{};mesh.add(edges);
+        const marks=(item.marks??[]).flatMap(line=>line.slice(line.length>2?0:1).flatMap((point,i)=>[line.length>2?line[(i+line.length-1)%line.length]:line[i],point]));
+        if(marks.length){const lines=new THREE.BufferGeometry();lines.setAttribute('position',new THREE.Float32BufferAttribute(marks.flatMap(([x,y])=>[x,y,item.to+1]),3));const face=new THREE.LineSegments(lines,this.paint.contentEdge);face.raycast=()=>{};mesh.add(face);}
+        group.add(mesh);
+      }
+      const carrier=unit?this.items.get(unit+'/bottom')?.object:undefined;
+      if(carrier){carrier.updateMatrix();group.applyMatrix4(carrier.matrix.clone().invert());carrier.add(group);}else this.model.add(group);
+      this.contents.push(group);
+    }
+    this.host.dataset.contents=String(items.length);
+  }
   setModel(model:StudioModel){
     const began=performance.now(),first=!this.current,{input,calculation,catalog,realColors,theme}=model;
     this.current=model;this.generation++;const generation=this.generation;
@@ -176,9 +197,10 @@ export class StudioScene{
     const was=this.size.clone();this.size.set(input.widthMm,input.heightMm,Math.max(input.depthMm,input.corner?.returnWidthMm??0));
     if(first)this.view('iso');
     else if(!was.equals(this.size)&&!this.framed())this.view('fit');
-    this.applyVisibility();this.applyMarks();this.applyOpening();this.drawDimensions();
+    this.addContents([]);this.applyMarks();this.drawDimensions();
     let handles=0;for(const item of this.items.values())if(item.panel?.role==='door'||item.panel?.role==='drawer')handles+=item.object.children.filter(child=>!before.get(item.id)?.has(child)).length;
     this.host.dataset.fittings=String(handles);
+    this.addContents(model.contents);this.applyVisibility();this.applyOpening();
     this.host.dataset.panels=String(calculation.panels.length);this.host.dataset.updateMs=(performance.now()-began).toFixed(1);this.host.dataset.updates=String(Number(this.host.dataset.updates??0)+1);
     this.dirty=true;
   }
@@ -198,6 +220,7 @@ export class StudioScene{
       if(item.panel?.role==='door'&&item.object.visible)doors++;
     }
     if(this.extras.legs)this.extras.legs.visible=this.seen.base;
+    for(const group of this.contents)group.visible=this.seen.contents;
     this.host.dataset.visibleDoors=String(doors);
   }
   setMarks(marks:Marks){this.marks=marks;this.applyMarks();this.dirty=true;}
@@ -272,10 +295,12 @@ export class StudioScene{
     if(!this.dirty)return;
     this.dirty=false;this.renderer.render(this.scene,this.camera);this.positionOverlay();this.host.dataset.camera=this.pose();
   }
-  /** Elements with data-at follow a point in the model. data-span hides a label when its gap is too small on screen. */
+  /** Elements with data-at follow a point in the model. data-span hides a label when its gap is too small on screen.
+   * data-clamp keeps an element in view, and it steps up or down to leave the measurements free to click. */
   private positionOverlay(){
     const w=this.host.clientWidth,h=this.host.clientHeight,project=(x:number,y:number,z:number)=>{const v=new THREE.Vector3(x,y,z).project(this.camera);return [(v.x+1)*w/2,(1-v.y)*h/2,v.z];};
-    for(const element of this.overlay.querySelectorAll<HTMLElement>('[data-at]')){
+    const taken:number[][]=[],all=[...this.overlay.querySelectorAll<HTMLElement>('[data-at]')];
+    for(const element of all.sort((a,b)=>Number(a.dataset.clamp!==undefined)-Number(b.dataset.clamp!==undefined))){
       const [x,y,z]=element.dataset.at!.split(',').map(Number),[px,py,depth]=project(x,y,z);
       let hidden=depth>=1;
       if(element.dataset.span&&!element.contains(document.activeElement)){const v=element.dataset.span.split(',').map(Number),a=project(v[0],v[1],v[2]),b=project(v[3],v[4],v[5]);hidden||=Math.hypot(a[0]-b[0],a[1]-b[1])<Number(element.dataset.least??20);}
@@ -284,7 +309,10 @@ export class StudioScene{
       if(element.dataset.clamp!==undefined){
         const [t,r,b,l]=element.dataset.clamp.split(',').map(Number);
         left=Math.max(l,Math.min(w-r-element.offsetWidth,left));top=Math.max(t,Math.min(h-b-element.offsetHeight,top));
-      }
+        const {offsetLeft:dx,offsetTop:dy,offsetWidth:wide,offsetHeight:high}=element,free=(y:number)=>taken.every(([x0,y0,x1,y1])=>left+dx+wide+4<=x0||left+dx-4>=x1||y+dy+high+4<=y0||y+dy-4>=y1);
+        const steps=Array.from({length:21},(_,i)=>top+(i%2?-1:1)*Math.ceil(i/2)*12).filter(y=>y>=t&&y<=h-b-high);
+        top=steps.find(free)??top;
+      }else if(!hidden)taken.push([left,top,left+element.offsetWidth,top+element.offsetHeight]);
       element.style.transform=`translate(${Math.round(left)}px,${Math.round(top)}px)`;
     }
   }

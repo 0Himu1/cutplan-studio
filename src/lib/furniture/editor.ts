@@ -17,6 +17,11 @@ export function cabinetInput(value: unknown): CabinetInput | null {
   return {...Object.fromEntries(Object.keys(DEFAULT_CABINET).map(key => [key, record[key as keyof CabinetInput]])),...cabinetExtras(record),...(record.panelOverrides?{panelOverrides:parseOverrides(record.panelOverrides)!}:{})} as CabinetInput;
 }
 export const configurationKey = (input: FurnitureInput) => JSON.stringify(furnitureInput(input));
+/** Identifies the boards to cut. Section cuts and example contents only change how a design is shown. */
+export function partsKey(input: FurnitureInput): string {
+  const valid = furnitureInput(input);
+  return JSON.stringify(valid, (key, value) => key === 'drawings' || key === 'contents' ? undefined : value);
+}
 export type History = HistoryOf<FurnitureInput>;
 export const initialHistory = (input: FurnitureInput): History => historyOf({ ...input });
 export function edit(history: History, input: FurnitureInput): History {

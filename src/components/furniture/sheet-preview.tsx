@@ -8,7 +8,7 @@ import {UnitSelect,useMeasurementUnit} from '@/components/measurement/unit-provi
 import {cuttingJob,defaultCuttingSettings,generateSheetCode,partsCsv,type CuttingSettings,type JobSheet,type JobPart} from '@/lib/cutting/workspace';
 import {zipFiles} from '@/lib/cutting/archive';
 import type {MaterialCatalog} from '@/lib/furniture/materials';
-import {configurationKey} from '@/lib/furniture/editor';
+import {partsKey} from '@/lib/furniture/editor';
 import type {FurnitureInput} from '@/lib/furniture/families';
 import {formatMeasurement} from '@/lib/measurement';
 import {EditorDialog} from './editor-dialog';
@@ -19,7 +19,7 @@ import {PartOperations} from './part-operations';
 function download(content:string|Uint8Array,name:string,type='text/plain'){const url=URL.createObjectURL(new Blob([content as BlobPart],{type})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 export function SheetPreview({catalog,input,selected,onSelect,jobKey,settingsOpen,onSettingsOpen}:{catalog:MaterialCatalog;input:FurnitureInput;selected:string;onSelect:(id:string)=>void;jobKey:string;settingsOpen:boolean;onSettingsOpen:(open:boolean)=>void}){
  const [settings,setSettings]=useState<CuttingSettings>({...defaultCuttingSettings,margin:input.stockMarginMm}),[ready,setReady]=useState(false),[view,setView]=useState<'grid'|'table'|'unplaced'>('grid'),[error,setError]=useState(''),[code,setCode]=useState<{id:string;text:string;key:string}|null>(null),[sort,setSort]=useState<'name'|'width'|'height'|'quantity'>('name'),[descending,setDescending]=useState(false),[pendingDone,setPendingDone]=useState(''),[done,setDone]=useState<{key:string;ids:string[]}>({key:'',ids:[]});
- const {unit}=useMeasurementUnit(),sourceKey=configurationKey(input),storageKey=jobKey+'.cutting-workspace.v1';
+ const {unit}=useMeasurementUnit(),sourceKey=partsKey(input),storageKey=jobKey+'.cutting-workspace.v1';
  useEffect(()=>{let active=true;queueMicrotask(()=>{if(!active)return;try{const raw=sessionStorage.getItem(storageKey);if(raw&&raw.length<200000){const saved=JSON.parse(raw);if(saved.schemaVersion===1&&saved.settings&&saved.settings.stocks&&saved.settings.parts){setSettings({...defaultCuttingSettings,...saved.settings,...(saved.sourceKey===sourceKey?{}:{parts:{},stocks:{},customParts:[]})});if(saved.done?.key&&Array.isArray(saved.done.ids))setDone(saved.done);}}}catch{setError('Saved worksheet settings could not load. Reset settings to start again.');}setReady(true);});return()=>{active=false;};},[storageKey,sourceKey]);
  useEffect(()=>{if(!ready)return;try{sessionStorage.setItem(storageKey,JSON.stringify({schemaVersion:1,sourceKey,settings,done}));}catch{/* Controls remain usable when tab storage is unavailable. */}},[ready,storageKey,sourceKey,settings,done]);
  const job=useMemo(()=>cuttingJob(input,settings),[input,settings]),signature=JSON.stringify({sourceKey,settings,sheets:job.sheets}),validCode=code?.key===signature?code:null;

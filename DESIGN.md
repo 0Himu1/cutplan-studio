@@ -365,4 +365,5 @@ The cabinet click editor uses its own paper, ink and red (`studio-*` tokens), sc
 - Opening or hiding a front is a way of looking, so it is never saved and never an undo step.
 - The drawing panel uses line weight for depth: solid ink where the view cuts a board, a thin outline for what lies beyond, dashes for swings. Bought-in pieces have a pale red tint.
 - The active section cut is red on the plan. Text and line weights stay the same size at every cabinet size, and a measurement too short for its text shows only its line.
+- Example contents use a thinner, paler line than boards and are never red. They cannot be selected and never show a measurement.
 - A warning is a slim red line, the bay's name, the reason, then **Show** and a fix when one works. Under 1200 px the drawings stack; under 900 px the panel hides.

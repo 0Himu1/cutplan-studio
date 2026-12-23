@@ -2,6 +2,7 @@
 import {useMemo} from 'react';
 import type {Calculation,CabinetInput} from '@/lib/furniture/cabinet';
 import type {Part,Space} from '@/lib/furniture/cabinet-actions';
+import type {ContentItem} from '@/lib/furniture/contents';
 import {frontDrawing} from '@/lib/furniture/drawings';
 import {panelBounds} from '@/lib/furniture/editor';
 import type {Aim,Marks} from '@/components/three/studio-scene';
@@ -11,12 +12,12 @@ import {DrawingFrame,ownMenu,type Marking} from './drawing-frame';
 import type {Ghost} from './studio-viewport';
 import styles from './cabinet-studio.module.css';
 
-type Props={input:CabinetInput;calculation:Calculation;spaces:Space[];parts:Map<string,Part>;marks:Marks;ghost:Ghost;placing:string|null;doors:boolean;markings:Marking[];
+type Props={input:CabinetInput;calculation:Calculation;contents:ContentItem[];spaces:Space[];parts:Map<string,Part>;marks:Marks;ghost:Ghost;placing:string|null;doors:boolean;markings:Marking[];
   onAim:(aim:Aim)=>void;onPlace:(aim:Aim)=>void;onSelect:(id:string,additive:boolean)=>void;onHover:(id:string)=>void;onContext:(id:string,at:{x:number;y:number})=>void};
 
 /** Live front elevation. It shares its spaces and parts with the 3D view, and is the keyboard route to both. */
-export function StudioFront({input,calculation,spaces,parts,marks,ghost,placing,doors,markings,onAim,onPlace,onSelect,onHover,onContext}:Props){
-  const {unit}=useMeasurementUnit(),drawing=useMemo(()=>frontDrawing(input,calculation,doors),[input,calculation,doors]);
+export function StudioFront({input,calculation,contents,spaces,parts,marks,ghost,placing,doors,markings,onAim,onPlace,onSelect,onHover,onContext}:Props){
+  const {unit}=useMeasurementUnit(),drawing=useMemo(()=>frontDrawing(input,calculation,doors,contents),[input,calculation,doors,contents]);
   const names=useMemo(()=>new Map([...calculation.panels,...calculation.glassParts??[],...(calculation.hardware??[]).map(rod=>({panelId:rod.id,label:rod.label}))].map(p=>[p.panelId,p.label])),[calculation]);
   // One Tab stop per part: its front-most board. The rest stay clickable.
   const stops=useMemo(()=>new Set(new Map(drawing.shapes.flatMap(({panelId})=>{const part=panelId&&parts.get(panelId);return part?[[part.id,panelId] as const]:[];})).values()),[drawing,parts]);

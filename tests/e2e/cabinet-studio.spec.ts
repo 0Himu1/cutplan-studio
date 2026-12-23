@@ -216,3 +216,28 @@ test('warnings name the bay, show the part and offer a fix as one undo step',asy
   await item.getByRole('button',{name:'Use two doors'}).click();await expect(item).toHaveCount(0);expect(await panels(page)).toBe(doors);
   await undo(page);await expect(item).toHaveCount(1);expect(await panels(page)).toBe(single);
 });
+
+const filled=async(page:Page)=>Number(await view(page).getAttribute('data-contents'));
+const contents=(page:Page,name:string)=>strip(page).getByRole('group',{name:'Contents'}).getByRole('button',{name,exact:true});
+
+test('contents dress both bays in one undoable click, hide on request and never become parts',async({page})=>{
+  await open(page);await tool(page,'rail').click();await clickSpace(page,0);await clickSpace(page,1);await page.keyboard.press('Escape');
+  const parts=await panels(page),notes=await page.getByRole('region',{name:'Warnings'}).textContent(),camera=await view(page).getAttribute('data-camera');expect(await filled(page)).toBe(0);
+  await contents(page,'Clothes').click();await expect(contents(page,'Clothes')).toHaveAttribute('aria-pressed','true');await expect.poll(()=>filled(page)).toBeGreaterThan(10);
+  expect((await design(page)).compartments.map((c:{sections:{contents?:string}[]})=>c.sections[0].contents)).toEqual(['clothes','clothes']);
+  expect(await panels(page)).toBe(parts);expect(await page.getByRole('region',{name:'Warnings'}).textContent()).toBe(notes);expect(await view(page).getAttribute('data-camera')).toBe(camera);
+  await expect(drawing(page,'front').locator('[class*=content]').first()).toBeAttached();await expect(drawing(page,'section-a').locator('[class*=content]').first()).toBeAttached();
+  await mkdir(OUT,{recursive:true});await page.screenshot({path:`${OUT}/contents-light.png`});
+  const show=page.getByRole('group',{name:'Show',exact:true}).getByRole('button',{name:'Contents'});await show.click();await expect(show).toHaveAttribute('aria-pressed','false');await expect(drawing(page,'front').locator('[class*=content]')).toHaveCount(0);await show.click();
+  await undo(page);await expect.poll(()=>filled(page)).toBe(0);await page.getByRole('button',{name:'Redo cabinet change'}).click();const count=await filled(page);expect(count).toBeGreaterThan(10);
+  await page.getByRole('button',{name:'Save browser design'}).click();await expect(page.locator('.cad-save-state')).toContainText('Saved');await page.reload();await expect.poll(()=>filled(page)).toBe(count);
+});
+
+test('each part offers only the contents it can hold, and choosing one again removes it',async({page})=>{
+  await open(page);await tool(page,'drawer').click();await clickSpace(page,0);await page.keyboard.press('Escape');
+  await contents(page,'Drawer organiser').click();await expect.poll(()=>filled(page)).toBeGreaterThan(4);await strip(page).getByRole('button',{name:/^Open /}).click();await expect.poll(()=>opened(page)).toHaveLength(1);
+  await contents(page,'Drawer organiser').click();await expect.poll(()=>filled(page)).toBe(0);await expect(page.getByRole('group',{name:'Show',exact:true}).getByRole('button',{name:'Contents'})).toHaveCount(0);await page.keyboard.press('Escape');
+  await tool(page,'shelf').click();await clickSpace(page,1);await page.keyboard.press('Escape');
+  await expect(strip(page).getByRole('group',{name:'Contents'}).getByRole('button')).toHaveCount(4);await expect(contents(page,'Clothes')).toHaveCount(0);
+  await contents(page,'Pillows').click();await contents(page,'Boxes').click();await expect(contents(page,'Pillows')).toHaveAttribute('aria-pressed','false');await expect(contents(page,'Boxes')).toHaveAttribute('aria-pressed','true');
+});

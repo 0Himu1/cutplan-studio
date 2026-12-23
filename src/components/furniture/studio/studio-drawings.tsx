@@ -3,6 +3,7 @@ import {useMemo,useState,type ComponentProps,type KeyboardEvent} from 'react';
 import {Plus,X} from 'lucide-react';
 import {MAX_CUTS,cutLetter,fitCut,planDrawing,planHeight,sectionCuts,sectionDrawing,withDrawings,type Bay,type Shape} from '@/lib/furniture/drawings';
 import type {Calculation,CabinetInput} from '@/lib/furniture/cabinet';
+import type {ContentItem} from '@/lib/furniture/contents';
 import type {DesignWarning} from '@/lib/furniture/design-warnings';
 import {useMeasurementUnit} from '@/components/measurement/unit-provider';
 import {formatMeasurement} from '@/lib/measurement';
@@ -14,8 +15,8 @@ import styles from './cabinet-studio.module.css';
 type Props=Omit<ComponentProps<typeof StudioFront>,'doors'>&{bays:Bay[];hasDoors:boolean;disabled:boolean;warnings:DesignWarning[];onCommit:(input:CabinetInput)=>void;onShow:(warning:DesignWarning)=>void;onFix:(warning:DesignWarning)=>void};
 
 type ViewProps=Omit<ComponentProps<typeof DrawingFrame>,'drawing'>&{input:CabinetInput;calculation:Calculation;at:number};
-function SectionFrame({input,calculation,at,index,...frame}:ViewProps&{index:number}){
-  return <DrawingFrame {...frame} drawing={useMemo(()=>sectionDrawing(input,calculation,at,index),[input,calculation,at,index])}/>;
+function SectionFrame({input,calculation,contents,at,index,...frame}:ViewProps&{index:number;contents:ContentItem[]}){
+  return <DrawingFrame {...frame} drawing={useMemo(()=>sectionDrawing(input,calculation,at,index,contents),[input,calculation,at,index,contents])}/>;
 }
 function PlanFrame({input,calculation,at,...frame}:ViewProps){
   return <DrawingFrame {...frame} drawing={useMemo(()=>planDrawing(input,calculation,at),[input,calculation,at])}/>;
@@ -60,7 +61,7 @@ export function StudioDrawings({bays,hasDoors,disabled,warnings,onCommit,onShow,
       {adding===null&&cuts.length<MAX_CUTS&&<button type="button" aria-label="Add a section" title="Add a section" disabled={disabled} onClick={()=>setAdding(fit(bays.at(-1)?bays.at(-1)!.x+bays.at(-1)!.widthMm*.65:input.widthMm*.65))}><Plus size={14}/></button>}
       {adding===null&&cuts.length>1&&<button type="button" aria-label={`Remove section ${cutLetter(active)}`} title={`Remove section ${cutLetter(active)}`} disabled={disabled} onClick={()=>{save(saved.filter((_,i)=>i!==active));setChosen(Math.max(0,active-1));}}><X size={14}/></button>}
     </div><small>{show(at)} from left</small></header>
-      <SectionFrame input={input} calculation={calculation} at={at} index={index} label={`Section ${cutLetter(index)}, cut ${show(at)} from the left`} shape={pick}/></section>
+      <SectionFrame contents={front.contents} input={input} calculation={calculation} at={at} index={index} label={`Section ${cutLetter(index)}, cut ${show(at)} from the left`} shape={pick}/></section>
     <section className={`${styles.sheet} ${styles.wide}`} aria-label="Plan"><header><h2>Plan</h2><LengthField label="Plan height" short="Cut at" mm={height} disabled={disabled} onCommit={planMm=>onCommit(withDrawings(input,{planMm:Math.min(planMm,input.heightMm)}))}/>{adding!==null&&<small role="status">Click to place section {cutLetter(cuts.length)}</small>}</header>
       <PlanFrame input={input} calculation={calculation} at={height} role="group" foot={26} label={`Plan, cut ${show(height)} above the floor`} shape={pick}>
         {(frame:Frame)=><>{cuts.map((x,i)=>marker(frame,x,i))}

@@ -90,6 +90,10 @@
 .cut {fill:var(--ink); stroke-width:.6;}
 .beyond {fill:transparent; stroke:var(--soft); stroke-width:.6;}
 .rod {fill:var(--soft);}
+.content {fill:var(--card); stroke:var(--soft); stroke-opacity:.65; stroke-width:.6; pointer-events:none;}
+polyline.content {fill:none;}
+.contents {display:flex; gap:3px; padding-left:7px; border-left:1px solid var(--rule);}
+.studio .contents button {min-width:32px; padding:0 6px; justify-content:center;}
 .bought {fill:var(--red-soft); fill-opacity:.55; stroke:var(--soft); stroke-width:.8; pointer-events:none;}
 .dash,.ground {fill:none; stroke:var(--soft); stroke-width:1; stroke-dasharray:5 4; pointer-events:none;}
 .ground {stroke:var(--ink); stroke-width:1.6; stroke-dasharray:none;}

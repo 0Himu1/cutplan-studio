@@ -40,6 +40,8 @@ export const PartIcon={
   bar:()=><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" {...line}><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M15.5 8.5v7" strokeWidth={2.6}/></svg>,
   profile:()=><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" {...line}><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M17.4 3.5v17" strokeWidth={2.6}/></svg>,
   push:()=><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" {...line}><rect x="5" y="3" width="14" height="18" rx="1"/><path d="M9 12h6.5M13 9.5l2.5 2.5-2.5 2.5"/></svg>,
+  pillows:()=><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" {...line}><path d="M3.5 7c5.5-1.6 11.5-1.6 17 0-1 3-1 7 0 10-5.5 1.6-11.5 1.6-17 0 1-3 1-7 0-10z"/></svg>,
+  folded:()=><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" {...line}><path d="M4 5h14a2 2 0 0 1 0 4.5H4zM4 9.5h14a2 2 0 0 1 0 4.5H4zM4 14h14a2 2 0 0 1 0 4.5H4z"/></svg>,
   none:()=><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" {...line}><rect x="5" y="3" width="14" height="18" rx="1"/></svg>,
   upright:()=><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" {...line}><rect x="4" y="3" width="16" height="18" rx="1"/><path d="M11 3v18M13 3v18"/></svg>,
 };

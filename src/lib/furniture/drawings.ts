@@ -4,13 +4,14 @@ import type {Calculation,CabinetInput,Panel} from './cabinet.ts';
 import {calculateCabinet} from './cabinet.ts';
 import {asTree} from './cabinet-actions.ts';
 import {archOutline,roundedOutline} from './detail-profiles.ts';
+import {contentFront,contentSide,contentsAtCut,type ContentItem} from './contents.ts';
 import {panelBounds} from './editor.ts';
 import {panelContour} from './panel-contour.ts';
 import {panelPresentation} from './presentation.ts';
 
 export type Point=[number,number];
-/** bought: worktops, arches, mirrors, legs and other bought-in pieces. cut: sliced by the view. face: seen face-on. beyond: seen past the slice. dash: swing or pull direction. ground: floor line. */
-export type LineKind='cut'|'face'|'beyond'|'dash'|'ground'|'rod'|'bought';
+/** content: example clothes, boxes and so on, never a part. bought: worktops, arches, mirrors, legs and other bought-in pieces. cut: sliced by the view. face: seen face-on. beyond: seen past the slice. dash: swing or pull direction. ground: floor line. */
+export type LineKind='cut'|'face'|'beyond'|'dash'|'ground'|'rod'|'bought'|'content';
 export type Shape={id:string;kind:LineKind;points:Point[];closed:boolean;panelId?:string;glass?:boolean};
 /** Measuring line. top and right are rows outside the drawing; in sits at `at` inside it. */
 export type Dimension={id:string;axis:'x'|'y';from:number;to:number;side:'top'|'right'|'in';row:number;at?:number};
@@ -113,11 +114,13 @@ function boughtIn(calculation:Calculation):{id:string;shape?:string;min:Vec3;max
 }
 const ground=(input:CabinetInput,from:number,to:number):Shape[]=>input.mounting==='wall'?[]:[{id:'ground',kind:'ground',closed:false,points:[[from-60,0],[to+60,0]]}];
 
-export function frontDrawing(input:CabinetInput,calculation:Calculation,doors:boolean):Drawing{
+export function frontDrawing(input:CabinetInput,calculation:Calculation,doors:boolean,contents:ContentItem[]=[]):Drawing{
   const shapes:Shape[]=[],bays=drawingBays(input,calculation),glass=new Set(calculation.glassParts?.map(p=>p.panelId));
   const seen=boards(calculation).filter(p=>p.role!=='back'&&(doors||p.role!=='door')).map(p=>({p,b:panelBounds(p)})).sort((a,b)=>a.b.max[2]-b.b.max[2]);
   for(const {p,b} of seen)shapes.push({id:p.panelId,panelId:p.panelId,kind:'face',closed:true,points:rectangle(b.min[0],b.min[1],b.max[0],b.max[1]),...(glass.has(p.panelId)?{glass:true}:{})});
   if(!doors)for(const rod of calculation.hardware??[])if(rod.axis!=='z'){const [x,y]=rod.positionMm;shapes.push({id:rod.id,panelId:rod.id,kind:'rod',closed:true,points:rectangle(x-rod.lengthMm/2,y-rod.diameterMm/2,x+rod.lengthMm/2,y+rod.diameterMm/2)});}
+  // Drawer contents are behind the drawer fronts.
+  if(!doors)shapes.unshift(...contents.filter(item=>!item.unit).flatMap(item=>[contentFront(item),...item.marks??[]].map((points,i):Shape=>({id:`content:${item.id}:${i}`,kind:'content',closed:points.length>2,points}))));
   const extra=boughtIn(calculation).map(({id,shape,min,max}):Shape=>({id:'bought:'+id,kind:'bought',closed:true,points:shape==='arch'?archOutline(max[0]-min[0],max[1]-min[1]).map(([x,y])=>[min[0]+x,min[1]+y]):rectangle(min[0],min[1],max[0],max[1])}));
   // A mirror or lining sits behind everything else; the rest is at the front.
   const lining=(s:Shape)=>s.id.endsWith('/splash');shapes.unshift(...extra.filter(lining));shapes.push(...extra.filter(s=>!lining(s)));
@@ -140,7 +143,7 @@ export function frontDrawing(input:CabinetInput,calculation:Calculation,doors:bo
 }
 
 export const cutLetter=(index:number)=>String.fromCharCode(65+index);
-export function sectionDrawing(input:CabinetInput,calculation:Calculation,x:number,index=0):Drawing{
+export function sectionDrawing(input:CabinetInput,calculation:Calculation,x:number,index=0,contents:ContentItem[]=[]):Drawing{
   const shapes:Shape[]=[],past:{near:number;shape:Shape}[]=[],bay=drawingBays(input,calculation).find(b=>x>=b.x&&x<=b.x+b.widthMm),flat=(points:Vec3[]):Point[]=>points.map(p=>[p[2],p[1]]);
   for(const panel of boards(calculation)){
     const slices=slicePanel(panel,0,x);
@@ -151,7 +154,8 @@ export function sectionDrawing(input:CabinetInput,calculation:Calculation,x:numb
     if(b.max[0]<=x&&b.max[0]>=bay.x-1&&panel.role!=='back')past.push({near:b.max[0],shape:{id:'past:'+panel.panelId,panelId:panel.panelId,kind:'beyond',closed:true,points:rectangle(b.min[2],b.min[1],b.max[2],b.max[1])}});
   }
   // Nearest to the cut goes on top.
-  shapes.unshift(...past.sort((a,b)=>a.near-b.near).map(item=>item.shape));
+  const inside=bay?contentsAtCut(contents,x,bay).map((item):Shape=>({id:'content:'+item.id,kind:'content',closed:true,points:contentSide(item)})):[];
+  shapes.unshift(...past.sort((a,b)=>a.near-b.near).map(item=>item.shape),...inside);
   for(const rod of calculation.hardware??[]){
     const [rx,ry,rz]=rod.positionMm;
     if(rod.axis==='z'){if(Math.abs(rx-x)<rod.diameterMm/2)shapes.push({id:rod.id,panelId:rod.id,kind:'rod',closed:true,points:rectangle(rz-rod.lengthMm/2,ry-rod.diameterMm/2,rz+rod.lengthMm/2,ry+rod.diameterMm/2)});}
