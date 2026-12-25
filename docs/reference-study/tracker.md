@@ -310,9 +310,9 @@ The record behind each decision: the context, the options, the reasoning, the ev
 - **Phase 8 acceptance:** the reel's wardrobe is built from an empty cabinet with clicks and typed sizes, without Advanced, then saved, reloaded and downloaded as a one-page PDF. Its 52 boards were checked by hand and are asserted in `cabinet-everywhere.spec.ts`. At 2000 mm CutPlan starts with three bays, so the build removes one upright and presses **Equal bays**. That gives two 964 mm bays with four doors.
 - **Phase 8 tests:** older cabinet tests now work through the click editor and Advanced, with shared steps in `tests/e2e/cabinet-form.ts`.
 - **Phase 8 test result:** 320 of 320 unit tests pass. In the browser, 111 of 137 pass on a production build, including all 26 click-editor tests. The 26 failures are all baseline ones, mostly tests that look for an `Enable compartments` button or a project-type picker the app no longer has.
-- **Pull request:** [Build cabinets by clicking parts into place](https://github.com/0Himu1/cutplan-studio/pull/3), opened on 23 December 2026.
+- **Pull request:** [Build cabinets by clicking parts into place](https://github.com/0Himu1/cutplan-studio/pull/3), opened and merged into `main` on 23 December 2026.
 - **Migration postponed by the owner (23 December 2026).** `202612230001_cabinet_design_options.sql` is not applied. The hosted CutPlan Studio project's address did not resolve that day, so the project may be paused, and the Supabase account connected to the session had no access to it. The owner says the project is still in their dashboard.
-- **Next:** restore the hosted project, sign in with the account that owns it, check its data and migration history, then apply only this migration. Do this before merging. Next.js 16.4.2 still needs its security upgrade.
+- **Next:** restore the hosted project, sign in with the account that owns it, check its data and migration history, then apply only this migration. Next.js 16.4.2 still needs its security upgrade. Pending work is now listed in the [task record](../TASKS.md).
 
 ### Rule sources
 
