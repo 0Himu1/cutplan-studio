@@ -1,0 +1,199 @@
+# Task record
+
+One place for any AI agent or developer to see what is pending, what was done and why. Last updated: **25 December 2026**.
+
+## How to use this file
+
+1. Read **Current state** and **Pending tasks** before you start.
+2. Pick a task, set its status to `in progress`, and check its **Blocked by** line.
+3. When you finish, move it to **Completed work** with the date, the commits and the test result.
+4. Add new work you find as a pending task with the next free number. Never reuse a number.
+5. Add one line to the **Session log**.
+
+Statuses: `open`, `in progress`, `blocked`, `needs owner` (only the owner can do or decide it).
+
+This file is a summary. Design decisions and per-phase detail stay in the [reference tracker](reference-study/tracker.md). Older history is in the [documentation index](README.md).
+
+**The GitHub repository is public.** Never write credentials, customer details or private data here.
+
+## Current state
+
+| Item | State |
+| --- | --- |
+| Production branch | `main` at `d74aee1`, the merge of [pull request 3](https://github.com/0Himu1/cutplan-studio/pull/3) on 23 December 2026 |
+| Live site | [cutplan-studio.vercel.app](https://cutplan-studio.vercel.app). Merging into `main` deploys it. A new cabinet opened there without page errors on 23 December. |
+| Live material library | **Broken.** `/api/catalog` returned 503 on 23 and 25 December. See T-01. |
+| Hosted database | **Unreachable.** The address of the CutPlan Studio Supabase project does not exist in public DNS (checked 25 December). See T-01. |
+| Pending migration | `202612230001_cabinet_design_options.sql` is written and tested locally, **not applied**. See T-02. |
+| Local environment | `.env.local` on the main development machine holds placeholder Supabase values, so sign-in, cloud projects and the catalog cannot work there. Guest drafts do. |
+| Next.js | 16.4.2, which has published security advisories. See T-03. |
+| Unit tests | 320 of 320 pass (23 December 2026) |
+| Browser tests | 111 of 137 pass. The 26 failures are older than the click editor and are listed under T-05. |
+| Launch and manufacturing | Not approved. See the [current handoff](delivery/HANDOFF.md). |
+
+## Pending tasks
+
+### Overview
+
+| ID | Task | Priority | Status | Blocked by |
+| --- | --- | --- | --- | --- |
+| T-01 | Restore the hosted Supabase project | Urgent | needs owner | – |
+| T-02 | Apply the cabinet options migration | High | blocked | T-01 |
+| T-03 | Upgrade Next.js to fix security advisories | High | needs owner | Owner's approval |
+| T-04 | Check sign-in and cloud saving on the live site | High | blocked | T-01, T-02 |
+| T-05 | Repair or retire the 26 failing browser tests | Medium | open | – |
+| T-06 | Run the auth, Google and style contract suites | Medium | open | – |
+| T-07 | Try the click editor on a real phone and tablet | Medium | needs owner | – |
+| T-08 | Make `check:docs` work without the reference videos | Low | open | – |
+| T-09 | Let contents be placed on the cabinet floor | Low | open | – |
+| T-10 | Clear the handle buttons from the cabinet on 820 px tablets | Low | open | – |
+| T-11 | Decide whether other furniture gets the click editor | Later | needs owner | – |
+| T-12 | Continue the reference study's remaining work | Later | open | – |
+
+### T-01 Restore the hosted Supabase project
+
+- **Why:** the live material library fails, and sign-in, cloud projects and saved quotes probably fail too. The project holds the owner's cloud designs.
+- **Known:** the [storage runbook](integrations/supabase-project-storage-cutover.md) and [CLI guide](integrations/supabase-cli.md) name the project. The owner says it is still in their dashboard. It is probably paused, but that is not confirmed.
+- **Steps for the owner:** restore the project in the Supabase dashboard, then connect Supabase to the agent with the account that owns it.
+- **Warning:** Supabase limits how long a paused project can be restored. Do not delete it or create a replacement.
+- **Warning:** on 23 December the connected Supabase account could see only `360-material-library`. That is a different app. **Never apply CutPlan migrations to it.** Check that `public.projects` and the `cutplan_…` functions exist before changing any database.
+- **Backup:** the runbook mentions a private archive in `.private/project-storage/20261029-atlas-ui/`. It is not in this checkout, so ask the owner where it is.
+- **Done when:** the project is healthy, its address resolves and `/api/catalog` on the live site returns 200.
+
+### T-02 Apply the cabinet options migration
+
+- **File:** `supabase/migrations/202612230001_cabinet_design_options.sql`
+- **Why:** with every earlier migration applied to a local test database, the save check rejected all 72 templates and any design with newer options. Cloud saves of those designs are expected to fail until this is applied. Guest drafts are not affected.
+- **Approval:** the owner approved it on 23 December 2026, then postponed it. Confirm again before applying.
+- **Steps:**
+  1. Confirm the database is CutPlan's and compare its migration history with `supabase/migrations/`.
+  2. Stop and tell the owner if any earlier migration is missing.
+  3. Apply only this file. It replaces save-check functions, changes no saved rows and runs in one transaction.
+  4. Check that the 72 templates and the existing saved designs pass `cutplan_valid_project_snapshot`, that malformed input is rejected, and that browser roles cannot run the new functions.
+- **Local test:** `tests/unit/cabinet-options-migration.test.mjs`
+- **Done when:** the migration is in the hosted history and T-04 can start.
+
+### T-03 Upgrade Next.js
+
+- **Why:** `npm audit` reports seven advisories for 16.4.2, including cookie exposure, cache leaks and an image check bypass. `next build` also stops at random with `SecurityFatalError`; running it again succeeds.
+- **Fix:** 16.5.3, the version `npm audit` proposes. `package.json` pins the version, so change it on purpose. Do not use `npm audit fix --force`.
+- **Also:** a moderate `semver` advisory under `sharp` has a normal `npm audit fix`.
+- **Steps:** use a separate branch, read the upgrade notes in `node_modules/next/dist/docs/`, then run every check, the browser suite and T-06.
+- **Done when:** `npm audit --omit=dev` is clean and results match the baseline.
+
+### T-04 Check sign-in and cloud saving on the live site
+
+- **Steps:** sign in, save a template and a design with a shoe rack, contents and a moved section cut, reload, compare the cut list, then open an older saved design.
+- **Done when:** all of them save and reopen unchanged. The owner must do the Google sign-in.
+
+### T-05 Repair or retire the 26 failing browser tests
+
+These failed before the click editor. Compare every full run with this list: **a failure that is not here is new.**
+
+| Cause | Tests |
+| --- | --- |
+| Looks for the removed `Enable compartments` button (12) | `board-defaults` (1), `config-hints` (2), `corner-notch` (1), `door-frames` (1), `drawing-dimensions` (1), `form-alignment` (1), `section-reorder` (4), `top-down-sections` (1) |
+| Expects the old project form: a type picker, or `Create draft` before a type is chosen (8) | `guest-drafts`: the four "can be selected" tests, invalid names, write failure, future schema, populated projects |
+| Expects old page content: a `New project` link (1) | `foundation`: workspace routes |
+| **Cause not investigated. Could be a real fault** (5) | `design-stock` (2, no stock fit warning found), `cabinet-review` (2, expected part size and alert missing), `materials-workspace` (1, `Construction thicknesses` not visible) |
+
+- **Steps:** investigate the last group first. Then update the others to the current screens, reusing `tests/e2e/cabinet-form.ts`.
+- `tests/google-contract/cabinet-editor.spec.ts` uses the same removed button.
+
+### T-06 Run the contract suites
+
+- `npm run test:auth-contract`, `npm run test:google-contract` and `npm run test:styles` were **not run** for the click editor. Expect failures where they use the old cabinet form.
+- Run them one at a time. They share ports and output.
+
+### T-07 Try it on a real phone and tablet
+
+- Touch was tested only in Chrome's phone emulation. Check pinch, drag, long press, typing a size with the on-screen keyboard, and saving the PDF.
+
+### T-08 Make `check:docs` work without the reference videos
+
+- 20 large reference videos are left out of the main development checkout at the owner's request (a sparse checkout without `*.mp4`). The study links to them, so `npm run check:docs`, and therefore `npm run check`, fails there.
+- **Fix:** let `scripts/check-docs.mjs` accept a missing file that Git still tracks.
+
+### T-09 Let contents be placed on the cabinet floor
+
+- Contents belong to a shelf, rail, rack or drawer. An open space on the cabinet floor cannot be dressed until it has one.
+
+### T-10 Handle buttons on small tablets
+
+- At 820 px wide, the handle buttons slightly overlap the corner of the drawn cabinet. Cosmetic.
+
+### T-11 Other furniture in the click editor
+
+- The owner chose "cabinets first". Shoe rack, bookshelf, table, Home and Kitchen keep their earlier screens. Ask before extending it.
+
+### T-12 Reference study
+
+- See **Left to do** in the [reference tracker](reference-study/tracker.md): partial matches, open patterns, apartment controls, CAD work and architect workflow research.
+
+## Completed work
+
+### The click editor (22–23 December 2026)
+
+**Goal:** the owner found the cabinet form long and hard to use. They asked for a fast editor built on clicks, like the one in a product demo reel. Now you pick a part, click a space and adjust it in place.
+
+**Owner's decisions**
+
+- The demo's look with CutPlan's own brand: cream workspace, line-drawing model and red dimensions. A switch shows real board colours, and the dark theme stays.
+- Cabinets, wardrobes and the 72 templates first.
+- The old form stays as **Advanced**, closed by default.
+- Reference videos are not needed in the local checkout.
+
+| ID | Phase | Result | Commits |
+| --- | --- | --- | --- |
+| C-00 | Study and plan | Read the [reel study](reference-study/cabinet-reel.md), wrote the [plan](reference-study/plan-click-editor.md), recorded the browser baseline | `f841763` |
+| C-01 | Edit engine and saving | `cabinet-actions.ts`, shoe racks as real boards, the save-check migration | `6d32591` |
+| C-02 | Workspace and fast 3D | New layout and one 3D scene that updates in place | `942a6aa`, `955fac0` |
+| C-03 | Click to build | Place, select, resize by number, extend, delete, undo | `942a6aa`, `52f5208` |
+| C-04 | Doors and inspection | Open one door or drawer, door type, handles, count, hinge side | `78ee08e` |
+| C-05 | Live drawings and warnings | Front, sections and plan; warnings by bay with fixes | `5c1f211` |
+| C-06 | Contents | Clothes, shoes, boxes and more; never in the cut list | `b0de80f` |
+| C-07 | Drawing sheet | A3 page with true scale, print and vector PDF | `d5e9756` |
+| C-08 | Every screen, now the default | Phone, tablet, touch, keyboard, tips; the temporary switch removed | `87379a8` |
+| C-09 | Merge | Pull request 3 merged into `main` and live | `dee610c`, `d74aee1` |
+
+**Acceptance:** the reel's wardrobe is built from an empty cabinet with clicks and typed sizes, without Advanced, then saved, reloaded and downloaded as a one-page PDF. `tests/e2e/cabinet-everywhere.spec.ts` checks its 52 boards.
+
+**Not finished in this work:** the hosted migration (T-02), a real device test (T-07) and the contract suites (T-06).
+
+## Where the click editor lives
+
+| Area | Files |
+| --- | --- |
+| Page, save, undo, More menu, Advanced | `src/components/furniture/cabinet-editor.tsx` |
+| Workspace, tools, selection, sizes | `src/components/furniture/studio/cabinet-studio.tsx` and its `.module.css` |
+| 3D scene | `src/components/three/studio-scene.ts`, mounted by `studio/studio-viewport.tsx` |
+| Every click edit | `src/lib/furniture/cabinet-actions.ts` |
+| Opening doors and drawers | `src/lib/furniture/opening.ts` |
+| Front, section and plan lines | `src/lib/furniture/drawings.ts`, shown by `studio/studio-drawings.tsx` and `studio/studio-front.tsx` |
+| Warnings and fixes | `src/lib/furniture/design-warnings.ts`, `issues.ts` |
+| Contents | `src/lib/furniture/contents.ts` |
+| A3 sheet and PDF | `src/lib/furniture/drawing-sheet.ts`, `isometric.ts`, `sheet-pdf.ts`, `studio/drawing-sheet-dialog.tsx` |
+| Calculator and saved shape | `src/lib/furniture/cabinet.ts`, `compartments.ts` |
+| Browser tests | `tests/e2e/cabinet-studio.spec.ts`, `cabinet-everywhere.spec.ts`, helpers in `cabinet-form.ts` |
+
+`cabinet-viewport.tsx` is the older 3D view. Other furniture still uses it.
+
+## Rules that must stay true
+
+- **Old designs calculate the same.** New options are optional, and leaving one out gives the same output as before. `ENGINE_VERSION` stays `cabinet-review-1.0.0` unless the owner approves a change.
+- **One click is one undo step.** An action in `cabinet-actions.ts` returns a complete valid design or a reason. Group edits change every part or none.
+- **Previews never change parts.** Opening, hiding, contents, section cuts and sheet layout stay out of the cut list, cutting sheets, quote and G-code.
+- **New saved fields need three changes:** the calculator's allowlist and validation, a new database migration, and a round-trip test. Without the migration, cloud saves are rejected.
+- **Never edit an applied migration.** Add a new one.
+- **The 3D scene is created once.** Update it in place and do not move the camera on an edit.
+- **Screen, print and PDF share one list of lines.** Do not draw them separately.
+
+## Session log
+
+| Date | What happened |
+| --- | --- |
+| 22 December 2026 | Reference study of the demo reel added to `main` (`c645ecc`). |
+| 23 December 2026 | Latest changes pulled. Click editor planned, approved and built in Phases 0–8. |
+| 23 December 2026 | Migration approved, then postponed: the hosted project was unreachable and the connected account belonged to another app. No database was changed. |
+| 23 December 2026 | Pull request 3 merged at the owner's request. The live editor opens; the live material library returns 503. |
+| 25 December 2026 | This record and `CLAUDE.md` added. The database address still does not resolve. |
