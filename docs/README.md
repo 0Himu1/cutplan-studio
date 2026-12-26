@@ -1,6 +1,8 @@
 # Project documentation
 
-**Cabinet interaction research** — [Click-to-build wardrobe study](reference-study/cabinet-reel.md) · [Local replay with frame bookmarks and narration](reference-study/cabinet-reel/replay.html). Reference for the next editor update. [Click editor plan](reference-study/plan-click-editor.md).
+**Start here:** [Task record](TASKS.md), with the current state, pending tasks and completed work.
+
+**Cabinet interaction research** — [Click-to-build wardrobe study](reference-study/cabinet-reel.md) · [Local replay with frame bookmarks and narration](reference-study/cabinet-reel/replay.html). The click editor based on it has been live since 23 December 2026. [Click editor plan](reference-study/plan-click-editor.md).
 
 **2D refinement, 3 November 2026:** [Global inch/suta dimensions and internal cabinet measurements](delivery/2d-dimensions-followup.md).
 
