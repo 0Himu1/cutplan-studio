@@ -1,0 +1,390 @@
+{
+ "envelope": {
+  "schemaVersion": 1,
+  "homes": [
+   {
+    "id": "b2222222-2222-4222-8222-222222222222",
+    "name": "Old home",
+    "createdAt": "2026-12-01T00:00:00.000Z",
+    "updatedAt": "2026-12-02T00:00:00.000Z",
+    "version": 4,
+    "level": {
+     "height": 2800,
+     "slabThickness": 150
+    },
+    "nodes": {
+     "e1": {
+      "x": 0,
+      "y": 0
+     },
+     "e2": {
+      "x": 9000,
+      "y": 0
+     },
+     "e4": {
+      "x": 9000,
+      "y": 6000
+     },
+     "e6": {
+      "x": 0,
+      "y": 6000
+     },
+     "e9": {
+      "x": 5000,
+      "y": 0
+     },
+     "e11": {
+      "x": 5000,
+      "y": 6000
+     }
+    },
+    "elements": {
+     "e3": {
+      "id": "e3",
+      "kind": "wall",
+      "startNode": "e1",
+      "endNode": "e9",
+      "thickness": 200,
+      "height": 2800,
+      "baseOffset": 0,
+      "role": "exterior"
+     },
+     "e5": {
+      "id": "e5",
+      "kind": "wall",
+      "startNode": "e2",
+      "endNode": "e4",
+      "thickness": 200,
+      "height": 2800,
+      "baseOffset": 0,
+      "role": "exterior"
+     },
+     "e7": {
+      "id": "e7",
+      "kind": "wall",
+      "startNode": "e4",
+      "endNode": "e11",
+      "thickness": 200,
+      "height": 2800,
+      "baseOffset": 0,
+      "role": "exterior"
+     },
+     "e8": {
+      "id": "e8",
+      "kind": "wall",
+      "startNode": "e6",
+      "endNode": "e1",
+      "thickness": 200,
+      "height": 2800,
+      "baseOffset": 0,
+      "role": "exterior"
+     },
+     "e10": {
+      "id": "e10",
+      "kind": "wall",
+      "startNode": "e9",
+      "endNode": "e2",
+      "thickness": 200,
+      "height": 2800,
+      "baseOffset": 0,
+      "role": "exterior"
+     },
+     "e12": {
+      "id": "e12",
+      "kind": "wall",
+      "startNode": "e11",
+      "endNode": "e6",
+      "thickness": 200,
+      "height": 2800,
+      "baseOffset": 0,
+      "role": "exterior"
+     },
+     "e13": {
+      "id": "e13",
+      "kind": "wall",
+      "startNode": "e9",
+      "endNode": "e11",
+      "thickness": 115,
+      "height": 2800,
+      "baseOffset": 0,
+      "role": "interior"
+     },
+     "e14": {
+      "id": "e14",
+      "parentId": "e3",
+      "offset": 1500,
+      "kind": "door",
+      "width": 900,
+      "height": 2100,
+      "depth": 200,
+      "subtype": "swing",
+      "hinge": "left",
+      "swing": "left"
+     },
+     "e15": {
+      "id": "e15",
+      "parentId": "e10",
+      "offset": 2000,
+      "kind": "door",
+      "width": 1200,
+      "height": 2100,
+      "depth": 200,
+      "subtype": "double-swing",
+      "hinge": "left",
+      "swing": "right"
+     },
+     "e16": {
+      "id": "e16",
+      "parentId": "e13",
+      "offset": 3000,
+      "kind": "door",
+      "width": 1800,
+      "height": 2100,
+      "depth": 115,
+      "subtype": "sliding",
+      "hinge": "left",
+      "swing": "left"
+     },
+     "e17": {
+      "id": "e17",
+      "parentId": "e8",
+      "offset": 3000,
+      "kind": "window",
+      "width": 1200,
+      "height": 1200,
+      "depth": 200,
+      "sill": 900,
+      "subtype": "casement"
+     },
+     "e18": {
+      "id": "e18",
+      "parentId": "e12",
+      "offset": 2500,
+      "kind": "window",
+      "width": 1500,
+      "height": 1200,
+      "depth": 200,
+      "sill": 900,
+      "subtype": "sliding"
+     },
+     "e19": {
+      "id": "e19",
+      "parentId": "e7",
+      "offset": 2000,
+      "kind": "balcony",
+      "width": 2400,
+      "projection": 1200,
+      "slabThickness": 150,
+      "railing": "glass",
+      "railingHeight": 1050,
+      "side": "right"
+     },
+     "e20": {
+      "id": "e20",
+      "kind": "column",
+      "x": 3000,
+      "y": 3000,
+      "rotation": 0,
+      "width": 300,
+      "depth": 300,
+      "height": 2800,
+      "shape": "rect"
+     },
+     "e21": {
+      "id": "e21",
+      "kind": "beam",
+      "start": {
+       "x": 3000,
+       "y": 3000,
+       "columnId": "e20"
+      },
+      "end": {
+       "x": 5000,
+       "y": 3000
+      },
+      "width": 230,
+      "depth": 450,
+      "bottomElevation": 2350
+     },
+     "e22": {
+      "id": "e22",
+      "kind": "furniture",
+      "product": "bed",
+      "tag": "BD-01",
+      "x": 7000,
+      "y": 2000,
+      "rotation": 0,
+      "width": 1600,
+      "depth": 2150,
+      "height": 1000,
+      "elevation": 0,
+      "params": {
+       "preset": "queen",
+       "headboard": "panel",
+       "storage": "no"
+      }
+     },
+     "e23": {
+      "id": "e23",
+      "kind": "furniture",
+      "product": "cabinet:wardrobe-2-door",
+      "tag": "WR-01",
+      "x": 400,
+      "y": 1200,
+      "rotation": 270,
+      "width": 1000,
+      "depth": 600,
+      "height": 2100,
+      "elevation": 0,
+      "params": {
+       "doors": "preset",
+       "doorKind": "preset",
+       "handle": "preset",
+       "hinge": "auto",
+       "custom": "no"
+      },
+      "cabinet": {
+       "bodyThicknessMm": 18,
+       "backThicknessMm": 6,
+       "doorThicknessMm": 18,
+       "shelfCount": 0,
+       "doorCount": 0,
+       "skirtingHeightMm": 80,
+       "shelfSideClearanceMm": 2,
+       "doorGapMm": 2,
+       "plinthSetbackMm": 40,
+       "backPosition": "inset",
+       "stockWidthMm": 1219,
+       "stockHeightMm": 2438,
+       "stockMarginMm": 10,
+       "grainAxis": "none",
+       "materialDefaults": {
+        "body": {
+         "previewColor": "#b68c62"
+        },
+        "front": {
+         "previewColor": "#f0e7d6"
+        },
+        "back": {
+         "previewColor": "#d3b28b"
+        }
+       },
+       "widthMm": 1000,
+       "heightMm": 2100,
+       "depthMm": 600,
+       "doorPosition": "overlay",
+       "compartmentMode": "manual",
+       "mounting": "floor",
+       "handleType": "bar",
+       "compartments": [
+        {
+         "id": "long-hang",
+         "widthMm": 473,
+         "doorCount": 1,
+         "sections": [
+          {
+           "id": "long-hang",
+           "heightMm": 1706,
+           "type": "hanging",
+           "shelfCount": 0,
+           "shelfMode": "fixed",
+           "external": false,
+           "rodOffsetMm": 54,
+           "slideClearanceMm": 12.7,
+           "drawers": [],
+           "children": [],
+           "lit": true
+          },
+          {
+           "id": "long-top",
+           "heightMm": 0,
+           "type": "open",
+           "shelfCount": 0,
+           "shelfMode": "fixed",
+           "external": false,
+           "rodOffsetMm": 50,
+           "slideClearanceMm": 12.7,
+           "drawers": [],
+           "children": []
+          }
+         ]
+        },
+        {
+         "id": "shelves",
+         "widthMm": 473,
+         "doorCount": 1,
+         "sections": [
+          {
+           "id": "drawers",
+           "heightMm": 378,
+           "type": "drawer",
+           "shelfCount": 0,
+           "shelfMode": "fixed",
+           "external": false,
+           "rodOffsetMm": 50,
+           "slideClearanceMm": 12.7,
+           "drawers": [
+            {
+             "id": "drawer-1",
+             "heightMm": 180,
+             "depthMm": 0
+            },
+            {
+             "id": "drawer-2",
+             "heightMm": 180,
+             "depthMm": 0
+            }
+           ],
+           "children": []
+          },
+          {
+           "id": "shelves",
+           "heightMm": 0,
+           "type": "shelf",
+           "shelfCount": 3,
+           "shelfMode": "fixed",
+           "external": false,
+           "rodOffsetMm": 50,
+           "slideClearanceMm": 12.7,
+           "drawers": [],
+           "children": []
+          }
+         ]
+        }
+       ]
+      },
+      "anchor": {
+       "wallId": "e8",
+       "side": "left",
+       "offset": 4800,
+       "gap": 0
+      }
+     }
+    },
+    "roomMeta": {
+     "e12|e13|e3|e8": {
+      "name": "Old bedroom",
+      "floor": "stone"
+     }
+    }
+   }
+  ]
+ },
+ "expected": {
+  "rooms": [
+   [
+    "Old bedroom",
+    "stone",
+    28.09
+   ],
+   [
+    "Room 2",
+    "wood",
+    22.29
+   ]
+  ],
+  "roomsHash": "7866be5e9a7955f7498a835cce2c9d5c59b4bd9e2d27ffa5e8f951ff8b7a9681",
+  "meshHash": "e57febe269e30935f684d970d3c8a492b1cb85241ec4515990a0e01179900d51",
+  "cutHash": "27d766c62951d15929c854f050bb047bd04c1bd85e5e3f56db4691c6d167d697"
+ }
+}

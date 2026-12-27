@@ -58,10 +58,10 @@ export function HomeInspector({ home, rooms, selection, unit, onCommit, onRename
 
   let body: ReactNode;
   if (!selection) {
-    const levelChange = (height: number) => { const next = { ...home, level: { ...home.level, height } }; if (homeData(next)) onCommit(next); else setError('Use a storey height between 1000 and 20000 mm.'); };
+    const levelChange = (height: number) => { const next = { ...home, level: { ...home.level, height } }; if (homeData(next)) { setError(''); onCommit(next); } else setError('Use a storey height between 1000 and 20000 mm.'); };
     body = <>
-      <p className="cad-help">Nothing selected. Pick a tool on the left, or click a wall, door, window or room to edit it. Storey height is used for new walls and columns.</p>
-      <fieldset className="cad-fields"><UnitSelect /><span /><LengthField label="Storey height" mm={home.level.height} onCommit={levelChange} /><LengthField label="Slab thickness" mm={home.level.slabThickness} onCommit={value => { const next = { ...home, level: { ...home.level, slabThickness: value } }; if (homeData(next)) onCommit(next); }} /></fieldset>
+      <p className="cad-help">New walls and columns use this storey height. Walls and columns already in the plan keep their own height; select one to change it.</p>
+      <fieldset className="cad-fields"><UnitSelect /><span /><LengthField label="Storey height" mm={home.level.height} onCommit={levelChange} /><LengthField label="Slab thickness" mm={home.level.slabThickness} onCommit={value => { const next = { ...home, level: { ...home.level, slabThickness: value } }; if (homeData(next)) { setError(''); onCommit(next); } else setError('Use a slab thickness between 50 and 1000 mm.'); }} /></fieldset>
       <p className="cad-help">{rooms.length} {rooms.length === 1 ? 'room' : 'rooms'} · {Object.values(home.elements).filter(element => element.kind === 'wall').length} walls</p>
     </>;
   } else if (selection.kind === 'room') {
@@ -99,7 +99,7 @@ export function HomeInspector({ home, rooms, selection, unit, onCommit, onRename
           <LengthField label="Height" mm={element.height} onCommit={height => change({ ...element, height })} min={300} />
           <LengthField label="Centre from wall start" mm={element.offset} onCommit={offset => change({ ...element, offset })} min={0} />
           {element.subtype === 'swing' && <Choice label="Hinge" value={element.hinge} options={HINGES} onChange={hinge => change({ ...element, hinge })} />}
-          {element.subtype !== 'sliding' && <Choice label="Opens towards" value={element.swing} options={SIDES} onChange={swing => change({ ...element, swing })} />}
+          {element.subtype !== 'sliding' && element.subtype !== 'open' && <Choice label="Opens towards" value={element.swing} options={SIDES} onChange={swing => change({ ...element, swing })} />}
           {parentNote}
         </fieldset>; break;
         case 'window': body = <fieldset className="cad-fields">

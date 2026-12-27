@@ -1,6 +1,6 @@
 # Home import: floor plans from PDF, DXF and DWG
 
-Status: Phase 0 (baseline and plan). No feature code yet. Branch `feature/home-import`.
+Status: Phase 1 (home model) built. Import itself starts in Phase 2. Branch `feature/home-import`.
 
 **This repository is public.** Only the invented sample flat may appear here. Results for client plans are reported to the owner in chat.
 
@@ -15,6 +15,7 @@ Choose a plan file, check a preview, press Import, and get a new home with the r
 | Phase | File | Found / expected | Largest error | Time |
 | --- | --- | --- | --- | --- |
 | 0 | – | No import yet | – | – |
+| 1 | – | No import yet: the home model only | – | – |
 
 ## Findings before Phase 1
 
@@ -36,6 +37,16 @@ Each point starts with a failing test. A saved home in today's format is added a
 5. **Storey height and slab thickness** get a button that opens the panel. The wall tool starts from the storey height. Existing walls and columns do not change by themselves.
 
 **Gate:** unit tests for each point, the old home unchanged, and a hand-made room with a corner column seen closed and clean in 3D.
+
+### What was built
+
+- **Opening without a door:** door type `open`. It has no 3D parts and no swing check. In the plan it is a gap with dashed lines.
+- **Openings at wall ends:** `fitHosted` keeps any position that fits, up to the very end. Only an opening that must be pushed back onto its wall gets 50 mm.
+- **Columns join walls:** `src/lib/home/column-joins.ts` builds a temporary wall graph for room finding. A loose wall end within 10 mm of a column joins the other walls there: at a corner, in line, with a step, or against a wall that runs through. Nothing is saved.
+- **No stripes:** `mesh-plan.ts` cuts the column out of the wall solids. A wall stays solid above a shorter column.
+- **Storey panel:** a button on the plan's right rail. The Wall tool follows the storey height. Existing walls and columns keep their own height.
+- **Old homes:** `tests/fixtures/home-saved-2026-12.json` was made before the change. It must load the same and give the same rooms and 3D.
+- **Not covered:** a beam that shares a face with a wall or column can still show stripes when the cut-away is off. Check this with the sample in Phase 2.
 
 ## Phase 2 plan: exact import
 

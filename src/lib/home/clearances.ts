@@ -52,7 +52,7 @@ export function freeSpace(home: HomeData, f: Furniture, side: Side): number {
 /** Quarter-circle footprint of a swing door leaf, approximated by its bounding square on the swing side. */
 function doorSwing(home: HomeData, door: Door): Vec[] | null {
   const wall = home.elements[door.parentId];
-  if (wall?.kind !== 'wall' || door.subtype === 'sliding') return null;
+  if (wall?.kind !== 'wall' || door.subtype === 'sliding' || door.subtype === 'open') return null;
   const s = door.swing === 'left' ? 1 : -1, face = s * wall.thickness / 2, reach = door.subtype === 'double-swing' ? door.width / 2 : door.width;
   const u0 = door.offset - door.width / 2, u1 = door.offset + door.width / 2;
   return [fromWallLocal(home, wall, u0, face), fromWallLocal(home, wall, u1, face), fromWallLocal(home, wall, u1, face + s * reach), fromWallLocal(home, wall, u0, face + s * reach)];

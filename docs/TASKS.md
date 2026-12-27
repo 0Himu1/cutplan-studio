@@ -27,8 +27,8 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | Pending migration | `202612230001_cabinet_design_options.sql` is written and tested locally, **not applied**. See T-02. |
 | Local environment | `.env.local` on the main development machine holds placeholder Supabase values, so sign-in, cloud projects and the catalog cannot work there. Guest drafts do. |
 | Next.js | 16.4.2, which has published security advisories. See T-03. |
-| Unit tests | 320 of 320 pass (27 December 2026) |
-| Browser tests | 110 of 137 pass (27 December 2026). The 27 failures are listed under T-05. |
+| Unit tests | 336 of 336 pass on `feature/home-import` (27 December 2026) |
+| Browser tests | 111 of 138 pass on `feature/home-import` (27 December 2026). The 27 failures are listed under T-05. |
 | Launch and manufacturing | Not approved. See the [current handoff](delivery/HANDOFF.md). |
 
 ## Pending tasks
@@ -136,9 +136,11 @@ The first 26 failed before the click editor. The last one was found on 27 Decemb
 ### T-13 Import floor plans
 
 - **Goal:** choose a plan file, check a preview and get a correct, editable home in 2D and 3D. Plan, findings and results are in [home-import.md](design/home-import.md).
-- **Branch:** `feature/home-import`. Phase 0 (baseline and plan) is finished. Phase 1 (home model) waits for the owner's OK.
+- **Branch:** `feature/home-import`. Phase 0 (baseline and plan, `711057b`) and Phase 1 (home model) are finished. Phase 2 (exact import) waits for the owner's OK.
 - **Rule:** no client plan, name or picture in this repository. Only the invented sample flat may be a test fixture.
 - **Baseline, 27 December 2026:** unit tests 320 of 320; typecheck passes; lint passes for `src`, `tests` and `scripts`; the build passed on the second run (T-03); browser tests 110 of 137.
+- **Phase 1, 27 December 2026:** unit tests 336 of 336; types, lint and build pass; browser tests 111 of 138, with the same 27 failures as the baseline.
+- **Running the browser suite:** keep 2 workers. With 4, the development PC reached full load and working tests timed out.
 
 ### T-14 Lint reads local folders
 
@@ -213,3 +215,4 @@ The first 26 failed before the click editor. The last one was found on 27 Decemb
 | 23 December 2026 | Pull request 3 merged at the owner's request. The live editor opens; the live material library returns 503. |
 | 25 December 2026 | This record and `CLAUDE.md` added. The database address still does not resolve. |
 | 27 December 2026 | Floor plan import (T-13) started: baseline recorded and Phases 1 and 2 planned. No feature code changed. |
+| 27 December 2026 | T-13 Phase 1: openings without a door, openings at wall ends, columns that join walls, no stripes at columns, storey panel. |

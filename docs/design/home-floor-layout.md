@@ -15,11 +15,11 @@ This increment delivers step 1. Existing single-furniture drafts are kept unchan
 ## What a home contains
 
 - **Walls.** Exterior (200 mm), interior (115 mm) or partition (75 mm). Each wall is a straight segment between two shared **nodes**, so connected walls move together. A wall drawn to the middle of another splits it, making a T-junction. Corners are mitred.
-- **Doors.** Swing, double swing (main entrance) or sliding (balcony).
+- **Doors.** Swing, double swing (main entrance), sliding (balcony), or an opening without a door.
 - **Windows.** Casement, sliding, fixed, or vent (bathroom louvre).
 - **Balconies.** A slab projecting from one face of a wall, with a glass rail, metal rail or parapet.
 - **Hosted elements.** Doors, windows and balconies are children of a wall (`parentId`). Their position is a centre `offset` along the wall. They re-clamp when the wall changes, and are removed if they no longer fit. Openings never overlap each other.
-- **Columns.** Free x/y position, rectangular or round.
+- **Columns.** Free x/y position, rectangular or round. Walls that stop at a column are joined there when rooms are found.
 - **Beams.** Two ends, each either a free point or anchored to a column. An anchored end follows its column.
 - **Rooms.** Derived, never stored: the enclosed faces of the wall-centreline graph. The clear area is measured inside the wall faces. Names and floor finishes are stored in `roomMeta`, keyed by the room's sorted wall ids.
 

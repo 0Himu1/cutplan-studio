@@ -4,7 +4,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { ArrowLeft, Check, DoorOpen, Expand, Footprints, TriangleAlert, FolderOpen, Grid3x3, Magnet, Redo2, RulerDimensionLine, Save, Scissors, Sun, Tag, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeft, Check, DoorOpen, Expand, Footprints, TriangleAlert, FolderOpen, Grid3x3, Layers2, Magnet, Redo2, RulerDimensionLine, Save, Scissors, Sun, Tag, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { EditorDialog } from '@/components/furniture/editor-dialog';
 import { UnitOptions, useMeasurementUnit } from '@/components/measurement/unit-provider';
@@ -44,7 +44,7 @@ const HINTS: Record<Tool, string> = {
   select: 'Click to select · drag to move · drag a corner grip to reshape · double-click a room to walk in.',
   pan: 'Drag to pan · scroll to zoom. Hold Space with any tool to pan.',
   wall: 'Click to start · click to add corners · click the first corner, double-click or press Enter to finish · Esc cancels.',
-  door: 'Hover a wall and click to place. The side you hover decides which way it opens.',
+  door: 'Hover a wall and click to place. The side you hover decides which way a swing door opens.',
   window: 'Hover a wall and click to place. It stays clear of other openings.',
   column: 'Click to place a column. It snaps to corners, walls and the grid.',
   beam: 'Click two points or two columns. Beams are overhead, so they draw dashed.',
@@ -66,7 +66,7 @@ export function HomeEditor({ project }: { project: HomeProject }) {
   const [mode, setMode] = useState<Mode>('plan');
   const [tool, setTool] = useState<Tool>(Object.keys(project.elements).length||project.kitchens?.length ? 'select' : 'wall');
   const [variants, setVariants] = useState<Variants>(DEFAULT_VARIANTS);
-  const [params, setParams] = useState<ToolParams>(DEFAULT_PARAMS);
+  const [params, setParams] = useState<ToolParams>(() => ({ ...DEFAULT_PARAMS, wallHeight: project.level.height }));
   const [selection, setSelection] = useState<Selection>(null);
   const [toggles, setToggles] = useState({ snap: true, grid: true, dims: false, labels: true, cutaway: true, bright: true, open: false, clearances: false });
   const [viewCommand, setViewCommand] = useState<ViewCommand>({ kind: 'fit', serial: 0 });
@@ -76,6 +76,7 @@ export function HomeEditor({ project }: { project: HomeProject }) {
   const [projectOpen, setProjectOpen] = useState(false);
   const [webgl, setWebgl] = useState(true);
   const [placing, setPlacing] = useState<Placing>(null);
+  const [storeyOpen, setStoreyOpen] = useState(false);
   const { unit, setUnit } = useMeasurementUnit();
 
   const present = history.present, current = preview ?? present;
@@ -85,6 +86,9 @@ export function HomeEditor({ project }: { project: HomeProject }) {
   const dirty = homeKey(present) !== savedKey;
 
   const commit = useCallback((next: HomeData) => setHistory(previous => pushHistory(previous, next, homeKey)), []);
+  // The Wall tool follows the storey height, including after undo; its own Height box can still differ.
+  const [levelSeen, setLevelSeen] = useState(present.level.height);
+  if (levelSeen !== present.level.height) { setLevelSeen(present.level.height); setParams(previous => ({ ...previous, wallHeight: present.level.height })); }
   const undo = () => { setPreview(null); setHistory(previous => undoHistory(previous)); };
   const redo = () => { setPreview(null); setHistory(previous => redoHistory(previous)); };
 
@@ -182,7 +186,7 @@ export function HomeEditor({ project }: { project: HomeProject }) {
     if (mod || event.altKey) return;
     if ((key === 'delete' || key === 'backspace') && selectedId) { event.preventDefault(); remove(); return; }
     if (furnitureKey(event, key)) return;
-    if (key === 'escape') { if (placing) setPlacing(null); else if (selection) setSelection(null); else if (tool !== 'select') setTool('select'); return; }
+    if (key === 'escape') { if (placing) setPlacing(null); else if (storeyOpen && !selection) setStoreyOpen(false); else if (selection) setSelection(null); else if (tool !== 'select') setTool('select'); return; }
     if (key === 'f') { view('fit'); return; }
     if (key === 'o' && mode !== 'plan') { toggle('open'); return; }
     if (mode !== 'walk' && TOOL_KEYS[key]) { event.preventDefault(); chooseTool(TOOL_KEYS[key]); }
@@ -221,6 +225,7 @@ export function HomeEditor({ project }: { project: HomeProject }) {
             <RailToggle label="Wall dimensions" icon={RulerDimensionLine} pressed={toggles.dims} onClick={() => toggle('dims')} />
             <RailToggle label="Room labels" icon={Tag} pressed={toggles.labels} onClick={() => toggle('labels')} />
             <RailToggle label="Clearances (walking space)" icon={Footprints} pressed={toggles.clearances} onClick={() => toggle('clearances')} />
+            <RailToggle label="Storey height and slab" icon={Layers2} pressed={storeyOpen && !selection} onClick={() => { setStoreyOpen(!storeyOpen || Boolean(selection)); setSelection(null); }} />
           </> : mode === 'elevation' ? null : <>
             <RailToggle label="Open doors and windows" icon={DoorOpen} pressed={toggles.open} onClick={() => toggle('open')} shortcut="O" />
             {mode === '3d' && <RailToggle label="Cut-away walls" icon={Scissors} pressed={toggles.cutaway} onClick={() => toggle('cutaway')} />}
@@ -268,6 +273,9 @@ export function HomeEditor({ project }: { project: HomeProject }) {
       {cursor && mode === 'plan' && <span>X {formatMeasurement(Math.round(cursor.point.x), unit)} · Y {formatMeasurement(Math.round(cursor.point.y), unit)} · {SNAP_LABELS[cursor.snap]}</span>}
       <label className="cad-size home-unit"><span className="sr-only">Units</span><select aria-label="Units" value={unit} onChange={event => setUnit(event.target.value as MeasurementUnit)}><UnitOptions /></select><span aria-hidden="true">· Browser only</span></label>
     </footer>
+    {!selection && storeyOpen && !kitchen && mode === 'plan' && <EditorDialog docked title="Storey" onClose={() => setStoreyOpen(false)}>
+      <HomeInspector home={present} rooms={rooms} selection={null} unit={unit} onCommit={commit} onRename={renameRoom} />
+    </EditorDialog>}
     {selection && <EditorDialog docked title={selectedLabel ?? 'Properties'} onClose={() => setSelection(null)}>
       <HomeInspector key={selection.kind === 'room' ? selection.key : selection.id} home={present} rooms={rooms} selection={selection} unit={unit} onCommit={commit} onRename={renameRoom} />
     </EditorDialog>}

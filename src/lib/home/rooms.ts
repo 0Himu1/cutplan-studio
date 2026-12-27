@@ -1,6 +1,7 @@
 /** Room detection: enclosed faces of the wall-centreline graph. Pure. */
 import { add, angleOf, centroid, lineIntersect, norm, perp, pointInPolygon, scale, signedArea, sub, walls } from './geometry.ts';
-import type { FloorFinish, HomeData, Vec, Wall } from './model.ts';
+import { joinAtColumns, type RoomEdge } from './column-joins.ts';
+import type { FloorFinish, HomeData, Vec } from './model.ts';
 
 export interface Room {
   key: string;
@@ -24,14 +25,15 @@ const defaultFloor = (name: string): FloorFinish => /bath|wash|toilet|wc|kitchen
 
 export function detectRooms(home: HomeData): Room[] {
   // Undirected adjacency, deduplicating parallel walls between the same nodes.
-  const edges = new Map<string, Wall>();
-  for (const wall of walls(home)) {
-    const key = [wall.startNode, wall.endNode].sort().join('>');
-    if (!edges.has(key)) edges.set(key, wall);
+  const joined = joinAtColumns(home), nodes = joined?.nodes ?? home.nodes;
+  const edges = new Map<string, RoomEdge>();
+  for (const edge of joined?.edges ?? walls(home).map(wall => ({ a: wall.startNode, b: wall.endNode, wall }))) {
+    const key = [edge.a, edge.b].sort().join('>');
+    if (!edges.has(key)) edges.set(key, edge);
   }
   const adjacency = new Map<string, Set<string>>();
   const link = (a: string, b: string) => { if (!adjacency.has(a)) adjacency.set(a, new Set()); adjacency.get(a)!.add(b); };
-  for (const wall of edges.values()) { link(wall.startNode, wall.endNode); link(wall.endNode, wall.startNode); }
+  for (const { a, b } of edges.values()) { link(a, b); link(b, a); }
 
   // Prune dangling walls; they cannot bound a room.
   let pruned = true;
@@ -44,11 +46,11 @@ export function detectRooms(home: HomeData): Room[] {
     }
   }
 
-  const wallBetween = (a: string, b: string) => edges.get([a, b].sort().join('>'))!;
+  const edgeBetween = (a: string, b: string) => edges.get([a, b].sort().join('>'))!;
   const sorted = new Map<string, string[]>();
   for (const [node, neighbours] of adjacency) {
-    const origin = home.nodes[node];
-    sorted.set(node, [...neighbours].sort((p, q) => angleOf(sub(home.nodes[p], origin)) - angleOf(sub(home.nodes[q], origin))));
+    const origin = nodes[node];
+    sorted.set(node, [...neighbours].sort((p, q) => angleOf(sub(nodes[p], origin)) - angleOf(sub(nodes[q], origin))));
   }
 
   const visited = new Set<string>(), faces: string[][] = [];
@@ -68,10 +70,11 @@ export function detectRooms(home: HomeData): Room[] {
 
   const rooms: Omit<Room, 'name' | 'floor'>[] = [];
   for (const face of faces) {
-    const polygon = face.map(id => home.nodes[id]);
+    const polygon = face.map(id => nodes[id]);
     if (signedArea(polygon) <= 0) continue; // outer boundary of a component
-    const faceWalls = face.map((id, i) => wallBetween(id, face[(i + 1) % face.length]));
-    const inner = insetPolygon(polygon, faceWalls.map(wall => wall.thickness / 2));
+    const around = face.map((id, i) => edgeBetween(id, face[(i + 1) % face.length]).wall);
+    const faceWalls = around.filter(wall => wall !== undefined);
+    const inner = insetPolygon(polygon, around.map(wall => (wall?.thickness ?? 0) / 2));
     const area = Math.abs(signedArea(inner));
     if (area < MIN_AREA_MM2) continue;
     rooms.push({ key: roomKey(faceWalls.map(wall => wall.id)), face: polygon, inner, wallIds: [...new Set(faceWalls.map(wall => wall.id))], areaM2: Math.round(area / 10_000) / 100, label: centroid(inner) });

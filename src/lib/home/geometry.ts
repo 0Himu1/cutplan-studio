@@ -6,7 +6,7 @@ import { outlines } from './kitchen.ts';
 import { childrenOf, isHosted, isOpening, type Balcony, type BeamEnd, type Furniture, type HomeData, type HomeElement, type Hosted, type Vec, type Wall, type WallAnchor } from './model.ts';
 
 export const EPS = 1e-6;
-/** Minimum clear wall left at each end of a hosted element (mm). */
+/** Clear wall left at each end when a hosted element has to be pushed back onto its wall (mm). */
 export const END_MARGIN = 50;
 
 // ---------- vector helpers ----------
@@ -128,21 +128,26 @@ function competes(a: Hosted, b: Hosted) {
 
 /**
  * Nearest valid centre offset for a hosted element of `width` on `wallId`, or null if it cannot fit.
- * Keeps END_MARGIN at both wall ends and never overlaps competing siblings.
+ * A position that already fits is kept, up to the very end of the wall. Otherwise the nearest place with
+ * END_MARGIN at both ends is used, or any place that fits. Never overlaps competing siblings.
  */
 export function fitHosted(home: HomeData, wallId: string, desired: number, width: number, probe: Pick<Hosted, 'kind'> & Partial<Pick<Balcony, 'side'>>, excludeId?: string, gap = 0): number | null {
   const wall = home.elements[wallId];
   if (!wall || wall.kind !== 'wall') return null;
-  const total = wallLength(home, wall), lo = width / 2 + END_MARGIN, hi = total - width / 2 - END_MARGIN;
-  if (lo > hi + EPS) return null;
+  const total = wallLength(home, wall);
+  if (width > total + EPS) return null;
   const sample = { ...probe, side: probe.side ?? 'left' } as Hosted;
   const others = childrenOf(home, wallId).filter(other => other.id !== excludeId && competes(sample, other))
     .map(other => [other.offset - hostedWidth(other) / 2, other.offset + hostedWidth(other) / 2] as const);
-  const clear = (c: number) => c >= lo - EPS && c <= hi + EPS && others.every(([s, e]) => c + width / 2 <= s - gap + EPS || c - width / 2 >= e + gap - EPS);
-  const candidates = [Math.max(lo, Math.min(hi, desired)), ...others.flatMap(([s, e]) => [s - gap - width / 2, e + gap + width / 2])];
-  let best: number | null = null;
-  for (const c of candidates) if (clear(c) && (best === null || Math.abs(c - desired) < Math.abs(best - desired))) best = c;
-  return best;
+  const fits = (c: number, margin: number) => c - width / 2 >= margin - EPS && c + width / 2 <= total - margin + EPS && others.every(([s, e]) => c + width / 2 <= s - gap + EPS || c - width / 2 >= e + gap - EPS);
+  if (fits(desired, 0)) return desired;
+  for (const margin of [END_MARGIN, 0]) {
+    const clamped = Math.max(width / 2 + margin, Math.min(total - width / 2 - margin, desired));
+    let best: number | null = null;
+    for (const c of [clamped, ...others.flatMap(([s, e]) => [s - gap - width / 2, e + gap + width / 2])]) if (fits(c, margin) && (best === null || Math.abs(c - desired) < Math.abs(best - desired))) best = c;
+    if (best !== null) return best;
+  }
+  return null;
 }
 
 /** Re-clamp every hosted element after walls change length; elements that no longer fit are removed. */

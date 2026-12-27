@@ -74,6 +74,10 @@ function OpeningSymbol({ element, wall, px, selected, ghost }: { element: Door |
           : <line x1={c - w / 2} y1={0} x2={c + w / 2} y2={0} {...line} />}
     </g>;
   }
+  // No door: the wall's edges close the gap, and dashed lines show the wall above it.
+  if (element.subtype === 'open') return <g>{gap}
+    {[-1, 1].map(s => <g key={s}><line x1={c + s * w / 2} y1={-t / 2} x2={c + s * w / 2} y2={t / 2} {...line} /><line x1={c - w / 2} y1={s * t / 2} x2={c + w / 2} y2={s * t / 2} {...line} strokeDasharray={`${5 * px} ${4 * px}`} /></g>)}
+  </g>;
   if (element.subtype === 'sliding') return <g>{gap}
     <rect x={c - w / 2} y={-t / 4} width={w / 2 + 40} height={t / 4} {...line} />
     <rect x={c - 40} y={0} width={w / 2 + 40} height={t / 4} {...line} />
@@ -389,7 +393,7 @@ export function HomePlan({ home, onKitchen, rooms, tool, variants, params, selec
     if (current.kind === 'hosted') {
       const element = current.base.elements[current.id] as Hosted, wall = current.base.elements[element.parentId] as Wall;
       const { u, v } = toWallLocal(current.base, wall, p);
-      const moved = element.kind === 'balcony' ? { ...element, offset: round(u, nudge), side: v >= 0 ? 'left' as const : 'right' as const } : element.kind === 'door' && element.subtype !== 'sliding' ? { ...element, offset: round(u, nudge), swing: v >= 0 ? 'left' as const : 'right' as const } : { ...element, offset: round(u, nudge) };
+      const moved = element.kind === 'balcony' ? { ...element, offset: round(u, nudge), side: v >= 0 ? 'left' as const : 'right' as const } : element.kind === 'door' && element.subtype !== 'sliding' && element.subtype !== 'open' ? { ...element, offset: round(u, nudge), swing: v >= 0 ? 'left' as const : 'right' as const } : { ...element, offset: round(u, nudge) };
       next = updateElement(current.base, moved);
     }
     if (current.kind === 'column') {
