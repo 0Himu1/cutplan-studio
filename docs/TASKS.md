@@ -1,6 +1,6 @@
 # Task record
 
-One place for any AI agent or developer to see what is pending, what was done and why. Last updated: **25 December 2026**.
+One place for any AI agent or developer to see what is pending, what was done and why. Last updated: **27 December 2026**.
 
 ## How to use this file
 
@@ -27,8 +27,8 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | Pending migration | `202612230001_cabinet_design_options.sql` is written and tested locally, **not applied**. See T-02. |
 | Local environment | `.env.local` on the main development machine holds placeholder Supabase values, so sign-in, cloud projects and the catalog cannot work there. Guest drafts do. |
 | Next.js | 16.4.2, which has published security advisories. See T-03. |
-| Unit tests | 320 of 320 pass (23 December 2026) |
-| Browser tests | 111 of 137 pass. The 26 failures are older than the click editor and are listed under T-05. |
+| Unit tests | 320 of 320 pass (27 December 2026) |
+| Browser tests | 110 of 137 pass (27 December 2026). The 27 failures are listed under T-05. |
 | Launch and manufacturing | Not approved. See the [current handoff](delivery/HANDOFF.md). |
 
 ## Pending tasks
@@ -41,7 +41,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | T-02 | Apply the cabinet options migration | High | blocked | T-01 |
 | T-03 | Upgrade Next.js to fix security advisories | High | needs owner | Owner's approval |
 | T-04 | Check sign-in and cloud saving on the live site | High | blocked | T-01, T-02 |
-| T-05 | Repair or retire the 26 failing browser tests | Medium | open | – |
+| T-05 | Repair or retire the 27 failing browser tests | Medium | open | – |
 | T-06 | Run the auth, Google and style contract suites | Medium | open | – |
 | T-07 | Try the click editor on a real phone and tablet | Medium | needs owner | – |
 | T-08 | Make `check:docs` work without the reference videos | Low | open | – |
@@ -49,6 +49,8 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | T-10 | Clear the handle buttons from the cabinet on 820 px tablets | Low | open | – |
 | T-11 | Decide whether other furniture gets the click editor | Later | needs owner | – |
 | T-12 | Continue the reference study's remaining work | Later | open | – |
+| T-13 | Import floor plans from PDF, DXF and DWG | High | in progress | Owner's OK after each phase |
+| T-14 | Keep the owner's local folders out of `npm run lint` | Low | open | – |
 
 ### T-01 Restore the hosted Supabase project
 
@@ -86,16 +88,17 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 - **Steps:** sign in, save a template and a design with a shoe rack, contents and a moved section cut, reload, compare the cut list, then open an older saved design.
 - **Done when:** all of them save and reopen unchanged. The owner must do the Google sign-in.
 
-### T-05 Repair or retire the 26 failing browser tests
+### T-05 Repair or retire the 27 failing browser tests
 
-These failed before the click editor. Compare every full run with this list: **a failure that is not here is new.**
+The first 26 failed before the click editor. The last one was found on 27 December 2026. Compare every full run with this list: **a failure that is not here is new.**
 
 | Cause | Tests |
 | --- | --- |
 | Looks for the removed `Enable compartments` button (12) | `board-defaults` (1), `config-hints` (2), `corner-notch` (1), `door-frames` (1), `drawing-dimensions` (1), `form-alignment` (1), `section-reorder` (4), `top-down-sections` (1) |
 | Expects the old project form: a type picker, or `Create draft` before a type is chosen (8) | `guest-drafts`: the four "can be selected" tests, invalid names, write failure, future schema, populated projects |
 | Expects old page content: a `New project` link (1) | `foundation`: workspace routes |
-| **Cause not investigated. Could be a real fault** (5) | `design-stock` (2, no stock fit warning found), `cabinet-review` (2, expected part size and alert missing), `materials-workspace` (1, `Construction thicknesses` not visible) |
+| **Cause not investigated. Could be a real fault** (5) | `design-stock` (2, no stock fit warning found), `cabinet-review` (2, expected part size and alert missing), `materials-workspace` `materials-workspace` (1, `Construction thicknesses` not visible) |
+| **Cause not investigated. Fails every time** (1) | `canvas-workspace`: Escape does not return keyboard focus to `Advanced` (failed in the full run and in 3 of 3 reruns) |
 
 - **Steps:** investigate the last group first. Then update the others to the current screens, reusing `tests/e2e/cabinet-form.ts`.
 - `tests/google-contract/cabinet-editor.spec.ts` uses the same removed button.
@@ -129,6 +132,18 @@ These failed before the click editor. Compare every full run with this list: **a
 ### T-12 Reference study
 
 - See **Left to do** in the [reference tracker](reference-study/tracker.md): partial matches, open patterns, apartment controls, CAD work and architect workflow research.
+
+### T-13 Import floor plans
+
+- **Goal:** choose a plan file, check a preview and get a correct, editable home in 2D and 3D. Plan, findings and results are in [home-import.md](design/home-import.md).
+- **Branch:** `feature/home-import`. Phase 0 (baseline and plan) is finished. Phase 1 (home model) waits for the owner's OK.
+- **Rule:** no client plan, name or picture in this repository. Only the invented sample flat may be a test fixture.
+- **Baseline, 27 December 2026:** unit tests 320 of 320; typecheck passes; lint passes for `src`, `tests` and `scripts`; the build passed on the second run (T-03); browser tests 110 of 137.
+
+### T-14 Lint reads local folders
+
+- `npm run lint` fails with 22 warnings, all in the untracked `exports/` folder. `npx eslint src tests scripts --max-warnings 0` passes.
+- **Fix:** ignore the owner's local folders in the ESLint settings.
 
 ## Completed work
 
@@ -197,3 +212,4 @@ These failed before the click editor. Compare every full run with this list: **a
 | 23 December 2026 | Migration approved, then postponed: the hosted project was unreachable and the connected account belonged to another app. No database was changed. |
 | 23 December 2026 | Pull request 3 merged at the owner's request. The live editor opens; the live material library returns 503. |
 | 25 December 2026 | This record and `CLAUDE.md` added. The database address still does not resolve. |
+| 27 December 2026 | Floor plan import (T-13) started: baseline recorded and Phases 1 and 2 planned. No feature code changed. |

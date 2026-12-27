@@ -1,0 +1,64 @@
+# Home import: floor plans from PDF, DXF and DWG
+
+Status: Phase 0 (baseline and plan). No feature code yet. Branch `feature/home-import`.
+
+**This repository is public.** Only the invented sample flat may appear here. Results for client plans are reported to the owner in chat.
+
+## Goal
+
+Choose a plan file, check a preview, press Import, and get a new home with the right walls, columns, openings, rooms and furniture. Every face is within 3.2 mm (1/8 inch) of the source. Everything moved, resized, guessed or left out is listed before the import.
+
+`file -> reader -> PlanDraft -> build home -> check -> preview and report -> Import`
+
+## Results
+
+| Phase | File | Found / expected | Largest error | Time |
+| --- | --- | --- | --- | --- |
+| 0 | – | No import yet | – | – |
+
+## Findings before Phase 1
+
+- **Saved homes can be locked out by a large import.** `store.ts` writes without checking `MAX_HOME_BYTES`, but reading refuses anything above it, and then every home shows as unreadable. Phase 2 must check the size before writing.
+- **An older version of the app cannot read new fields.** The strict parser refuses the whole list if one home has an unknown door type. Data is left untouched, but homes stay hidden until the newer version runs again. This matters when switching branches on the same address.
+- **Stripes in 3D** come from walls and columns that share the same faces (`mesh-plan.ts`).
+- **Storey height** exists in `home-inspector.tsx` only for an empty selection, and the panel is closed then. New columns use the storey height already; new walls use the Wall tool's own height.
+- **A wall end is a node on the centre line.** An opening that reaches a crossing wall's face therefore stops half a wall thickness before the node. Only thin partitions, columns and changes of thickness need the full length.
+- **Sizes outside the catalog** are normal: closets shallower than any wardrobe, counters longer than any unit, and counters that are not rectangles.
+
+## Phase 1 plan: the home model
+
+Each point starts with a failing test. A saved home in today's format is added as a fixture first, and must load to the same data.
+
+1. **Opening without a door.** New door type `open`: no frame, leaf or swing. Update the parser, labels, plan symbol, 3D, the swing check, the inspector and the Door tool. Walk already passes through doors.
+2. **Openings at wall ends.** Validity needs 0 mm at an end. Placing by hand still prefers 50 mm, so the tools feel the same.
+3. **Columns join walls.** In `rooms.ts`, wall ends that stop inside or against a column are linked for room finding only. Nothing is saved, and room keys still use wall ids, so saved names stay. Clear area ignores the column. An old home whose room was open at a column will now show that room.
+4. **No stripes.** Cut the column's area out of the wall solids in `mesh-plan.ts`. The test checks that no wall solid overlaps a column.
+5. **Storey height and slab thickness** get a button that opens the panel. The wall tool starts from the storey height. Existing walls and columns do not change by themselves.
+
+**Gate:** unit tests for each point, the old home unchanged, and a hand-made room with a corner column seen closed and clean in 3D.
+
+## Phase 2 plan: exact import
+
+New pure files in `src/lib/home/import/`, screens in `src/components/home/`.
+
+1. **`plan-draft.ts`**: the neutral shape, in mm, y down, with a source for each item.
+2. **`read-360.ts`**: strict check of the 360-plan JSON. Refuses a newer version, wrong units, bad numbers and too many items.
+3. **`read-layout.ts`**: the app's own Download layout file, checked by `homeData`.
+4. **`read-pdf.ts`**: `pdfjs-dist` (Apache-2.0) in a worker, loaded only on import. Reads the attachment and draws the page for the preview.
+5. **`build-home.ts`**: runs, centre lines, crossings, openings, columns, rooms, furniture. A run is split wherever the thickness or the centre line changes, so each piece keeps its real faces.
+6. **`check-home.ts`**: works out the real faces from the finished home and compares every element with the draft.
+7. **Furniture.** Use a catalog item only when the real size is inside its limits. Split a wide closet into equal units when each unit fits. Otherwise place a plain named box of the real size.
+8. **Plain shapes** for stairs, voids and counters: one new element with a name, an outline and a height. A parapet becomes a low wall. Unmeasured areas are listed, not built.
+9. **Room names.** One closed space can hold several names. They are stored as optional labels with a position.
+10. **Store.** `importHome` writes the finished home in one step, after checking size and count. Cancel writes nothing.
+11. **Screen.** Import button and drag and drop on Projects, then preview, lists and Import.
+
+**Accuracy check:** `scripts/check-home-import.mjs <file>` prints counts, the largest error and the five worst elements. It takes the path as an argument, so client files stay outside the repository.
+
+**Gate:** the sample and both private plans have 100% of walls, columns, windows and openings, a largest error of 3.2 mm or less, and every furniture item present.
+
+## Open questions for the owner
+
+1. **The sample's Living area does not agree with its walls.** The room box ends at 95 inches, which is the column's face. The wall face is at 100 inches. Between the walls the area is 230.9 sft, not 218.8 sft (5.5% more). The other three rooms agree. Until answered, no test uses the Living number.
+2. **Heights** are not in the files. Without an answer the import uses the app's defaults and lists them as assumed.
+3. **Dining tables** are given with their chairs included. The table's own size is not in the data.
