@@ -1,7 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { MAX_HOMES, emptyHome, homeData, parseHomes, validateHomeName, type HomeData, type HomeEnvelope, type HomeProject, type HomeState } from './model';
+import { MAX_HOMES, MAX_HOME_BYTES, emptyHome, homeData, parseHomes, validateHomeName, type HomeData, type HomeEnvelope, type HomeProject, type HomeState } from './model';
 
 /** Browser-only home projects. No account copy or database schema until the model is finalised. */
 export const HOME_STORAGE_KEY = 'cutplan.homes.v1';
@@ -44,19 +44,24 @@ function mutate(change: (homes: HomeProject[]) => HomeProject[] | string): HomeR
   const next = change(state.homes);
   if (typeof next === 'string') return { ok: false, error: next };
   const envelope: HomeEnvelope = { schemaVersion: 1, homes: next };
-  window.localStorage.setItem(HOME_STORAGE_KEY, JSON.stringify(envelope));
+  const text = JSON.stringify(envelope);
+  // Reading refuses anything larger, which would hide every saved home.
+  if (text.length > MAX_HOME_BYTES) return { ok: false, error: 'This browser has no room left for home projects. Remove one, then try again.' };
+  window.localStorage.setItem(HOME_STORAGE_KEY, text);
   refreshHomes();
   return { ok: true };
 }
 
 const touch = (home: HomeProject) => new Date(Math.max(Date.now(), Date.parse(home.updatedAt))).toISOString();
 
-export async function createHome(name: string): Promise<HomeResult> {
+export async function createHome(name: string, data: HomeData = emptyHome()): Promise<HomeResult> {
   const invalid = validateHomeName(name);
   if (invalid) return { ok: false, error: invalid };
+  const clean = homeData(data);
+  if (!clean) return { ok: false, error: 'This layout has invalid geometry and was not saved.' };
   return withWriteLock(() => {
     const now = new Date().toISOString();
-    const home: HomeProject = { id: crypto.randomUUID(), name: name.trim(), createdAt: now, updatedAt: now, version: 1, ...emptyHome() };
+    const home: HomeProject = { id: crypto.randomUUID(), name: name.trim(), createdAt: now, updatedAt: now, version: 1, ...clean };
     const result = mutate(homes => homes.length >= MAX_HOMES ? `This browser can hold up to ${MAX_HOMES} home projects. Remove one before creating another.` : [home, ...homes]);
     return result.ok ? { ok: true, home } : result;
   });

@@ -32,6 +32,8 @@ export interface CatalogItem {
   liftable?: boolean;
   /** Set on cabinetry: the cabinet-engine preset that builds it (made in our workshop, goes to the cut list). */
   cabinet?: CabinetPresetId;
+  /** Made by importing a plan; not offered in the catalog panel. */
+  hidden?: boolean;
   /** Walk-through obstacle (rugs are not). */
   solid: boolean;
 }
@@ -59,7 +61,7 @@ const READY_MADE: CatalogItem[] = [
   },
   {
     id: 'sofa', label: 'Sofa', tagPrefix: 'SF', rooms: ['drawing'], description: 'Seats stretch; arms and back keep their size.',
-    limits: { width: { min: 900, max: 4200 }, depth: { min: 750, max: 2200 }, height: { min: 650, max: 1100 } },
+    limits: { width: { min: 900, max: 4200 }, depth: { min: 750, max: 2400 }, height: { min: 650, max: 1100 } },
     defaults: { width: 2220, depth: 900, height: 850, elevation: 0, params: { preset: '3', seats: 3, shape: 'straight' } },
     presets: [
       { id: '2', label: '2-seater', size: { width: 1600, depth: 900 }, params: { seats: 2, shape: 'straight' } },
@@ -134,6 +136,22 @@ const READY_MADE: CatalogItem[] = [
     defaults: { width: 450, depth: 450, height: 1200, elevation: 0, params: {} }, presets: [], params: [],
     wallFriendly: false, solid: true,
   },
+  {
+    id: 'shape', label: 'Plain shape', tagPrefix: 'SH', rooms: [], description: 'A named box of the real size, for things without a model yet.',
+    limits: { width: { min: 10, max: 30_000 }, depth: { min: 10, max: 30_000 }, height: { min: 5, max: 5000 } },
+    defaults: { width: 600, depth: 600, height: 750, elevation: 0, params: {} }, presets: [], params: [],
+    wallFriendly: false, liftable: true, solid: true, hidden: true,
+  },
+  {
+    id: 'floor-mark', label: 'Floor mark', tagPrefix: 'FM', rooms: [], description: 'Stairs or a void, marked on the floor at the real size.',
+    limits: { width: { min: 10, max: 30_000 }, depth: { min: 10, max: 30_000 }, height: { min: 5, max: 100 } },
+    defaults: { width: 1000, depth: 1000, height: 10, elevation: 0, params: { mark: 'void', treads: 0 } }, presets: [],
+    params: [
+      { key: 'mark', label: 'Mark', kind: 'choice', options: [{ value: 'stairs', label: 'Stairs' }, { value: 'void', label: 'Void' }] },
+      { key: 'treads', label: 'Treads', kind: 'number', min: 0, max: 60, step: 1, unit: 'count' },
+    ],
+    wallFriendly: false, solid: false, hidden: true,
+  },
 ];
 
 const OPEN_FRONT: CabinetPresetId[] = ['open-shelf', 'corner-shelf', 'bookshelf', 'partition', 'study-hutch'];
@@ -160,7 +178,7 @@ const BY_ID = new Map(CATALOG.map(item => [item.id, item]));
 export const catalogItem = (id: string) => BY_ID.get(id);
 export const itemsForRoom = (room: RoomTag, query = '') => {
   const q = query.trim().toLowerCase();
-  return CATALOG.filter(item => (room === 'any' || item.rooms.includes(room) || item.rooms.includes('any')) && (!q || `${item.label} ${item.description}`.toLowerCase().includes(q)));
+  return CATALOG.filter(item => !item.hidden && (room === 'any' || item.rooms.includes(room) || item.rooms.includes('any')) && (!q || `${item.label} ${item.description}`.toLowerCase().includes(q)));
 };
 
 /** TV body size from the screen diagonal (16:9 panel plus a thin bezel). */

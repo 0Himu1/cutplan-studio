@@ -33,6 +33,8 @@ export function buildHomeGroup(primitives: Primitive[], palette: HomePalette, se
         color: palette.materials[name], roughness: name === 'metal' ? 0.35 : glass ? 0.05 : 0.85, metalness: name === 'metal' ? 0.6 : 0,
         transparent: glass, opacity: glass ? 0.38 : 1, depthWrite: !glass,
         emissive: selected ? new THREE.Color(palette.selected) : new THREE.Color(0), emissiveIntensity: selected ? 0.45 : 0,
+        // A beam often shares a face with the wall or column under it; this keeps the two from flickering.
+        ...(name === 'beam' ? { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4 } : {}),
         ...(name==='strip'?{emissive:new THREE.Color('#ffc368'),emissiveIntensity:1.4}:{}),
       });
       cache.set(key, found);

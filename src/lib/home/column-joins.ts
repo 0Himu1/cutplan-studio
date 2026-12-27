@@ -5,8 +5,8 @@
 import { add, closestOnSegment, cross, dist, dot, lineIntersect, norm, perp, scale, sub, walls } from './geometry.ts';
 import type { Column, HomeData, Vec, Wall } from './model.ts';
 
-/** Part of a wall between two graph nodes, or (without a wall) a link inside a column. */
-export type RoomEdge = { a: string; b: string; wall?: Wall };
+/** Part of a wall between two graph nodes, or (without a wall) a link; `thickness` when the link follows a column. */
+export type RoomEdge = { a: string; b: string; wall?: Wall; thickness?: number };
 export type RoomGraph = { nodes: Record<string, Vec>; edges: RoomEdge[] };
 
 /** A wall end this close to a column's face counts as touching it. */
@@ -22,10 +22,22 @@ export function insideColumn(column: Column, p: Vec, tolerance = 0): boolean {
   return Math.abs(rel.x * c + rel.y * s) <= column.width / 2 + tolerance && Math.abs(-rel.x * s + rel.y * c) <= column.depth / 2 + tolerance;
 }
 
+/** Longest step a saved join may bridge: half of the widest column. A wall dragged further away no longer closes the room. */
+const MAX_JOIN = 2500;
+
+/** The graph plus the joins saved with the home. */
+export function addJoins(home: HomeData, graph: RoomGraph): RoomGraph {
+  if (!home.joins?.length) return graph;
+  const nodes = { ...graph.nodes }, edges = [...graph.edges];
+  for (const [a, b, thickness] of home.joins) if (nodes[a] && nodes[b] && (thickness || dist(nodes[a], nodes[b]) <= MAX_JOIN)) edges.push({ a, b, ...(thickness ? { thickness } : {}) });
+  return { nodes, edges };
+}
+
 export function joinAtColumns(home: HomeData): RoomGraph | null {
   const all = walls(home), columns = Object.values(home.elements).filter((e): e is Column => e.kind === 'column');
   if (!columns.length) return null;
   const degree = new Map<string, number>();
+  for (const id of (home.joins ?? []).flatMap(([a, b]) => [a, b])) degree.set(id, (degree.get(id) ?? 0) + 1);
   for (const wall of all) for (const id of [wall.startNode, wall.endNode]) degree.set(id, (degree.get(id) ?? 0) + 1);
 
   type End = { wall: Wall; node: string; from: Vec; dir: Vec; at: Vec };

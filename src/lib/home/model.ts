@@ -44,7 +44,9 @@ export type WallAnchor = { wallId: string; side: Side; offset: number; gap: numb
  */
 export interface Furniture extends Base { kind: 'furniture'; product: string; tag: string; x: number; y: number; rotation: number; width: number; depth: number; height: number; elevation: number; params: Record<string, ParamValue>; anchor?: WallAnchor; locked?: boolean;
   /** Cabinetry only: the cabinet-engine input that is manufactured (kept in step with the footprint). */
-  cabinet?: FurnitureInput }
+  cabinet?: FurnitureInput;
+  /** Plain shapes only: corner points as parts of the width and depth (-0.5 to 0.5), when the shape is not a rectangle. */
+  outline?: [number, number][] }
 
 export type HomeElement = Wall | Door | Window | Column | Beam | Balcony | Furniture;
 export type ElementKind = HomeElement['kind'];
@@ -52,12 +54,19 @@ export type Opening = Door | Window;
 export type Hosted = Door | Window | Balcony;
 export type RoomMeta = { name: string; floor?: FloorFinish };
 
+export type RoomJoin = [string, string, number?];
+
 export interface HomeData {
   kitchens?: Kitchen[];
   level: { height: number; slabThickness: number };
   nodes: Record<string, Vec>;
   elements: Record<string, HomeElement>;
   roomMeta: Record<string, RoomMeta>;
+  /**
+   * Extra lines for finding rooms, between wall ends that touch without sharing a node (a step, a change of thickness,
+   * a column). [node, node, thickness of the column it follows]. Their nodes need not belong to a wall.
+   */
+  joins?: RoomJoin[];
 }
 export interface HomeProject extends HomeData { id: string; name: string; createdAt: string; updatedAt: string; version: number }
 export interface HomeEnvelope { schemaVersion: 1; homes: HomeProject[] }
@@ -123,6 +132,12 @@ function all<T extends Rec>(fields: { [K in keyof T]: T[K] | null }): T | null {
   return Object.values(fields).some(value => value === null) ? null : fields as T;
 }
 
+function parseOutline(raw: unknown): [number, number][] | null {
+  if (!Array.isArray(raw) || raw.length < 3 || raw.length > 60) return null;
+  const points = raw.map(p => Array.isArray(p) && p.length === 2 && p.every(v => num(v, -0.501, 0.501) !== null) ? [p[0], p[1]] as [number, number] : null);
+  return points.some(p => p === null) ? null : points as [number, number][];
+}
+
 function parseElement(id: string, raw: unknown): HomeElement | null {
   if (!isRecord(raw) || raw.id !== id) return null;
   const name = optionalName(raw.name);
@@ -161,7 +176,9 @@ function parseElement(id: string, raw: unknown): HomeElement | null {
         if (!parsed || Math.abs(parsed.widthMm - base.width) > 1 || Math.abs(parsed.heightMm - base.height) > 1 || Math.abs(parsed.depthMm - base.depth) > 1) return null;
         cabinet = parsed;
       } else if (raw.cabinet !== undefined) return null;
-      return { ...base, ...name, ...(anchor ? { anchor } : {}), ...(raw.locked ? { locked: true } : {}), ...(cabinet ? { cabinet } : {}) };
+      const outline = raw.outline === undefined ? undefined : item.id === 'shape' ? parseOutline(raw.outline) : null;
+      if (outline === null) return null;
+      return { ...base, ...name, ...(outline ? { outline } : {}), ...(anchor ? { anchor } : {}), ...(raw.locked ? { locked: true } : {}), ...(cabinet ? { cabinet } : {}) };
     }
     default: return null;
   }
@@ -201,9 +218,15 @@ export function homeData(raw: unknown): HomeData | null {
     if (floor === null) return null;
     roomMeta[key] = floor ? { name: value.name, floor } : { name: value.name };
   }
+  let joins: RoomJoin[] | undefined;
+  if (raw.joins !== undefined) {
+    if (!Array.isArray(raw.joins) || raw.joins.length > MAX_ELEMENTS || !raw.joins.every(j => Array.isArray(j) && (j.length === 2 || j.length === 3 && num(j[2], 1, 5000) !== null) && typeof j[0] === 'string' && typeof j[1] === 'string')) return null;
+    // A join only helps to find rooms, so one whose wall has gone is dropped instead of refusing the home.
+    joins = (raw.joins as RoomJoin[]).filter(([a, b]) => a !== b && Object.hasOwn(nodes, a) && Object.hasOwn(nodes, b)).map(([a, b, t]) => t === undefined ? [a, b] : [a, b, t]);
+  }
   const kitchens=raw.kitchens;
   if(kitchens!==undefined&&(!Array.isArray(kitchens)||kitchens.length>12||!kitchens.every(validKitchen)||new Set(kitchens.map(k=>k.id)).size!==kitchens.length))return null;
-  return { level: { height, slabThickness }, nodes, elements, roomMeta, ...(kitchens?{kitchens}:{}) };
+  return { level: { height, slabThickness }, nodes, elements, roomMeta, ...(joins?.length?{joins}:{}), ...(kitchens?{kitchens}:{}) };
 }
 
 function homeProject(raw: unknown): HomeProject | null {

@@ -458,7 +458,7 @@ export function HomePlan({ home, onKitchen, rooms, tool, variants, params, selec
   const steps = gridSteps(unit).filter(step => step >= 25), minor = steps.find(step => step * view.scale >= 9) ?? steps.at(-1)! * 2, major = minor * (minor === 500 || minor === 152.4 ? 2 : 10);
   const text = (size: number) => ({ fontSize: size * px, fill: 'var(--text-primary)', stroke: 'var(--cad-canvas)', strokeWidth: 3 * px, paintOrder: 'stroke' as const, textAnchor: 'middle' as const, dominantBaseline: 'middle' as const });
   const fmt = (mm: number) => formatMeasurement(Math.round(mm), unit);
-  const wallList = walls(home);
+  const wallList = walls(home); const wallNodes = new Set(wallList.flatMap(wall => [wall.startNode, wall.endNode]));
   const drawingFrom = tool === 'wall' && chain ? chain.anchor.point : tool === 'beam' && beamStart ? beamStart.point : tool === 'measure' && measure.length === 1 ? measure[0] : null;
   const tip = cursor?.snap.point;
   const cursorStyle = panning ? 'grabbing' : tool === 'pan' || spacePan ? 'grab' : tool === 'select' ? 'default' : 'crosshair';
@@ -525,7 +525,7 @@ export function HomePlan({ home, onKitchen, rooms, tool, variants, params, selec
         {warned.has(f.id) && <polygon points={pts(furnitureOutline(f))} fill="none" stroke="var(--cad-warning-ink)" strokeWidth={2.5 * px} strokeDasharray={`${7 * px} ${4 * px}`} pointerEvents="none" />}
         <title>{`${catalogItem(f.product)?.label ?? 'Furniture'} ${f.tag} · ${fmt(f.width)} × ${fmt(f.depth)}${f.locked ? ' · locked' : ''}`}</title>
       </g>)}
-      {showLabels && Object.values(home.elements).filter((element): element is Furniture => element.kind === 'furniture' && element.product !== 'rug').map(f => <text key={`t-${f.id}`} pointerEvents="none" x={f.x} y={f.y} {...text(9)} fill="var(--text-muted)">{f.tag}</text>)}
+      {showLabels && Object.values(home.elements).filter((element): element is Furniture => element.kind === 'furniture' && element.product !== 'rug').map(f => <text key={`t-${f.id}`} pointerEvents="none" x={f.x} y={f.y} {...text(9)} fill="var(--text-muted)">{(f.product === 'shape' || f.product === 'floor-mark') && f.name ? f.name : f.tag}</text>)}
 
       {/* Room labels */}
       {showLabels && rooms.map(room => <g key={`l-${room.key}`} pointerEvents="none">
@@ -541,7 +541,7 @@ export function HomePlan({ home, onKitchen, rooms, tool, variants, params, selec
       })}
 
       {/* Grips: wall nodes (drag to reshape) */}
-      {tool === 'select' && Object.entries(home.nodes).map(([id, node]) => {
+      {tool === 'select' && Object.entries(home.nodes).filter(([id]) => wallNodes.has(id)).map(([id, node]) => {
         const active = selectedWall && (selectedWall.startNode === id || selectedWall.endNode === id);
         return <rect key={id} data-hit="node" data-id={id} x={node.x - 5 * px} y={node.y - 5 * px} width={10 * px} height={10 * px} fill={active ? 'var(--home-wall-selected)' : 'var(--cad-canvas)'} stroke="var(--home-wall-selected)" strokeWidth={px} opacity={active ? 1 : 0.55} style={{ cursor: 'move' }}><title>Drag to move this corner</title></rect>;
       })}

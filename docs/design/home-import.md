@@ -1,6 +1,6 @@
 # Home import: floor plans from PDF, DXF and DWG
 
-Status: Phase 1 (home model) built. Import itself starts in Phase 2. Branch `feature/home-import`.
+Status: Phase 2 (exact import) built. Layered PDF and DXF start in Phase 3. Branch `feature/home-import`.
 
 **This repository is public.** Only the invented sample flat may appear here. Results for client plans are reported to the owner in chat.
 
@@ -16,6 +16,7 @@ Choose a plan file, check a preview, press Import, and get a new home with the r
 | --- | --- | --- | --- | --- |
 | 0 | – | No import yet | – | – |
 | 1 | – | No import yet: the home model only | – | – |
+| 2 | Sample flat (PDF attachment) | Walls 17/17, columns 5/5, windows 4/4, openings 5/5, beam 1/1, rooms 4/4, furniture 12/12 | 0.00 mm | 1.5 s to the preview |
 
 ## Findings before Phase 1
 
@@ -68,8 +69,26 @@ New pure files in `src/lib/home/import/`, screens in `src/components/home/`.
 
 **Gate:** the sample and both private plans have 100% of walls, columns, windows and openings, a largest error of 3.2 mm or less, and every furniture item present.
 
+### What was built
+
+- **Files that open:** a PDF with a `360-plan.json` attachment, a 360-plan JSON file, and the app's own layout file. Any other file gets a message that says what to do. Nothing is uploaded.
+- **Walls and rooms:** clean corners and T-joints share a node. Elsewhere (a step, a change of thickness, a column) the wall keeps its real end, and the new optional `joins` field closes the room. Joins are used for room finding only. A room's area stops at the column faces.
+- **The check** measures the finished home, not the reader's numbers. `TOLERANCE_MM` is 3.2.
+- **Furniture:** a catalog model is used only at the exact size. A wide closet becomes equal units, which is reported. Everything else is a named plain shape of the right size.
+- **Dining sets:** the table inside the furniture library's 6 and 8 seat blocks is known (72 × 36 and 84 × 42 inches), so it is listed as assumed. Any other set gets a standard table and is listed as guessed.
+- **Floors:** an open space that holds a living room and a kitchen gets a wood floor, not tiles.
+- **Store:** a list of homes that would be too large to read again is refused before writing.
+- **Preview:** the drawing with the new home on top, counts, the largest error, and the lists. A guessed table size, a split closet and the heights can be changed before Import.
+
+### Known limits
+
+- Stairs and voids are flat marks. Toilets, basins and counters are plain boxes with typical heights. See Phase 6.
+- Layout warnings appear for a sink in a counter or a chair under a table. See Phase 6.
+- Moving or deleting a column in an imported home leaves its room line in place.
+- A branch without Phase 2 cannot read a home that was imported here. The data stays untouched.
+
 ## Open questions for the owner
 
 1. **The sample's Living area does not agree with its walls.** The room box ends at 95 inches, which is the column's face. The wall face is at 100 inches. Between the walls the area is 230.9 sft, not 218.8 sft (5.5% more). The other three rooms agree. Until answered, no test uses the Living number.
 2. **Heights** are not in the files. Without an answer the import uses the app's defaults and lists them as assumed.
-3. **Dining tables** are given with their chairs included. The table's own size is not in the data.
+3. **Dining tables:** answered for the library's own blocks. Other sets still need their table size.

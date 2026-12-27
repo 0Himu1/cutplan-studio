@@ -271,10 +271,14 @@ export function deleteElements(home: HomeData, ids: string[]): HomeData {
   for (const element of Object.values(home.elements)) if (isHosted(element) && doomed.has(element.parentId)) doomed.add(element.id);
   const elements = Object.fromEntries(Object.entries(home.elements).filter(([id]) => !doomed.has(id)));
   const used = new Set(Object.values(elements).flatMap(element => element.kind === 'wall' ? [element.startNode, element.endNode] : []));
+  // Joins at a wall end that has gone are dropped; the others keep their nodes.
+  const before = new Set(walls(home).flatMap(wall => [wall.startNode, wall.endNode]));
+  const joins = home.joins?.filter(([a, b]) => [a, b].every(id => used.has(id) || !before.has(id)));
+  for (const [a, b] of joins ?? []) { used.add(a); used.add(b); }
   const nodes = Object.fromEntries(Object.entries(home.nodes).filter(([id]) => used.has(id)));
   // Furniture attached to a removed wall stays where it is, unattached.
   for (const [id, item] of Object.entries(elements)) if (item.kind === 'furniture' && item.anchor && doomed.has(item.anchor.wallId)) { const { anchor: _gone, ...rest } = item; void _gone; elements[id] = rest; }
-  return syncBeams({ ...home, nodes, elements });
+  return syncBeams({ ...home, nodes, elements, ...(joins ? { joins } : {}) });
 }
 
 /** Plan-space position of a hosted element's centre, on the wall centreline. */

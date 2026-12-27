@@ -56,7 +56,7 @@ const HINTS: Record<Tool, string> = {
 const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (Boolean(target.closest('input,select,textarea,[contenteditable=true]')) || Boolean(target.closest('dialog:not(.cad-dock)')));
 
 export function HomeEditor({ project }: { project: HomeProject }) {
-  const initial = useMemo<HomeData>(() => ({ level: project.level, nodes: project.nodes, elements: project.elements, roomMeta: project.roomMeta,...(project.kitchens?{kitchens:project.kitchens}:{}) }), [project]);
+  const initial = useMemo<HomeData>(() => ({ level: project.level, nodes: project.nodes, elements: project.elements, roomMeta: project.roomMeta,...(project.joins?{joins:project.joins}:{}),...(project.kitchens?{kitchens:project.kitchens}:{}) }), [project]);
   const [history, setHistory] = useState<HistoryOf<HomeData>>(() => historyOf(initial));
   const [preview, setPreview] = useState<HomeData | null>(null);
   const [version, setVersion] = useState(project.version);

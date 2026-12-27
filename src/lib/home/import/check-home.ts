@@ -1,0 +1,93 @@
+/**
+ * Measures the finished home against the draft. It works out the real faces again from the home itself,
+ * so a mistake in the builder cannot hide here. Pure; mm.
+ */
+import { columnOutline, beamOutline, fromWallLocal, furnitureOutline, pointInPolygon, toWallLocal, wallOutline, walls } from '../geometry.ts';
+import { childrenOf, isOpening, type HomeElement, type Vec } from '../model.ts';
+import { detectRooms } from '../rooms.ts';
+import type { BuiltHome, Notes } from './build-home.ts';
+import { boxHeight, boxWidth, type Box, type PlanDraft } from './plan-draft.ts';
+
+/** 1/8 inch. */
+export const TOLERANCE_MM = 3.2;
+export type Count = { found: number; built: number };
+export type ItemError = { id: string; kind: string; error: number; box: Box };
+export type ImportReport = Notes & { counts: Record<'walls' | 'columns' | 'windows' | 'openings' | 'parapets' | 'beams' | 'rooms' | 'furniture' | 'marks', Count>; errors: ItemError[]; largestError: number };
+
+const bounds = (points: Vec[]): Box => ({ x0: Math.min(...points.map(p => p.x)), y0: Math.min(...points.map(p => p.y)), x1: Math.max(...points.map(p => p.x)), y1: Math.max(...points.map(p => p.y)) });
+const difference = (a: Box, b: Box) => Math.max(Math.abs(a.x0 - b.x0), Math.abs(a.y0 - b.y0), Math.abs(a.x1 - b.x1), Math.abs(a.y1 - b.y1));
+
+/** Every place where solid wall is missing or extra, as a grid of cells between all face lines. */
+function solidErrors(draft: PlanDraft, { home }: BuiltHome): ItemError[] {
+  const source = [...draft.walls.map(w => ({ ...w, kind: 'wall' })), ...draft.parapets.map(w => ({ ...w, kind: 'parapet' }))], holes = [...draft.windows, ...draft.openings];
+  const built = walls(home).map(wall => ({ wall, outline: wallOutline(home, wall), spans: childrenOf(home, wall.id).filter(isOpening).map(o => [o.offset - o.width / 2, o.offset + o.width / 2]) }));
+  const columnBoxes = [...draft.columns.map(c => c.box)], builtColumns = Object.values(home.elements).filter(e => e.kind === 'column').map(c => bounds(columnOutline(c)));
+  const points = [...built.flatMap(b => [...b.outline, ...b.spans.flat().map(u => fromWallLocal(home, b.wall, u, 0))]), ...[...source, ...holes].map(p => p.box).concat(columnBoxes, builtColumns).flatMap(b => [{ x: b.x0, y: b.y0 }, { x: b.x1, y: b.y1 }])];
+  const lines = (values: number[]) => [...values].sort((a, b) => a - b).filter((v, i, list) => i === 0 || v - list[i - 1] > 1e-4);
+  const xs = lines(points.map(p => p.x)), ys = lines(points.map(p => p.y)), nx = xs.length - 1, ny = ys.length - 1;
+  const wanted = new Uint8Array(nx * ny), solid = new Uint8Array(nx * ny);
+  // The probe sits off the middle, so it never falls on a mitre line between two walls.
+  const px = xs.slice(0, -1).map((x, i) => x + (xs[i + 1] - x) * 0.431), py = ys.slice(0, -1).map((y, i) => y + (ys[i + 1] - y) * 0.567);
+  const each = (box: Box, visit: (i: number, x: number, y: number) => void) => { for (let j = 0; j < ny; j++) if (py[j] > box.y0 && py[j] < box.y1) for (let i = 0; i < nx; i++) if (px[i] > box.x0 && px[i] < box.x1) visit(j * nx + i, px[i], py[j]); };
+  for (const part of source) each(part.box, i => { wanted[i] = 1; });
+  for (const part of holes) each(part.box, i => { wanted[i] = 0; });
+  for (const b of built) each(bounds(b.outline), (i, x, y) => {
+    if (solid[i] || !pointInPolygon({ x, y }, b.outline)) return;
+    const { u } = toWallLocal(home, b.wall, { x, y });
+    if (!b.spans.some(([from, to]) => u > from && u < to)) solid[i] = 1;
+  });
+  // Columns have their own check; walls may run into them.
+  for (const box of [...columnBoxes, ...builtColumns]) each(box, i => { wanted[i] = 2; solid[i] = 2; });
+
+  const errors = new Map<string, ItemError>(source.map(part => [part.id, { id: part.id, kind: part.kind, error: 0, box: part.box }]));
+  const wrong = (i: number, j: number) => i >= 0 && j >= 0 && i < nx && j < ny && wanted[j * nx + i] !== solid[j * nx + i];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    if (!wrong(i, j)) continue;
+    let a = i, b = i, c = j, d = j;
+    while (wrong(a - 1, j)) a--; while (wrong(b + 1, j)) b++; while (wrong(i, c - 1)) c--; while (wrong(i, d + 1)) d++;
+    const error = Math.min(xs[b + 1] - xs[a], ys[d + 1] - ys[c]), cell = { x0: xs[i], y0: ys[j], x1: xs[i + 1], y1: ys[j + 1] };
+    const touching = source.filter(({ box }) => box.x0 <= cell.x1 + 0.01 && box.x1 >= cell.x0 - 0.01 && box.y0 <= cell.y1 + 0.01 && box.y1 >= cell.y0 - 0.01);
+    for (const part of touching) { const entry = errors.get(part.id)!; entry.error = Math.max(entry.error, error); }
+    if (!touching.length && error > (errors.get('extra')?.error ?? 0)) errors.set('extra', { id: 'extra', kind: 'extra wall', error, box: cell });
+  }
+  return [...errors.values()];
+}
+
+export function checkHome(draft: PlanDraft, built: BuiltHome): ImportReport {
+  const { home, made, notes } = built, errors: ItemError[] = solidErrors(draft, built), guessed = new Set(notes.guessed.map(note => note.id));
+  const count = (kind: string, found: number): Count => ({ found, built: errors.filter(e => e.kind === kind && e.error <= TOLERANCE_MM).length });
+  /** Compare the outline of what was made with the box it came from. A missing item counts as wrong by its whole size. */
+  const compare = (kind: string, id: string, box: Box, outline: (element: HomeElement) => Vec[] | null) => {
+    const parts = (made[id] ?? []).map(key => home.elements[key]), shapes = parts.map(part => part ? outline(part) : null);
+    const missing = !shapes.length || shapes.some(s => !s);
+    errors.push({ id, kind, box, error: missing ? Math.max(boxWidth(box), boxHeight(box)) : difference(bounds(shapes.flatMap(s => s!)), box) });
+  };
+  const opening = (element: HomeElement) => {
+    if (!isOpening(element)) return null;
+    const wall = home.elements[element.parentId];
+    if (wall?.kind !== 'wall') return null;
+    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => fromWallLocal(home, wall, element.offset + u * element.width / 2, v * wall.thickness / 2));
+  };
+  for (const part of draft.columns) compare('column', part.id, part.box, e => e.kind === 'column' ? columnOutline(e) : null);
+  for (const part of draft.windows) compare('window', part.id, part.box, opening);
+  for (const part of draft.openings) compare('opening', part.id, part.box, opening);
+  for (const part of draft.beams) compare('beam', part.id, part.box, e => e.kind === 'beam' ? beamOutline(e) : null);
+  const outline = (e: HomeElement) => e.kind === 'furniture' ? furnitureOutline(e) : null;
+  for (const part of [...draft.stairs, ...draft.voids]) compare('mark', part.id, part.box, outline);
+  for (const item of draft.furniture) {
+    const turned = item.front === 'left' || item.front === 'right', w = (turned ? item.depth : item.width) / 2, d = (turned ? item.width : item.depth) / 2;
+    const box = { x0: item.x - w, y0: item.y - d, x1: item.x + w, y1: item.y + d }, parts = (made[item.id] ?? []).map(key => home.elements[key]);
+    // A dining table has no size of its own in the drawing, so only its place can be measured.
+    const table = parts.length === 1 && parts[0]?.kind === 'furniture' && parts[0].product === 'dining-table' ? parts[0] : null;
+    if (table || guessed.has(item.id)) errors.push({ id: item.id, kind: 'furniture', box, error: table ? Math.max(Math.abs(table.x - item.x), Math.abs(table.y - item.y)) : Math.max(item.width, item.depth) });
+    else compare('furniture', item.id, box, outline);
+  }
+  const names = detectRooms(home).map(room => ` / ${room.name} / `);
+  errors.sort((a, b) => b.error - a.error);
+  const counts = {
+    walls: count('wall', draft.walls.length), columns: count('column', draft.columns.length), windows: count('window', draft.windows.length), openings: count('opening', draft.openings.length), parapets: count('parapet', draft.parapets.length),
+    beams: count('beam', draft.beams.length), furniture: count('furniture', draft.furniture.length), marks: count('mark', draft.stairs.length + draft.voids.length),
+    rooms: { found: draft.rooms.length, built: draft.rooms.filter(room => names.some(name => name.includes(` / ${room.name} / `))).length },
+  };
+  return { ...notes, counts, errors, largestError: errors[0]?.error ?? 0 };
+}

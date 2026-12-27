@@ -1,6 +1,6 @@
 /** Room detection: enclosed faces of the wall-centreline graph. Pure. */
-import { add, angleOf, centroid, lineIntersect, norm, perp, pointInPolygon, scale, signedArea, sub, walls } from './geometry.ts';
-import { joinAtColumns, type RoomEdge } from './column-joins.ts';
+import { add, angleOf, centroid, cross, dist, lineIntersect, norm, perp, pointInPolygon, scale, signedArea, sub, walls } from './geometry.ts';
+import { addJoins, joinAtColumns, type RoomEdge } from './column-joins.ts';
 import type { FloorFinish, HomeData, Vec } from './model.ts';
 
 export interface Room {
@@ -21,13 +21,13 @@ const MIN_AREA_MM2 = 250_000; // 0.25 m²; smaller loops are wall junction artef
 export const roomKey = (wallIds: string[]) => [...new Set(wallIds)].sort().join('|');
 
 /** Guess a sensible default finish for a room by name. */
-const defaultFloor = (name: string): FloorFinish => /bath|wash|toilet|wc|kitchen|utility|laundry/i.test(name) ? 'tile' : 'wood';
+export const defaultFloor = (name: string): FloorFinish => /bath|wash|toilet|wc|kitchen|utility|laundry/i.test(name) ? 'tile' : 'wood';
 
 export function detectRooms(home: HomeData): Room[] {
   // Undirected adjacency, deduplicating parallel walls between the same nodes.
-  const joined = joinAtColumns(home), nodes = joined?.nodes ?? home.nodes;
+  const joined = addJoins(home, joinAtColumns(home) ?? { nodes: home.nodes, edges: walls(home).map(wall => ({ a: wall.startNode, b: wall.endNode, wall })) }), nodes = joined.nodes;
   const edges = new Map<string, RoomEdge>();
-  for (const edge of joined?.edges ?? walls(home).map(wall => ({ a: wall.startNode, b: wall.endNode, wall }))) {
+  for (const edge of joined.edges) {
     const key = [edge.a, edge.b].sort().join('>');
     if (!edges.has(key)) edges.set(key, edge);
   }
@@ -72,9 +72,11 @@ export function detectRooms(home: HomeData): Room[] {
   for (const face of faces) {
     const polygon = face.map(id => nodes[id]);
     if (signedArea(polygon) <= 0) continue; // outer boundary of a component
-    const around = face.map((id, i) => edgeBetween(id, face[(i + 1) % face.length]).wall);
-    const faceWalls = around.filter(wall => wall !== undefined);
-    const inner = insetPolygon(polygon, around.map(wall => (wall?.thickness ?? 0) / 2));
+    const around = face.map((id, i) => edgeBetween(id, face[(i + 1) % face.length]));
+    const faceWalls = around.map(edge => edge.wall).filter(wall => wall !== undefined);
+    const inset = around.map(edge => (edge.wall?.thickness ?? edge.thickness ?? 0) / 2);
+    // Joins can lie in line with a wall, which needs both corners of the step between their faces.
+    const inner = home.joins ? tidy(insetPolygon(polygon, inset, true)) : insetPolygon(polygon, inset);
     const area = Math.abs(signedArea(inner));
     if (area < MIN_AREA_MM2) continue;
     rooms.push({ key: roomKey(faceWalls.map(wall => wall.id)), face: polygon, inner, wallIds: [...new Set(faceWalls.map(wall => wall.id))], areaM2: Math.round(area / 10_000) / 100, label: centroid(inner) });
@@ -88,13 +90,24 @@ export function detectRooms(home: HomeData): Room[] {
 }
 
 /** Offset each edge of a CCW polygon inward (to its left) by its own distance, intersecting neighbours. */
-export function insetPolygon(polygon: Vec[], distances: number[]): Vec[] {
+export function insetPolygon(polygon: Vec[], distances: number[], steps = false): Vec[] {
   const n = polygon.length;
   const lines = polygon.map((p, i) => { const d = norm(sub(polygon[(i + 1) % n], p)); return { p: add(p, scale(perp(d), distances[i])), d }; });
-  return polygon.map((vertex, i) => {
-    const previous = lines[(i - 1 + n) % n], current = lines[i];
-    return lineIntersect(previous.p, previous.d, current.p, current.d) ?? add(vertex, scale(perp(current.d), distances[i]));
+  return polygon.flatMap((vertex, i) => {
+    const before = (i - 1 + n) % n, previous = lines[before], current = lines[i];
+    if (steps && Math.abs(cross(previous.d, current.d)) < 1e-6) return [add(vertex, scale(perp(previous.d), distances[before])), current.p];
+    return [lineIntersect(previous.p, previous.d, current.p, current.d) ?? add(vertex, scale(perp(current.d), distances[i]))];
   });
+}
+
+/** Drop repeated points and points in the middle of a straight side, including a side that doubles back on itself. */
+function tidy(polygon: Vec[]): Vec[] {
+  const out = [...polygon];
+  for (let i = 0; i < out.length && out.length > 3;) {
+    const a = out[(i - 1 + out.length) % out.length], b = out[i], c = out[(i + 1) % out.length];
+    if (dist(a, b) < 0.01 || Math.abs(cross(sub(b, a), sub(c, b))) < 0.01 * Math.max(1, dist(a, c))) { out.splice(i, 1); i = Math.max(0, i - 2); } else i++;
+  }
+  return out;
 }
 
 export const totalArea = (rooms: Room[]) => Math.round(rooms.reduce((sum, room) => sum + room.areaM2, 0) * 100) / 100;
