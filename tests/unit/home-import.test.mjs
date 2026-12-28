@@ -264,7 +264,7 @@ test('files are recognised by content, and wrong ones are refused', async () => 
   assert.equal((await read('a.json', text({ name: 'L', ...run(sample()).home }))).kind, 'layout');
   for (const [name, bytes, message] of [
     ['a.json', '', /empty/i], ['a.json', '{"a":', /read/i], ['a.json', '[1]', /not a plan/i], ['a.pdf', '%PDF-1.7 broken', /read/i], ['a.pdf', 'hello', /not a PDF/i],
-    ['a.dwg', 'AC1032', /DWG/], ['a.dxf', '0\nSECTION', /DXF/], ['a.png', 'x', /PDF, DXF or JSON/i], ['a.exe', 'MZ', /PDF, DXF or JSON/i],
+    ['a.dwg', 'AC1032', /DWG/], ['a.dxf', '0\nSECTION', /DXF/], ['a.png', 'x', /PDF, DWG, DXF or JSON/i], ['a.exe', 'MZ', /PDF, DWG, DXF or JSON/i],
   ]) await assert.rejects(read(name, text(bytes)), error => { assert.match(error.message, message, name); return true; });
   await assert.rejects(readPlanFile('a.pdf', { length: 60_000_000 }, pdfjs), /large/i);
 });

@@ -1,6 +1,6 @@
 /**
  * Measures how exactly a plan file becomes a home.
- * Usage: node scripts/check-home-import.mjs <plan.pdf | plan.dxf | plan.json> [--names] [--exact=<exact plan.json>]
+ * Usage: node scripts/check-home-import.mjs <plan.pdf | plan.dxf | plan.dwg | plan.json> [--names] [--exact=<exact plan.json>]
  * With --exact, a PDF is read by its layers only, and the plan is also compared with the exact one.
  */
 import { readFileSync } from 'node:fs';
@@ -9,13 +9,14 @@ import { TOLERANCE_MM, checkHome } from '../src/lib/home/import/check-home.ts';
 import { readPlanFile } from '../src/lib/home/import/read-file.ts';
 import { read360 } from '../src/lib/home/import/read-360.ts';
 import { draftFromDrawing } from '../src/lib/home/import/read-drawing.ts';
+import { readDwg } from '../src/lib/home/import/read-dwg.ts';
 import { homeData } from '../src/lib/home/model.ts';
 import { detectRooms } from '../src/lib/home/rooms.ts';
 import { compareDrafts } from './compare-drafts.mjs';
 
 const [path, ...flags] = process.argv.slice(2), exactPath = flags.find(f => f.startsWith('--exact='))?.slice(8);
 if (!path) { console.error('Give the path of a plan file.'); process.exit(2); }
-const result = await readPlanFile(path, new Uint8Array(readFileSync(path)), () => import('pdfjs-dist/legacy/build/pdf.mjs'), { useAttachment: !exactPath });
+const result = await readPlanFile(path, new Uint8Array(readFileSync(path)), () => import('pdfjs-dist/legacy/build/pdf.mjs'), { useAttachment: !exactPath, openDwg: async bytes => readDwg(await import('@node-projects/acad-ts'), bytes) });
 if (result.kind === 'drawing') {
   const { file } = result;
   if (!file.scale) { console.error('The file does not give its size.'); process.exit(2); }

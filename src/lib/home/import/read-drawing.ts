@@ -6,14 +6,16 @@ import type { DraftFurniture, DraftOpening, PlanDraft } from './plan-draft.ts';
 import { readLayers } from './read-layers.ts';
 
 export type DrawingFile = {
-  source: 'pdf' | 'dxf'; name: string; drawing: Drawing; guess: RoleGuess;
+  source: 'pdf' | 'dxf' | 'dwg'; name: string; drawing: Drawing; guess: RoleGuess;
   /** mm for one drawing unit, or null when the file does not say. Then the user must. */
   scale: number | null; found?: FoundScale; page?: { index: number; count: number };
+  /** Things in the file that could not be read. */ lost?: string[];
 };
 export const UNIT_CHOICES = [{ label: 'Inches', scale: 25.4 }, { label: 'Feet', scale: 304.8 }, { label: 'Millimetres', scale: 1 }, { label: 'Centimetres', scale: 10 }, { label: 'Metres', scale: 1000 }];
 
 export function draftFromDrawing(file: DrawingFile, roles: Roles, scale: number): PlanDraft {
   const draft = readLayers({ drawing: mapDrawing(file.drawing, [scale, 0, 0, scale, 0, 0]), roles, name: file.name, ...(file.page ? { page: { index: file.page.index, scale } } : {}) });
+  draft.notes!.leftOut.push(...(file.lost ?? []).map(text => ({ text })));
   if (file.source === 'pdf') draft.notes!.guessed.push({ text: 'Sizes come from the lines in the PDF. Plotting can round a line by about 2 mm.' });
   if (file.page && file.page.count > 1) draft.notes!.guessed.push({ text: `This PDF has ${file.page.count} pages. Page ${file.page.index + 1} has the most walls, so it is used.` });
   return draft;

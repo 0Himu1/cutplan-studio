@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
+import { sampleDwg } from '../helpers/sample-dwg.mjs';
 import { sampleDxf } from '../helpers/sample-dxf.mjs';
 
 const KEY = 'cutplan.homes.v1', plan = JSON.parse(readFileSync('tests/fixtures/sample-flat-import.json', 'utf8'));
@@ -87,4 +88,25 @@ test('a measured distance sets the size, and a second one checks it', async ({ p
   // The outside of the flat is 250 inches deep; the picture starts at its top left corner.
   await clickAt(page, 'Preview of the imported plan', 155 * 25.4, 0); await clickAt(page, 'Preview of the imported plan', 155 * 25.4, 145 * 25.4);
   await expect(dialog.getByTestId('import-distance')).toContainText(`3,683 mm (12' 1")`);
+});
+
+test('a DWG opens as a complete home, read away from the page', async ({ page }) => {
+  const errors: string[] = [], outside: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => { if (request.method() !== 'GET' && !request.url().includes('__nextjs')) outside.push(request.url()); });
+  const { dialog, report } = await start(page, { name: 'Flat.dwg', mimeType: 'image/vnd.dwg', buffer: Buffer.from(sampleDwg(plan)) });
+  await expect(report.getByRole('row', { name: 'Walls 17 17' })).toBeVisible({ timeout: 25_000 });
+  for (const row of ['Columns 5 5', 'Windows 4 4', 'Doors and openings 5 5', 'Named spaces 4 4', 'Furniture 12 12']) await expect(report.getByRole('row', { name: row })).toBeVisible();
+  await expect.poll(() => page.workers().length).toBe(0); // the reader stops when it is done
+  await dialog.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(page.locator('.cad-status')).toContainText('4 rooms', { timeout: 20_000 });
+  expect(errors).toEqual([]);
+  expect(outside).toEqual([]);
+});
+
+test('a damaged DWG says what to do and leaves nothing', async ({ page }) => {
+  const { dialog } = await start(page, { name: 'Broken.dwg', mimeType: 'image/vnd.dwg', buffer: Buffer.from(sampleDwg(plan)).subarray(0, 9000) });
+  await expect(dialog.getByRole('alert')).toContainText('save the drawing as DXF', { timeout: 25_000 });
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  expect(await raw(page)).toBeNull();
 });

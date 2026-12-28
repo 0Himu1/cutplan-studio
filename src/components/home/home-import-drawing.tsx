@@ -29,7 +29,7 @@ export function DrawingSetup({ file, onClose, children }: { file: DrawingFile; o
   if (scale && result?.draft) return children(result.draft, settings, factor => setScale(scale * factor));
   return <div className="text-[length:13px] flex flex-col gap-5 mt-4">
     {result?.error && <p role="alert" className="text-danger-ink">{result.error}</p>}
-    {!scale && <><p role="alert" className="font-[550]">{file.source === 'dxf' ? 'This DXF does not say which unit it is drawn in. Choose the unit.' : 'The size of this drawing is not clear. Choose its scale, or measure a distance you know.'}</p>
+    {!scale && <><p role="alert" className="font-[550]">{file.source !== 'pdf' ? `This ${file.source.toUpperCase()} does not say which unit it is drawn in. Choose the unit.` : 'The size of this drawing is not clear. Choose its scale, or measure a distance you know.'}</p>
       <RawPicture lines={raw} onLength={(units, mm) => setScale(mm / units)} /></>}
     {settings}
     <div className="flex justify-end"><button type="button" className={secondary} onClick={onClose}>Cancel</button></div>
@@ -37,9 +37,9 @@ export function DrawingSetup({ file, onClose, children }: { file: DrawingFile; o
 }
 
 function ScaleSettings({ file, scale, onChange }: { file: DrawingFile; scale: number | null; onChange: (scale: number) => void }) {
-  const choices = file.source === 'dxf' ? UNIT_CHOICES : USUAL.map(u => ({ label: u.name, scale: u.scale })), index = scale === null ? -1 : choices.findIndex(c => Math.abs(c.scale / scale - 1) < 1e-6);
-  const why = scale === null ? '' : scale !== file.scale ? 'Set by you.' : file.source === 'dxf' ? 'Given in the file.' : `${file.found!.agree} of ${file.found!.total} written sizes agree.`;
-  return <label className="block text-[length:12px] text-muted">{file.source === 'dxf' ? 'Drawing unit' : 'Drawing scale'}
+  const choices = file.source !== 'pdf' ? UNIT_CHOICES : USUAL.map(u => ({ label: u.name, scale: u.scale })), index = scale === null ? -1 : choices.findIndex(c => Math.abs(c.scale / scale - 1) < 1e-6);
+  const why = scale === null ? '' : scale !== file.scale ? 'Set by you.' : file.source !== 'pdf' ? 'Given in the file.' : `${file.found!.agree} of ${file.found!.total} written sizes agree.`;
+  return <label className="block text-[length:12px] text-muted">{file.source !== 'pdf' ? 'Drawing unit' : 'Drawing scale'}
     <select className={`${field} w-full mt-1`} value={index < 0 ? '' : index} onChange={event => { const choice = choices[Number(event.target.value)]; if (event.target.value !== '' && choice) onChange(choice.scale); }}>
       {index < 0 && <option value="">{scale === null ? 'Choose…' : 'Measured'}</option>}{choices.map((c, i) => <option key={c.label} value={i}>{c.label}</option>)}
     </select>{why && <span className="block mt-1">{why}</span>}</label>;

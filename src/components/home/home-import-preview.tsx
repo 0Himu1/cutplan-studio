@@ -7,6 +7,7 @@ import { IMPORT_HEIGHTS, buildHome, type BuildOptions, type ImportHeights } from
 import { TOLERANCE_MM, checkHome, type ImportReport } from '@/lib/home/import/check-home';
 import { ImportError, type Box, type Note, type PlanDraft } from '@/lib/home/import/plan-draft';
 import { NO_FIXES, applyFixes, type Fixes } from '@/lib/home/import/read-drawing';
+import { openDwg } from '@/lib/home/import/open-dwg';
 import { MAX_FILE_BYTES, readPlanFile, type ReadResult } from '@/lib/home/import/read-file';
 import type { PdfPage } from '@/lib/home/import/read-pdf';
 import { isOpening, type HomeData, type Vec } from '@/lib/home/model';
@@ -41,25 +42,27 @@ export function ImportPreview({ file, onClose }: { file: File; onClose: () => vo
   }, []);
 
   useEffect(() => {
+    const control = new AbortController();
     let cancelled = false, page: PdfPage | undefined;
     (async () => {
       try {
         if (file.size > MAX_FILE_BYTES) throw new ImportError('This file is too large to import.');
-        const read = await readPlanFile(file.name, new Uint8Array(await file.arrayBuffer()), loadPdf);
+        const read = await readPlanFile(file.name, new Uint8Array(await file.arrayBuffer()), loadPdf, { openDwg: bytes => openDwg(bytes, control.signal) });
         if (read.kind === 'plan') page = read.page;
         if (cancelled) page?.close(); else setResult(read);
       } catch (problem) {
         if (!cancelled) setError(problem instanceof ImportError ? problem.message : 'This file could not be opened.');
       }
     })();
-    return () => { cancelled = true; page?.close(); };
+    return () => { cancelled = true; control.abort(); page?.close(); };
   }, [file]);
 
   return <dialog ref={dialog} aria-labelledby="import-title" onCancel={event => { event.preventDefault(); onClose(); }} className="m-auto p-0 bg-surface text-ink [border:1px_solid_var(--border)] rounded-[12px] w-[min(1240px,calc(100vw_-_24px))] max-w-none max-h-[calc(100dvh_-_24px)] overflow-auto [&::backdrop]:bg-black/50">
     <div className="p-6 [@media(width<=540px)]:p-4">
       <h2 id="import-title" className="text-[length:18px] font-[550]">Import floor plan</h2>
       <p className="text-[length:12px] text-muted mt-1 wrap-anywhere">{file.name}. The file stays on this computer.</p>
-      {!result && !error && <p role="status" className="text-[length:13px] mt-6">Reading the plan…</p>}
+      {!result && !error && <p role="status" className="text-[length:13px] mt-6">Reading the plan…{/\.dwg$/i.test(file.name) && ' A large DWG can take 15 seconds or more.'}</p>}
+      {!result && !error && <div className="flex justify-end mt-6"><button type="button" className={secondary} onClick={onClose}>Cancel</button></div>}
       {error && <><p role="alert" className="text-danger-ink text-[length:13px] mt-6">{error}</p><div className="flex justify-end mt-6"><button type="button" className={secondary} onClick={onClose}>Close</button></div></>}
       {result?.kind === 'plan' && <PlanPreview draft={result.draft} page={result.page} onClose={onClose} />}
       {result?.kind === 'drawing' && <DrawingSetup file={result.file} onClose={onClose}>{(draft, settings, onRescale) => <PlanPreview draft={draft} settings={settings} onRescale={onRescale} onClose={onClose} />}</DrawingSetup>}

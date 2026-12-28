@@ -1,6 +1,6 @@
 # Home import: floor plans from PDF, DXF and DWG
 
-Status: Phase 3 (layered PDF and DXF) built. Phase 4 (DWG) is tested outside the app and waits for the owner's choice of reader. Branch `feature/home-import`.
+Status: Phase 4 (DWG) built. Tracing a scan or photo is Phase 5. Branch `feature/home-import`.
 
 **This repository is public.** Only the invented sample flat may appear here. Results for client plans are reported to the owner in chat.
 
@@ -20,8 +20,9 @@ Choose a plan file, check a preview, press Import, and get a new home with the r
 | 3 | Sample flat, DXF layers | All of the same elements, hinges, swings and names | 0.61 mm | - |
 | 3 | Sample flat, plotted sheet PDF | All of the same elements, hinges, swings and names | 2.03 mm (furniture), 1.02 mm (walls) | 2.2 s to the preview |
 | 3 | Sample flat, import PDF with its attachment ignored | All found; built-in furniture has no names in this drawing | 0.00 mm | - |
+| 4 | Sample flat, DWG | Same as its DXF | 0.61 mm | 2.0 s to the preview |
 
-Phase 3 errors compare the plan read from the lines with the exact plan. The limit is still 3.2 mm.
+Phase 3 and 4 errors compare the plan read from the lines with the exact plan. The limit is still 3.2 mm.
 
 ## Findings before Phase 1
 
@@ -111,7 +112,7 @@ New pure files in `src/lib/home/import/`, screens in `src/components/home/`.
 - A plotted PDF rounds its lines by up to about 2 mm. The report says so. A DXF is better when there is one.
 - In a PDF, the front of a symmetric item (a dining table, a square table) and a mirrored item can be the wrong way round. The report says when names and fronts are guessed from plain boxes.
 - The sample's sheet PDF and DXF have the company's title block, so they are not in this repository. The tests write their own DXF (`tests/helpers/sample-dxf.mjs`) and read the import PDF with its attachment ignored.
-- Binary DXF, DWG and PDFs without layers are refused with a message that says what to do.
+- Binary DXF and PDFs without layers are refused with a message that says what to do.
 
 ## Phase 4: DWG reader test (28 December 2026)
 
@@ -128,7 +129,20 @@ Tested outside the app. Nothing was added to `package.json`. Each reader turns t
 - **MPL-2.0:** only changes to the library's own files must be shared. The notice and a link to its source must stay.
 - **MIT:** keep the copyright notice.
 - **Recommended:** `acad-ts`: the simplest licence, readable TypeScript and recent releases. It is slow on large files, so it must run in a worker. `dwg-to-dxf` is faster, but it is a ready-made binary from one person, two months old.
-- Until a reader is chosen, a DWG shows how to save it as DXF.
+- **Chosen by the owner on 28 December 2026:** `@node-projects/acad-ts` 3.11.0 (MIT), pinned. Its notice is in `public/licenses/`.
+
+### What was built
+
+- **`read-dwg.ts`** turns the DWG into DXF text with the library and gives it to `read-dxf.ts`. One path checks and reads every CAD file.
+- **`dwg-worker.ts` and `open-dwg.ts`** run this away from the page. The library (1.3 MB) loads only when a DWG is chosen. The worker stops at the end, on Cancel, or after 2 minutes.
+- **Nothing is lost silently.** Objects that the library or our reader cannot read, and parts linked from another drawing file, are listed under Left out. This also covers DXF.
+- **Tests** make a DWG of the invented flat in six formats (2000 to 2018), so no DWG file is in this repository.
+
+### Limits of Phase 4
+
+- A 5 to 7 MB drawing takes about 10 to 17 seconds. The page can still be used.
+- Two drawings made by others were tried in the preview. One has walls drawn as loose lines, not closed outlines, so the import says that no walls could be read. More of these are to be expected. Phase 5 (tracing) is for these.
+- DWG formats older than 2000 are not tested.
 
 ## Open questions for the owner
 

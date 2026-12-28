@@ -7,11 +7,14 @@ import { apply, IDENTITY, MAX_INKS, MAX_POINTS, multiply, tidyInk, type Drawing,
 import { ImportError, cleanText } from './plan-draft.ts';
 
 type Entity = { type: string; codes: [number, string][]; vertices?: Vec[]; bulges?: number[] };
-type Block = { base: Vec; entities: Entity[] };
+type Block = { base: Vec; entities: Entity[]; /** Its content is in another file. */ linked: boolean };
 /** Millimetres for each $INSUNITS value that a plan can use. */
 const UNITS: Record<number, number> = { 1: 25.4, 2: 304.8, 4: 1, 5: 10, 6: 1000, 14: 100 };
 const MAX_DEPTH = 8, STEPS = 48;
-export type DxfFile = { drawing: Drawing; /** Size of one drawing unit in mm, or null when the file does not say. */ unit: number | null };
+export type DxfFile = { drawing: Drawing; /** Size of one drawing unit in mm, or null when the file does not say. */ unit: number | null; /** Things in the drawing that cannot be read, in words. */ lost: string[] };
+/** Objects that never hold a wall or furniture line, so leaving them out needs no note. */
+const PLAIN = new Set(['HATCH', 'DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'SOLID', 'TRACE', 'POINT', 'ATTRIB', 'ATTDEF', 'SEQEND', 'VERTEX', 'VIEWPORT', 'LEADER', 'MULTILEADER', 'MLEADER', 'TOLERANCE', 'WIPEOUT', 'XLINE', 'RAY']);
+const DRAWN = new Set(['LINE', 'ARC', 'CIRCLE', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE', 'SPLINE']);
 
 function decode(bytes: Uint8Array): string {
   if (new TextDecoder('latin1').decode(bytes.subarray(0, 22)).startsWith('AutoCAD Binary DXF')) throw new ImportError('This is a binary DXF. Save it again as an ASCII (text) DXF, then try again.');
@@ -108,7 +111,7 @@ export function readDxf(bytes: Uint8Array): DxfFile {
       const head: Entity = { type: 'BLOCK', codes: [] };
       for (i++; i < pairs.length && pairs[i][0] !== 0; i++) head.codes.push(pairs[i]);
       const { entities: list, end } = entitiesOf(pairs, i, 'ENDBLK');
-      blocks.set(str(head, 2).toUpperCase(), { base: point(head), entities: list });
+      blocks.set(str(head, 2).toUpperCase(), { base: point(head), entities: list, linked: (num(head, 70) & 12) !== 0 });
       i = end;
     }
     if (code === 0 && value === 'SECTION' && pairs[i + 1]?.[1] === 'ENTITIES') { const read = entitiesOf(pairs, i + 2, 'ENDSEC'); entities = read.entities; i = read.end; }
@@ -116,6 +119,7 @@ export function readDxf(bytes: Uint8Array): DxfFile {
   if (!entities) throw new ImportError('There is no drawing in this DXF file.');
 
   const inks: Ink[] = [], labels: Label[] = [], groups: Group[] = [], layers = new Set<string>();
+  const skipped = new Map<string, number>(), linked = new Set<string>();
   let total = 0;
   const visit = (list: Entity[], m: Matrix, parent: string, group: number | undefined, depth: number) => {
     for (const e of list) {
@@ -125,6 +129,7 @@ export function readDxf(bytes: Uint8Array): DxfFile {
       const flip: Matrix = num(e, 230, 1) < 0 ? [-1, 0, 0, 1, 0, 0] : IDENTITY; // drawn from behind
       if (e.type === 'INSERT') {
         const block = blocks.get(str(e, 2).toUpperCase());
+        if (block?.linked && !block.entities.length) linked.add(cleanText(str(e, 2), 60));
         if (!block || depth >= MAX_DEPTH) continue;
         const at = point(e), sx = num(e, 41, 1) || 1, sy = num(e, 42, 1) || 1, angle = num(e, 50), t = angle * Math.PI / 180, cos = Math.cos(t), sin = Math.sin(t);
         const columns = Math.min(200, Math.max(1, num(e, 70, 1))), rows = Math.min(200, Math.max(1, num(e, 71, 1)));
@@ -149,6 +154,7 @@ export function readDxf(bytes: Uint8Array): DxfFile {
         labels.push({ layer, text, ...middle, height: height * scale, angle: angle + Math.atan2(m[1], m[0]) * 180 / Math.PI });
         continue;
       }
+      if (!DRAWN.has(e.type)) { if (!PLAIN.has(e.type)) { const type = cleanText(e.type, 40); skipped.set(type, (skipped.get(type) ?? 0) + 1); } continue; }
       for (const stroke of strokes(e)) {
         const all = multiply(m, flip), ink = tidyInk({ layer, ...stroke, points: stroke.points.map(p => apply(all, p)), ...(group === undefined ? {} : { group }) });
         if (!ink) continue;
@@ -158,5 +164,7 @@ export function readDxf(bytes: Uint8Array): DxfFile {
     }
   };
   visit(entities, IDENTITY, '0', undefined, 0);
-  return { drawing: { inks, labels, groups, layers: [...layers].sort() }, unit };
+  return { drawing: { inks, labels, groups, layers: [...layers].sort() }, unit, lost: [
+    ...[...linked].slice(0, 20).map(name => `${name}: this part is in another drawing file. Bind it in your CAD program, then save again.`),
+    ...[...skipped].slice(0, 20).map(([type, count]) => `${count} × ${type}: this kind of object cannot be read.`)] };
 }

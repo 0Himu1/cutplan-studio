@@ -2,6 +2,7 @@
 import { guessRoles } from './layer-roles.ts';
 import { is360, read360 } from './read-360.ts';
 import type { DrawingFile } from './read-drawing.ts';
+import { DWG_HELP, type OpenDwg } from './read-dwg.ts';
 import { readDxf } from './read-dxf.ts';
 import { isLayout, readLayout } from './read-layout.ts';
 import { parseJson, readPdfPlan, type Pdfjs, type PdfPage } from './read-pdf.ts';
@@ -11,21 +12,21 @@ import type { HomeData } from '../model.ts';
 export const MAX_FILE_BYTES = 50_000_000, MAX_JSON_BYTES = 5_000_000;
 export type ReadResult = { kind: 'plan'; draft: PlanDraft; page?: PdfPage } | { kind: 'layout'; name: string; home: HomeData } | { kind: 'drawing'; file: DrawingFile };
 
-export async function readPlanFile(name: string, bytes: Uint8Array, loadPdf: () => Promise<Pdfjs>, options: { /** Tests read our own PDF without its exact data. */ useAttachment?: boolean } = {}): Promise<ReadResult> {
+export async function readPlanFile(name: string, bytes: Uint8Array, loadPdf: () => Promise<Pdfjs>, options: { /** Tests read our own PDF without its exact data. */ useAttachment?: boolean; openDwg?: OpenDwg } = {}): Promise<ReadResult> {
   const plain = cleanText(name.replace(/\.[a-z0-9]+$/i, ''), 120) || 'Imported home';
   const type = /\.([a-z0-9]+)$/i.exec(name)?.[1].toLowerCase() ?? '';
-  if (type === 'dwg') throw new ImportError('DWG files cannot be opened yet. In your CAD program, save the drawing as DXF, then import that file.');
-  if (type !== 'pdf' && type !== 'json' && type !== 'dxf') throw new ImportError('Choose a PDF, DXF or JSON plan file.');
+  if (type !== 'pdf' && type !== 'json' && type !== 'dxf' && type !== 'dwg') throw new ImportError('Choose a PDF, DWG, DXF or JSON plan file.');
   if (!bytes.length) throw new ImportError('This file is empty.');
   if (bytes.length > (type === 'json' ? MAX_JSON_BYTES : MAX_FILE_BYTES)) throw new ImportError('This file is too large to import.');
   if (type === 'pdf') {
     if (!new TextDecoder('latin1').decode(bytes.subarray(0, 1024)).includes('%PDF-')) throw new ImportError('This is not a PDF file, even though its name says so.');
     return readPdfPlan(await loadPdf(), bytes, plain, options.useAttachment);
   }
-  if (type === 'dxf') {
-    const { drawing, unit } = readDxf(bytes);
-    if (!drawing.inks.length) throw new ImportError('There are no lines in this DXF file.');
-    return { kind: 'drawing', file: { source: 'dxf', name: plain, drawing, guess: guessRoles(drawing.layers), scale: unit } };
+  if (type === 'dxf' || type === 'dwg') {
+    if (type === 'dwg' && !options.openDwg) throw new ImportError(`DWG files cannot be opened here. ${DWG_HELP}`);
+    const { drawing, unit, lost } = type === 'dwg' ? await options.openDwg!(bytes) : readDxf(bytes);
+    if (!drawing.inks.length) throw new ImportError([`There are no lines in this ${type.toUpperCase()} file.`, ...lost.slice(0, 3)].join(' '));
+    return { kind: 'drawing', file: { source: type, name: plain, drawing, guess: guessRoles(drawing.layers), scale: unit, lost } };
   }
   const raw = parseJson(bytes);
   if (is360(raw)) return { kind: 'plan', draft: read360(raw) };
