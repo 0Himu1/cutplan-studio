@@ -1,6 +1,6 @@
 # Home import: floor plans from PDF, DXF and DWG
 
-Status: Phase 3 (layered PDF and DXF) built. DWG is Phase 4. Branch `feature/home-import`.
+Status: Phase 3 (layered PDF and DXF) built. Phase 4 (DWG) is tested outside the app and waits for the owner's choice of reader. Branch `feature/home-import`.
 
 **This repository is public.** Only the invented sample flat may appear here. Results for client plans are reported to the owner in chat.
 
@@ -112,6 +112,23 @@ New pure files in `src/lib/home/import/`, screens in `src/components/home/`.
 - In a PDF, the front of a symmetric item (a dining table, a square table) and a mirrored item can be the wrong way round. The report says when names and fronts are guessed from plain boxes.
 - The sample's sheet PDF and DXF have the company's title block, so they are not in this repository. The tests write their own DXF (`tests/helpers/sample-dxf.mjs`) and read the import PDF with its attachment ignored.
 - Binary DXF, DWG and PDFs without layers are refused with a message that says what to do.
+
+## Phase 4: DWG reader test (28 December 2026)
+
+Tested outside the app. Nothing was added to `package.json`. Each reader turns the DWG into DXF text, which our own `read-dxf.ts` then reads, so there is still one import path.
+
+| Reader | Licence | Sample DWG against sample DXF | Sample time | A 5 MB DWG |
+| --- | --- | --- | --- | --- |
+| `@node-projects/acad-ts` 3.11.0 | MIT | Same (0.00 mm, same names, hinges and swings) | 0.3 s | about 11 s |
+| `dwg-to-dxf` 0.1.2 | MPL-2.0 | Same | 0.2 s | about 2 to 3 s |
+| `@mlightcad/libredwg-web` 0.10.1 | GPL-3.0 | Same | 0.15 s | about 2 to 3 s |
+
+- All three refuse an empty, cut short or damaged DWG without a crash.
+- **GPL-3.0:** code sent to a visitor's browser is generally treated as distributed, so the app itself could have to be offered under the GPL. This is not legal advice.
+- **MPL-2.0:** only changes to the library's own files must be shared. The notice and a link to its source must stay.
+- **MIT:** keep the copyright notice.
+- **Recommended:** `acad-ts`: the simplest licence, readable TypeScript and recent releases. It is slow on large files, so it must run in a worker. `dwg-to-dxf` is faster, but it is a ready-made binary from one person, two months old.
+- Until a reader is chosen, a DWG shows how to save it as DXF.
 
 ## Open questions for the owner
 

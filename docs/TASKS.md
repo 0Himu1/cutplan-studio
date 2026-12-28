@@ -136,7 +136,7 @@ The first 26 failed before the click editor. The last one was found on 27 Decemb
 ### T-13 Import floor plans
 
 - **Goal:** choose a plan file, check a preview and get a correct, editable home in 2D and 3D. Plan, findings and results are in [home-import.md](design/home-import.md).
-- **Branch:** `feature/home-import`. Phase 0 (baseline and plan, `711057b`), Phase 1 (home model, `158916b`), Phase 2 (exact import, `0570256`) and Phase 3 (layered PDF and DXF) are finished. Phase 4 (DWG) waits for the owner's OK.
+- **Branch:** `feature/home-import`. Phase 0 (baseline and plan, `711057b`), Phase 1 (home model, `158916b`), Phase 2 (exact import, `0570256`) and Phase 3 (layered PDF and DXF, `a6ac964`) are finished. Phase 4 (DWG): three readers tested outside the app, all equal to the DXF; waits for the owner to choose one.
 - **Rule:** no client plan, name or picture in this repository. Only the invented sample flat may be a test fixture.
 - **Baseline, 27 December 2026:** unit tests 320 of 320; typecheck passes; lint passes for `src`, `tests` and `scripts`; the build passed on the second run (T-03); browser tests 110 of 137.
 - **Phase 1, 27 December 2026:** unit tests 336 of 336; types, lint and build pass; browser tests 111 of 138, with the same 27 failures as the baseline.
@@ -222,3 +222,4 @@ The first 26 failed before the click editor. The last one was found on 27 Decemb
 | 27 December 2026 | T-13 Phase 1: openings without a door, openings at wall ends, columns that join walls, no stripes at columns, storey panel. |
 | 27 December 2026 | T-13 Phase 2: import from PDF attachment, 360-plan JSON and layout file, with preview, report and accuracy check. |
 | 28 December 2026 | T-13 Phase 3: import from layered DXF and PDF drawings, with layer, unit and scale settings and corrections in the preview. |
+| 28 December 2026 | T-13 Phase 4 started: three DWG readers tested outside the app. The licence choice is with the owner. No app code changed. |
