@@ -29,6 +29,8 @@ colors:
   danger-dark-text: "#FCA5A5"
   danger-fill: "#B91C1C"
   danger-hover: "#991B1B"
+  field-border-light: "#838A99"
+  field-border-dark: "#6B6B92"
   dialog-backdrop: "rgb(0 0 0 / 65%)"
   studio-light-paper: "#F5F0EC"
   studio-light-card: "#FFFDFB"
@@ -191,6 +193,28 @@ There are no box shadows. Tone separates sidebar and canvas; fine solid borders 
 Controls have gently curved corners, slightly broader on the theme toggle. Empty regions and introductory surfaces use larger corners. Panel outlines and dividers are 1px. The guest avatar and tiny workspace marker are circular. Lucide line icons and the furniture front elevation provide geometric detail.
 
 ## Components
+
+### Shared controls (28 December 2026)
+
+These rules apply to every screen. Screens move to them one at a time under T-16 in `docs/TASKS.md`; until a screen has moved, its older sizes remain. Where an older section of this file disagrees, this one wins.
+
+| Thing | Rule |
+| --- | --- |
+| Button and field height | 40px. Small is 32px, only in crowded side forms, sheet tools and on-drawing strips. Both are 44px on touch and up to 760px |
+| Icon tool button | 40 by 40px, 44px on touch |
+| Main button | `#4F46E5`, white text, hover `#4338CA`. One in each window or header |
+| Other button | Surface fill, thin border |
+| Delete button | Red `#B91C1C`, always with words or an icon |
+| Selected | Soft indigo fill, indigo text and indigo border, for tabs, tools and choices alike |
+| Field border | `#838A99` light, `#6B6B92` dark: at least 3 to 1 on every background |
+| Corners | 7px controls, 12px cards and windows, round only for filter chips |
+| Text sizes | 11, 12, 13, 14, 17 and 27px in the app. The landing page keeps its large titles |
+| Button text | 12px, weight 550 |
+| States | 150ms colour change, 45% opacity when disabled, 2px focus outline |
+
+Indigo means "you can click this" or "this is selected". Red means only an error or a deletion. Numbers on drawings stay small, with a 44px touch area.
+
+The values are CSS variables in `src/app/globals.css` (`--control-height`, `--control-height-small`, `--radius-control`, `--radius-surface`, `--field-border`, `--selected-*`). Use `Button` or `buttonClass()` from `src/components/ui/button.tsx`, and the `field` and `segment` classes; do not write a new button style. `tests/unit/ui-tokens.test.mjs` checks the contrast values and that every CSS variable in use exists.
 
 ### Buttons
 

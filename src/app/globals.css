@@ -11,9 +11,10 @@
   position:fixed; inset:0; height:100dvh; display:grid; grid-template-rows:58px minmax(0,1fr) 30px;
   font-size:13px; isolation:isolate;
 }
-.cad-workspace button,.cad-dialog button {min-height:44px; border:1px solid transparent; border-radius:6px; padding:0 12px; display:inline-flex; align-items:center; justify-content:center; gap:8px; background:transparent; color:inherit; font-size:12px;}
-.cad-workspace button:hover,.cad-dialog button:hover {background:var(--bg-surface);}
-.cad-workspace button:disabled,.cad-dialog button:disabled {opacity:.45;}
+/* A shared .btn keeps its own look; these older rules style only plain buttons. */
+.cad-workspace button:where(:not(.btn)),.cad-dialog button:where(:not(.btn)) {min-height:44px; border:1px solid transparent; border-radius:6px; padding:0 12px; display:inline-flex; align-items:center; justify-content:center; gap:8px; background:transparent; color:inherit; font-size:12px;}
+.cad-workspace button:hover:where(:not(.btn)),.cad-dialog button:hover:where(:not(.btn)) {background:var(--bg-surface);}
+.cad-workspace button:disabled:where(:not(.btn)),.cad-dialog button:disabled:where(:not(.btn)) {opacity:.45;}
 .cad-workspace :focus-visible {outline:2px solid var(--focus); outline-offset:2px;}
 .cad-workspace .cad-primary,.cad-dialog .cad-primary {background:#4f46e5;color:white;}
 .cad-commandbar {display:flex;align-items:center;gap:18px;padding:0 16px;border-bottom:1px solid var(--border);background:var(--bg-base);min-width:0;}
@@ -59,7 +60,7 @@
 .cad-dialog h2 {font-size:17px;font-weight:550;letter-spacing:-.02em;}.cad-dialog>header button {padding:0;width:44px;}
 .cad-dialog label {display:block;font-size:12px;color:var(--text-muted);}.cad-dialog input,.cad-dialog select {display:block;width:100%;min-height:44px;background:var(--bg-base);color:var(--text-primary);border:1px solid var(--border);border-radius:6px;padding:8px 10px;margin-top:6px;font-size:14px;}
 .cad-dialog fieldset {border:0;padding:0;margin:0;min-width:0;}.cad-fields {display:grid;grid-template-columns:1fr 1fr;gap:16px;}
-.cad-help {font-size:12px;color:var(--text-muted);margin-bottom:16px;}.cad-dialog-actions {display:flex;justify-content:flex-end;gap:8px;margin-top:16px;}.cad-dialog-actions>button {border-color:var(--border);}
+.cad-help {font-size:12px;color:var(--text-muted);margin-bottom:16px;}.cad-dialog-actions {display:flex;justify-content:flex-end;gap:8px;margin-top:16px;}.cad-dialog-actions>button:where(:not(.btn)) {border-color:var(--border);}
 .cad-error {color:var(--danger-text);font-size:12px;margin-top:8px;}.cad-pagination {display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:12px;color:var(--text-muted);}.cad-pagination button {border-color:var(--border);}
 .cad-panel-list {list-style:none;padding:0;margin:8px 0;}.cad-panel-list li {border-bottom:1px solid var(--border);}.cad-panel-list button {width:100%;justify-content:space-between;text-align:left;min-height:52px;padding:8px;}.cad-panel-list small {color:var(--text-muted);font-size:11px;}.cad-context {display:grid;gap:4px;}.cad-context button {justify-content:flex-start;}
 .cad-project-tools p {font-size:12px;color:var(--text-muted);}.cad-project-tools form {margin-top:12px;}.cad-project-tools form>button {margin-top:12px;}
@@ -87,7 +88,7 @@
 .cad-dialog input,.cad-dialog select {min-height:32px;margin-top:4px;padding:5px 8px;font-size:12px;}
 .cad-dialog label {font-size:11px;}
 .cad-dialog .cad-fields {gap:10px;}
-.cad-dialog button {min-height:32px;font-size:11px;}
+.cad-dialog button:where(:not(.btn)) {min-height:32px;font-size:11px;}
 .cad-dialog>header {margin-bottom:10px;}
 .cad-dialog>header button {min-height:32px;width:32px;}
 .cad-dialog .cad-help {font-size:11px;line-height:1.45;margin-bottom:10px;}
@@ -102,7 +103,7 @@
 @media(max-height:650px) {.cad-dialog:has(.cabinet-config) {padding:10px 14px;}.cabinet-config .cad-fields {gap:6px;}.config-tabs {margin-bottom:8px;padding-bottom:5px;}.config-actions {margin-top:6px;}.cabinet-config .cad-dialog-actions {margin-top:8px;}.config-location {margin-bottom:6px;}}
 @media(max-height:650px) and (min-width:600px) {.cad-dialog:has(.cabinet-config) {width:min(680px,calc(100vw - 20px));}.cabinet-config .cad-fields {grid-template-columns:repeat(4,minmax(0,1fr));}.cabinet-config .cad-fields>div,.cabinet-config .cad-fields>label {min-width:0;}.cabinet-config select {max-width:100%;}}
 @media(max-height:650px) {.cad-dialog:has(.cabinet-config)>header {margin-bottom:4px;}.cabinet-config label {line-height:14px;}.cabinet-config [role=group]>span {font-size:10px;line-height:12px;}.cabinet-config label>span {line-height:12px;}.cabinet-config .config-summary {line-height:14px;}.cabinet-config .config-tabs {margin-bottom:6px;padding-bottom:4px;}}
-@media(pointer:coarse) {.cad-dialog input,.cad-dialog select,.cad-dialog button {min-height:40px;}.cad-dialog button {touch-action:manipulation;}}
+@media(pointer:coarse) {.cad-dialog input,.cad-dialog select,.cad-dialog button:where(:not(.btn)) {min-height:40px;}.cad-dialog button {touch-action:manipulation;}}
 :root {
   --bg-base: #ffffff;
   --bg-surface: #f3f4f6;
@@ -160,6 +161,23 @@
 
 .dark { --danger-text: #fca5a5; --danger-fill: #b91c1c; }
 
+/* Shared control values. DESIGN.md, "Shared controls", explains when to use each one. */
+:root {
+  --control-height: 40px;
+  --control-height-small: 32px;
+  --radius-control: 7px;
+  --radius-surface: 12px;
+  --field-border: #838a99;
+  --danger-hover: #991b1b;
+  --selected-fill: var(--accent-soft);
+  --selected-text: var(--accent-text);
+  --selected-border: var(--accent-text);
+}
+.dark { --field-border: #6b6b92; }
+@media (pointer: coarse), (max-width: 760px) {
+  :root { --control-height: 44px; --control-height-small: 44px; }
+}
+
 @theme inline {
   --font-sans: var(--font-inter), sans-serif;
   --color-base: var(--bg-base);
@@ -196,6 +214,41 @@ h1, h2, h3, p { margin: 0; }
 h1, h2, h3 { text-wrap: balance; }
 p { text-wrap: pretty; line-height: 1.65; }
 main { flex: 1; min-width: 0; }
+}
+
+/* Shared button, field and segment. Use them through src/components/ui/button.tsx. */
+@layer components {
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: var(--control-height); padding: 0 16px;
+    border: 1px solid var(--border); border-radius: var(--radius-control);
+    background: var(--bg-surface); color: var(--text-primary);
+    font-size: 12px; font-weight: 550; line-height: 1.35; white-space: nowrap;
+    transition: background-color 150ms, border-color 150ms, color 150ms;
+  }
+  .btn:hover:not(:disabled) { background: var(--bg-elevated); }
+  .btn-main { border-color: transparent; background: var(--accent-button); color: #fff; }
+  .btn-main:hover:not(:disabled) { background: var(--button-hover); }
+  .btn-danger { border-color: transparent; background: var(--danger-fill); color: #fff; }
+  .btn-danger:hover:not(:disabled) { background: var(--danger-hover); }
+  .btn-small { min-height: var(--control-height-small); padding: 0 10px; }
+  .btn-icon { width: var(--control-height); padding: 0; }
+  .btn-icon.btn-small { width: var(--control-height-small); }
+  .btn:is([aria-pressed='true'], [aria-selected='true'], [aria-current]:not([aria-current='false'])),
+  .btn:is([aria-pressed='true'], [aria-selected='true'], [aria-current]:not([aria-current='false'])):hover:not(:disabled) {
+    border-color: var(--selected-border); background: var(--selected-fill); color: var(--selected-text);
+  }
+  .btn:disabled { opacity: .45; }
+  .field {
+    width: 100%; min-height: var(--control-height); padding: 0 12px;
+    border: 1px solid var(--field-border); border-radius: var(--radius-control);
+    background: var(--bg-base); color: var(--text-primary); font-size: 14px;
+  }
+  .field-small { min-height: var(--control-height-small); padding: 0 8px; font-size: 12px; }
+  .field[aria-invalid='true'] { border-color: var(--danger-text); }
+  .field:disabled { opacity: .45; }
+  .segment { display: flex; flex-wrap: wrap; gap: 4px; }
+  :is(.btn, .field):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-control); }
 }
 
 /* Keep the universal reduced-motion safeguard for browser and third-party elements. */

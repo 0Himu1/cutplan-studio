@@ -5,6 +5,7 @@ import {Download,FlipHorizontal2,LayoutGrid,Printer,X,ZoomIn,ZoomOut} from 'luci
 import {calculateCabinet,type CabinetInput} from '@/lib/furniture/cabinet';
 import {contentItems} from '@/lib/furniture/contents';
 import {arrangeViews,drawingSheet,flipIsometric,insideFrame,MARKS,moveView,SHEET,TONES,type DrawingSheet,type Mark,type SheetView} from '@/lib/furniture/drawing-sheet';
+import {buttonClass} from '@/components/ui/button';
 import {useMeasurementUnit} from '@/components/measurement/unit-provider';
 import styles from './drawing-sheet.module.css';
 
@@ -89,7 +90,7 @@ export function DrawingSheetDialog({input,name,disabled,onCommit,onTravel,onClos
         {chip('Labels',labels,()=>setLabels(value=>!value))}{model.contents.length>0&&chip('Contents',filled,()=>setFilled(value=>!value))}
       </div>
       <div role="group" aria-label="Zoom"><button type="button" aria-label="Zoom out" disabled={!zoom} onClick={()=>setZoom(value=>value-1)}><ZoomOut size={16}/></button><button type="button" aria-label="Zoom in" disabled={zoom===ZOOMS.length-1} onClick={()=>setZoom(value=>value+1)}><ZoomIn size={16}/></button></div>
-      <div role="group" aria-label="Output"><button type="button" onClick={()=>window.print()}><Printer size={16}/><span>Print</span></button><button type="button" className={styles.primary} disabled={working} onClick={()=>void save()}><Download size={16}/><span>{working?'Preparing…':'Save PDF'}</span></button></div>
+      <div role="group" aria-label="Output"><button type="button" onClick={()=>window.print()}><Printer size={16}/><span>Print</span></button><button type="button" className={buttonClass('main')} disabled={working} onClick={()=>void save()}><Download size={16}/><span>{working?'Preparing…':'Save PDF'}</span></button></div>
       <button type="button" aria-label="Close drawing sheet" title="Close" onClick={onClose}><X size={18}/></button>
     </header>
     <div className={styles.desk} style={{'--zoom':ZOOMS[zoom]} as React.CSSProperties}><Page sheet={sheet} edit={{moving,disabled,onMove:setMoving,onDrop:(view,at)=>{setMessage('');onCommit(moveView(input,view,at.x,at.y));}}}/></div>

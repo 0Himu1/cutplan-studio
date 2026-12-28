@@ -79,10 +79,11 @@ Each decision has an ID used across this file. Columns: what was decided, who de
 | D25 | Use framed board sides with purchased glass panes. Retain D16. | Codex implementation choice | Implemented |
 | D26 | Refresh the earlier templates and show images when choosing a design. | Owner | Implemented for all 72 templates |
 | D27 | Rebuild the cabinet editor around clicking parts into spaces, in phases on `feature/click-editor`. | Owner | Active |
-| D28 | Use the demo's layout and drawing look with CutPlan branding. Keep dark theme and a real-colour switch. | Owner | Active |
+| D28 | Use the demo's layout and drawing look with CutPlan branding. Keep dark theme and a real-colour switch. | Owner | Active; D32 replaces its red colour |
 | D29 | Cabinets and templates first. Other furniture, Home and Kitchen keep their screens. | Owner | Active |
 | D30 | Keep the existing form as a closed Advanced panel. | Owner | Active |
 | D31 | Commit each phase locally. Ask before a hosted migration, push, pull request or merge. | Owner approval of the plan | Active |
+| D32 | One look for the whole app: indigo for main buttons and everything selected, red only for errors and deletion, dark grey size lines. The cabinet drawing area stays cream. | Owner, 28 December 2026 | Active, in phases under T-16 |
 
 ### Decision log
 

@@ -21,7 +21,7 @@ export function TraceSetup({ file, name, children }: { file: TraceFile; name: st
   const lines = now?.page ? now.page.picture.lines.length / 4 : 0;
   return <div className="text-[length:13px] mt-4">
     <p>The walls in this file cannot be read, so nothing is built from it. It goes behind an empty plan at its real size, and you draw the walls on top.</p>
-    {pages > 1 && <label className="block mt-3 text-[length:12px] text-muted">{file.kind === 'sheets' && file.source !== 'pdf' ? 'Part of the drawing' : 'Page'}<select className="min-h-10 px-3 ml-2 rounded-[7px] bg-canvas text-ink [border:1px_solid_var(--border)] text-[length:13px]" value={index} onChange={event => setIndex(Number(event.target.value))}>{Array.from({ length: pages }, (_, i) => <option key={i} value={i}>{i + 1} of {pages}</option>)}</select></label>}
+    {pages > 1 && <label className="block mt-3 text-[length:12px] text-muted">{file.kind === 'sheets' && file.source !== 'pdf' ? 'Part of the drawing' : 'Page'}<select className="min-h-10 px-3 ml-2 rounded-[7px] bg-base text-ink [border:1px_solid_var(--border)] text-[length:13px]" value={index} onChange={event => setIndex(Number(event.target.value))}>{Array.from({ length: pages }, (_, i) => <option key={i} value={i}>{i + 1} of {pages}</option>)}</select></label>}
     {!now && <p role="status" className="mt-4">Opening the picture…</p>}
     {now?.error && <p role="alert" className="mt-4 text-danger-ink">{now.error}</p>}
     {/* A picture made in this browser; next/image cannot help with it. */}

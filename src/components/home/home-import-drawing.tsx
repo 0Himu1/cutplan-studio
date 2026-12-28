@@ -9,7 +9,7 @@ import { UNIT_CHOICES, draftFromDrawing, type DrawingFile, type Fixes } from '@/
 import type { Vec } from '@/lib/home/model';
 
 const secondary = 'button inline-flex items-center justify-center min-h-10 gap-2 rounded-[7px] pt-[10px] pr-4 pb-[10px] pl-4 text-[length:12px] font-[550] whitespace-nowrap [&:disabled]:opacity-[.75] secondary bg-surface text-ink [border:1px_solid_var(--border)] [&:hover]:bg-elevated';
-const field = 'min-h-10 px-3 rounded-[7px] bg-canvas text-ink [border:1px_solid_var(--border)] text-[length:13px]';
+const field = 'min-h-10 px-3 rounded-[7px] bg-base text-ink [border:1px_solid_var(--border)] text-[length:13px]';
 
 /** 3378 mm (11' 1") */
 export function lengthText(mm: number): string {

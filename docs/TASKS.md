@@ -28,7 +28,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | Pending migration | `202612230001_cabinet_design_options.sql` is written and tested locally, **not applied**. See T-02. |
 | Local environment | `.env.local` on the main development machine holds placeholder Supabase values, so sign-in, cloud projects and the catalog cannot work there. Guest drafts do. |
 | Next.js | 16.4.2, which has published security advisories. See T-03. |
-| Unit tests | 414 of 414 pass on `feature/home-import` (28 December 2026) |
+| Unit tests | 419 of 419 pass on `feature/ui-consistency`, 414 of 414 on `feature/home-import` (28 December 2026) |
 | Browser tests | 127 of 156 passed in the last full run on `feature/home-import` (28 December 2026). 27 failures are listed under T-05. The other 2 (`assembly-launch` cabinet, `door-finishes`) were unsteady tests, repaired since; see [Steady browser tests](#steady-browser-tests-28-december-2026). **No full run since that repair was merged.** |
 | Launch and manufacturing | Not approved. See the [current handoff](delivery/HANDOFF.md). |
 
@@ -53,7 +53,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | T-13 | Import floor plans from PDF, DXF and DWG | High | needs owner | Full browser run and build, then the owner's OK for a pull request and merge |
 | T-14 | Keep the owner's local folders out of `npm run lint` | Low | open | – |
 | T-15 | Select a part in 3D when it was picked in 2D or the cut list | Medium | open | – |
-| T-16 | Make buttons, fields and colours consistent | Medium | needs owner | Owner's choice of the cabinet editor's look |
+| T-16 | Make buttons, fields and colours consistent | Medium | in progress | Phase 1 of 6 done. Owner's OK after each phase |
 
 ### T-01 Restore the hosted Supabase project
 
@@ -178,8 +178,21 @@ Audit of 28 December 2026: 21 screens in light and dark at 1440 px, 16 at phone 
 - **Fields:** 28, 32, 34, 40, 44 and 46 px high.
 - **Touch:** with touch on, all 31 controls of Kitchen studio are under 44 px. The view tabs of Home and other furniture are 32 px high.
 - **In code:** no shared button component. The same class text is copied between files, and there are about 20 font sizes and 15 corner sizes.
-- **Steps:** repair the faults; add shared button, field and tab styles; then move one screen at a time, with pictures before and after.
-- **Owner decides:** whether the cabinet editor keeps its own cream, black and red look (decision D28) or uses indigo like the rest.
+
+**Owner's decisions (28 December 2026):** indigo is the main colour everywhere. The cabinet drawing area stays cream. Size lines become dark grey, also on the A3 sheet and PDF. The selected part and the space for a new part become indigo. Red means only errors and deletion. The rules are in `DESIGN.md`, "Shared controls".
+
+Work is on the local branch `feature/ui-consistency`, cut from `feature/home-import`. The work stops after each phase for the owner's OK.
+
+| Phase | Work | Status |
+| --- | --- | --- |
+| 1 | Repair the faults; shared values, button, field and tab styles; contrast test | done |
+| 2 | Normal pages and windows: projects, sign-in, account, import, catalog, orders, staff | open |
+| 3 | Kitchen studio | open |
+| 4 | Home and other furniture | open |
+| 5 | Cabinet editor and drawing sheet, 3D and PDF colours | open |
+| 6 | Leftover sizes, full audit, full browser run and build, records | open |
+
+**Phase 1 result:** Save PDF is the shared indigo button and keeps its text on hover. The three missing colour names are repaired, and also `bg-canvas`, a missing class that left the import windows' fields without a fill. The Kitchen studio tabs are whole on a phone. Of 42 pictures at 1440 px, only the drawing sheet and the import preview changed. The browser tests of the changed screens pass. The catalog hover was checked in code only.
 
 ## Completed work
 
