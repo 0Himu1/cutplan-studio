@@ -4,7 +4,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { ArrowLeft, Bookmark, Camera, Check, DoorOpen, Expand, Footprints, TriangleAlert, FolderOpen, Grid3x3, Image as ImageIcon, Lamp, Layers2, Magnet, PanelTop, Redo2, RulerDimensionLine, Save, Scissors, Sun, Tag, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeft, Bookmark, Camera, Check, DoorOpen, Download, Expand, Footprints, TriangleAlert, FolderOpen, Grid3x3, Image as ImageIcon, Lamp, Layers2, Magnet, PanelTop, Redo2, RulerDimensionLine, Save, Scissors, Sun, Tag, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { EditorDialog } from '@/components/furniture/editor-dialog';
 import { UnitOptions, useMeasurementUnit } from '@/components/measurement/unit-provider';
@@ -26,6 +26,7 @@ import { HomeInspector } from './home-inspector';
 import { TracePanel } from './home-trace-panel';
 import { useTrace } from './use-trace';
 import { ViewsPanel } from './home-views-panel';
+import { HomeExportDialog } from './home-export-dialog';
 import type { ViewportHandle } from './home-viewport';
 import { DEFAULT_VARIANTS, RailToggle, TOOL_KEYS, TOOLS, ToolRail, type Tool, type Variants } from './home-tools';
 
@@ -74,7 +75,7 @@ export function HomeEditor({ project }: { project: HomeProject }) {
   const [params, setParams] = useState<ToolParams>(() => ({ ...DEFAULT_PARAMS, wallHeight: project.level.height }));
   const [selection, setSelection] = useState<Selection>(null);
   const [toggles, setToggles] = useState({ snap: true, grid: true, dims: false, labels: true, cutaway: true, bright: true, open: false, clearances: false, ceiling: true, lights: false });
-  const viewport = useRef<ViewportHandle>(null), [goTo, setGoTo] = useState<{ view: SavedView; serial: number } | null>(null), [viewsOpen, setViewsOpen] = useState(false), [pictureError, setPictureError] = useState('');
+  const viewport = useRef<ViewportHandle>(null), [goTo, setGoTo] = useState<{ view: SavedView; serial: number } | null>(null), [viewsOpen, setViewsOpen] = useState(false), [exportOpen, setExportOpen] = useState(false), [pictureError, setPictureError] = useState('');
   const [viewCommand, setViewCommand] = useState<ViewCommand>({ kind: 'fit', serial: 0 });
   const [cursor, setCursor] = useState<CursorInfo>(null);
   const [walkStart, setWalkStart] = useState<Vec | null>(null);
@@ -242,6 +243,7 @@ export function HomeEditor({ project }: { project: HomeProject }) {
         <button type="button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled={!history.past.length} onClick={undo}><Undo2 size={18} /><span>Undo</span></button>
         <button type="button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled={!history.future.length} onClick={redo}><Redo2 size={18} /><span>Redo</span></button>
         <button type="button" className="cad-primary" title="Save now (Ctrl+S)" disabled={!dirty || saveState === 'saving'} onClick={() => { setSaveState('unsaved'); void save(); }}><Save size={17} /><span>{saveState === 'saving' ? 'Saving…' : 'Save'}</span></button>
+        <button type="button" aria-label="Export 3D model" title="Export 3D model" onClick={() => setExportOpen(true)}><Download size={19} /></button>
         <button type="button" aria-label="Project" title="Project" onClick={() => setProjectOpen(true)}><FolderOpen size={19} /></button>
       </div>
     </header>
@@ -322,6 +324,7 @@ export function HomeEditor({ project }: { project: HomeProject }) {
     {kitchen&&<KitchenEditor key={kitchen.id??'new'} home={present} initialId={kitchen.id} initialBay={kitchen.bay}
       onSwitch={id=>setKitchen({id})} onClose={()=>setKitchen(null)}
       onApply={kitchens=>{commit({...present,kitchens});setKitchen(null);chooseTool('select');setSelection(null);view('fit');}}/>}
+    {exportOpen && <HomeExportDialog home={present} name={project.name} onClose={() => setExportOpen(false)} />}
     {projectOpen && <ProjectDialog project={project} version={version} saveError={saveError} data={present} onClose={() => setProjectOpen(false)} />}
   </section>;
 }

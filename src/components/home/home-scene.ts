@@ -1,39 +1,17 @@
 import { movingBox } from '@/lib/furniture/presentation';
 import * as THREE from 'three';
-import type { MeshMaterial, Primitive, Prism } from '@/lib/home/mesh-plan';
+import type { MeshMaterial, Primitive } from '@/lib/home/mesh-plan';
 import { LIGHT_COLOURS, roomLamps, WALL_FINISH_COLOURS } from '@/lib/home/finishes';
-import { signedArea } from '@/lib/home/geometry';
-import type { WallFinish } from '@/lib/home/model';
+import { FLOORS, WALLS, type HomePalette } from '@/lib/home/looks';
+import { sidedPrism } from '@/lib/home/prism-geometry';
 import type { Room } from '@/lib/home/rooms';
-import { plainTexture, surfaceTexture, type Surface } from './home-textures';
-
-/** Dollhouse palettes: light walls with dark cut tops (light theme), charcoal shell (dark theme). */
-export const HOME_PALETTES = {
-  light: { background: '#eef0f3', ground: '#e3e6ea', selected: '#4f46e5', materials: {
-    wall: '#f7f5f1', 'wall-cap': '#23262f', 'floor-wood': '#d8b27f', 'floor-wood-dark': '#8a6043', 'floor-tile': '#e4e6e9', 'floor-tile-dark': '#767c84', 'floor-stone': '#cbc4b8', 'floor-marble': '#f2f0ec', ceiling: '#fbfaf7', lamp: '#fff6e6', slab: '#d5d3cf',
-    door: '#b98b5e', frame: '#fafafa', glass: '#9ccbe0', metal: '#3d4049', column: '#ecebe7', beam: '#dcd9d2', parapet: '#f0eee9',
-    fabric: '#8b98a8', cushion: '#a7b3c2', wood: '#c49a6c', 'wood-dark': '#6f4e37', screen: '#16181d', mattress: '#f3f1ec', linen: '#ffffff', leaf: '#4f8a4b', pot: '#b56a46', rug: '#d8c8ad',
-    blush:'#dfb5ad',sage:'#92b3a2',strip:'#ffe4a5','cab-body': '#e9e1d3', 'cab-front': '#b88a5e', 'cab-back': '#d9d1c3' } },
-  dark: { background: '#11121b', ground: '#171925', selected: '#a5a0ff', materials: {
-    wall: '#3a3e50', 'wall-cap': '#0b0c12', 'floor-wood': '#9c7a55', 'floor-wood-dark': '#5f432f', 'floor-tile': '#c9ccd2', 'floor-tile-dark': '#4d525a', 'floor-stone': '#8f897f', 'floor-marble': '#d3d1cd', ceiling: '#4a4e61', lamp: '#fff1da', slab: '#4a4d5c',
-    door: '#8a6544', frame: '#d8d9de', glass: '#7fb3cc', metal: '#1c1e25', column: '#4a4e60', beam: '#565a6e', parapet: '#3a3e50',
-    fabric: '#5d6878', cushion: '#738094', wood: '#a07a52', 'wood-dark': '#4a3426', screen: '#0b0c10', mattress: '#d9d6cf', linen: '#ecebe8', leaf: '#3f7a3c', pot: '#9a5638', rug: '#8f8068',
-    blush:'#d8a8a1',sage:'#769887',strip:'#ffd08e','cab-body': '#b9b0a2', 'cab-front': '#8f6b49', 'cab-back': '#9d9588' } },
-} as const;
-export type HomePalette = (typeof HOME_PALETTES)[keyof typeof HOME_PALETTES];
+import { plainTexture, surfaceTexture } from './home-textures';
 
 /** A door leaf, sash or sliding panel; `pose(p)` moves it from closed (0) to fully open (1). */
 export type Mover = { elementId: string; pose: (progress: number) => void };
 
 /** Full daylight makes a surface brighter than its colour, so a chosen wall colour is taken down to look as picked. */
 const PAINT_LEVEL = 0.62;
-
-/** What each floor and wall finish is made of, and how much it shines. */
-const FLOORS: Partial<Record<MeshMaterial, { surface: Surface; roughness: number }>> = {
-  'floor-wood': { surface: 'wood', roughness: 0.6 }, 'floor-wood-dark': { surface: 'wood', roughness: 0.55 }, 'floor-tile': { surface: 'tile', roughness: 0.4 },
-  'floor-tile-dark': { surface: 'tile', roughness: 0.4 }, 'floor-stone': { surface: 'stone', roughness: 0.65 }, 'floor-marble': { surface: 'marble', roughness: 0.3 },
-};
-const WALLS: Record<WallFinish, { surface: Surface; roughness: number }> = { tile: { surface: 'wall-tile', roughness: 0.35 }, wood: { surface: 'wood', roughness: 0.6 }, stone: { surface: 'stone', roughness: 0.7 } };
 
 /**
  * Ceiling lamps light only the room they hang in. Every face carries the lamps of its room, so light never goes through a
@@ -70,27 +48,6 @@ function lampLight(rooms: Room[], height: number) {
     for (let i = start; i < start + count; i++) lamps.setXY(i, from, to);
   };
   return at.length ? { apply, mark } : null;
-}
-
-/** A solid whose sides can differ. Sizes in the texture coordinates are mm, so tiles and boards show at real size. */
-function sidedPrism({ polygon, z0, z1, sides = [] }: Prism) {
-  const points = signedArea(polygon) >= 0 ? polygon : [...polygon].reverse(), n = points.length;
-  // Side i of a reversed outline is side n-2-i of the given one.
-  const rooms = points.map((_, i) => points === polygon ? sides[i] : sides[(2 * n - 2 - i) % n]);
-  const position: number[] = [], normal: number[] = [], uv: number[] = [], top = z1 - z0, ranges: { start: number; count: number; room: number | null }[] = [];
-  const contour = points.map(p => new THREE.Vector2(p.x, p.y));
-  for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(contour, [])) for (const [h, order] of [[top, [a, c, b]], [0, [a, b, c]]] as const) for (const i of order) {
-    position.push(points[i].x, h, points[i].y); normal.push(0, h ? 1 : -1, 0); uv.push(points[i].x, points[i].y);
-  }
-  ranges.push({ start: 0, count: position.length / 3, room: null });
-  points.forEach((a, i) => {
-    const b = points[(i + 1) % n], length = Math.hypot(b.x - a.x, b.y - a.y) || 1, dx = (b.x - a.x) / length, dy = (b.y - a.y) / length;
-    ranges.push({ start: position.length / 3, count: 6, room: rooms[i] ?? -1 });
-    for (const [p, h] of [[a, 0], [a, top], [b, top], [a, 0], [b, top], [b, 0]] as const) { position.push(p.x, h, p.y); normal.push(dy, 0, -dx); uv.push(p.x * dx + p.y * dy, h + z0); }
-  });
-  const geometry = new THREE.BufferGeometry();
-  for (const [name, values, size] of [['position', position, 3], ['normal', normal, 3], ['uv', uv, 2]] as const) geometry.setAttribute(name, new THREE.Float32BufferAttribute(values, size));
-  return { geometry, ranges };
 }
 
 /** Build meshes for primitives. Plan (x, y) → world (x, z); height → world y. */

@@ -1,12 +1,7 @@
 import * as THREE from 'three';
-
-/** Drawn surfaces, close to white, so that the finish colour can tint them. No picture files are loaded. */
-export type Surface = 'wood' | 'tile' | 'wall-tile' | 'stone' | 'marble';
+import { SURFACE_SIZE, type Surface } from '@/lib/home/looks';
 
 const PIXELS = 512;
-/** Real size of one drawing, in mm. */
-const SIZE: Record<Surface, number> = { wood: 1200, tile: 1200, 'wall-tile': 600, stone: 1200, marble: 1600 };
-
 /** The same numbers every time, so a plan looks the same after each reload. */
 function numbers(seed: number) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
 const grey = (value: number, alpha = 1) => `rgba(${Math.round(value)},${Math.round(value)},${Math.round(value)},${alpha})`;
@@ -45,11 +40,8 @@ function veins(c: CanvasRenderingContext2D, next: () => number) {
   }
 }
 
-const made = new Map<Surface, THREE.Texture>();
-
-export function surfaceTexture(surface: Surface): THREE.Texture | null {
-  const ready = made.get(surface);
-  if (ready) return ready;
+/** One drawing of a surface, in shades of grey. No picture files are loaded. */
+export function surfaceCanvas(surface: Surface): HTMLCanvasElement | null {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = PIXELS;
   const c = canvas.getContext('2d');
   if (!c) return null;
@@ -59,8 +51,18 @@ export function surfaceTexture(surface: Surface): THREE.Texture | null {
   else if (surface === 'stone') { clouds(c, next, 160, 150, 0.05); joints(c, 2, 2, 165); }
   else if (surface === 'marble') { clouds(c, next, 30, 150, 0.12); veins(c, next); joints(c, 2, 1.5, 185); }
   else { clouds(c, next, 14, 190, 0.1); joints(c, 2, 2.5, surface === 'tile' ? 165 : 185); }
+  return canvas;
+}
+
+const made = new Map<Surface, THREE.Texture>();
+
+export function surfaceTexture(surface: Surface): THREE.Texture | null {
+  const ready = made.get(surface);
+  if (ready) return ready;
+  const canvas = surfaceCanvas(surface);
+  if (!canvas) return null;
   const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace; texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.repeat.setScalar(1 / SIZE[surface]); texture.anisotropy = 4;
+  texture.colorSpace = THREE.SRGBColorSpace; texture.wrapS = texture.wrapT = THREE.RepeatWrapping; texture.repeat.setScalar(1 / SURFACE_SIZE[surface]); texture.anisotropy = 4;
   made.set(surface, texture);
   return texture;
 }

@@ -1,6 +1,6 @@
 # Home import: floor plans from PDF, DXF and DWG
 
-Status: Phase 7 (better 3D) built. Export of the whole home is Phase 8. Branch `feature/home-import`.
+Status: all phases built. Phase 8 (export of the whole home) waits for the owner's check in SketchUp. Branch `feature/home-import`.
 
 **This repository is public.** Only the invented sample flat may appear here. Results for client plans are reported to the owner in chat.
 
@@ -220,6 +220,35 @@ Frames cost less because shadows are drawn again only when something moves or ch
 - A chosen colour is matched by eye to normal daylight. Light and shade still change it.
 - Lamp places are chosen by the app and cannot be moved.
 - Colours and finishes are for the picture only. They are not in a cut list or a price.
+
+## Phase 8: export the whole home
+
+**Export 3D model** in the header writes the home for SketchUp (`.dae`) or as `.glb`. It works in every view and nothing leaves the computer.
+
+- `export-model.ts` turns the home into the neutral model of the cabinet exporter. The same writers then make both files, so cabinets and homes cannot drift apart. `ExportPart.groups` is new and optional; a cabinet file has none and is written as before.
+- **Real size.** Lengths are mm in the `.dae` file and metres in the `.glb` file. The outer corner of the home is at the zero point.
+- **Groups:** Floors, Walls, Columns and beams, Doors and windows, Balconies, Furniture, Kitchens and Ceilings. Each wall, door or item is one group with the name shown in the app. A second part with the same name gets a number.
+- **Cabinets** are exported from their boards, with handles, hinges and chosen finishes, not from the simple boxes of the 3D view.
+- **Materials** keep name and colour. Tile, wood, stone and marble are drawn as PNG pictures at real size, so the `.dae` file comes in a zip with its pictures.
+- Doors, windows and drawers are closed. Walls have full height and no dark cut tops. Ceilings are added only when **Include ceilings** is on.
+- `looks.ts` (palettes and finishes) and `prism-geometry.ts` moved out of the 3D view, so the view and the files use one source.
+
+### Accuracy
+
+The files are read back by `tests/read-3d-files.ts`, which shares no code with the writers.
+
+| Sample flat | Result |
+| --- | --- |
+| Parts in the file and in the home | 348 and 348 |
+| Outer wall size, 9144 x 6350 x 2800 mm | error below 0.01 mm |
+| Same part in `.dae` and `.glb` | same names and materials, places within 0.01 mm |
+| Opened with the three.js loaders | both open: 348 parts, 23 materials, floor pictures shown |
+
+### Limits of Phase 8
+
+- Not opened in SketchUp here. The owner checks that.
+- Room lamps are not exported as lights. Saved views are not exported.
+- Every item has its own geometry, so ten equal chairs are ten groups and not one SketchUp component.
 
 ## Open questions for the owner
 

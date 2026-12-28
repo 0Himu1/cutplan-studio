@@ -3,15 +3,15 @@ import {applyStudioLighting} from '../three/studio-lighting';
 import {GLTFExporter} from 'three/addons/exporters/GLTFExporter.js';
 import type {FurnitureInput} from '@/lib/furniture/families';
 import type {MaterialCatalog} from '@/lib/furniture/materials';
-import {buildExportModel,exportFileBase,exportTextureUrls,toCollada,type ExportModel,type TextureSize} from '@/lib/furniture/model-export';
+import {buildExportModel,exportFileBase,exportTextureUrls,toCollada,toScene,type ExportModel,type TextureSize} from '@/lib/furniture/model-export';
 import {createZip} from '@/lib/zip';
 
 export type ModelFormat='dae'|'glb'|'png';
 export type ModelExport={blob:Blob;fileName:string;skippedTextures:number};
 
-type LoadedTexture={bytes:Uint8Array;type:string;image:HTMLImageElement;size:TextureSize};
+export type LoadedTexture={bytes:Uint8Array;type:string;image:HTMLImageElement|HTMLCanvasElement;size:TextureSize};
 
-async function loadTexture(url:string):Promise<LoadedTexture>{
+export async function loadTexture(url:string):Promise<LoadedTexture>{
  const response=await fetch(url,{mode:'cors',credentials:'omit'});if(!response.ok)throw new Error(`Texture ${response.status}`);
  const blob=await response.blob(),image=new Image(),objectUrl=URL.createObjectURL(blob);
  try{image.src=objectUrl;await image.decode();}finally{URL.revokeObjectURL(objectUrl);}
@@ -25,7 +25,12 @@ export async function exportFurnitureModel(format:ModelFormat,input:FurnitureInp
  const urls=exportTextureUrls(input,catalog),textures=new Map<string,LoadedTexture>();
  await Promise.all(urls.map(async url=>{try{textures.set(url,await loadTexture(url));}catch{/* Counted below; the part keeps its colour. */}}));
  const model=buildExportModel(input,catalog,{name,textureSizes:Object.fromEntries([...textures].map(([url,texture])=>[url,texture.size]))});
- const base=exportFileBase(name),skippedTextures=urls.length-textures.size;
+ return packModel(format,model,textures,name,urls.length-textures.size);
+}
+
+/** Writes a finished model. Textures are packed beside a Collada file and inside a binary glTF. */
+export async function packModel(format:ModelFormat,model:ExportModel,textures:Map<string,LoadedTexture>,name:string,skippedTextures=0):Promise<ModelExport>{
+ const base=exportFileBase(name);
  if(format!=='dae')return {blob:await sceneFile(model,textures,format),fileName:`${base}.${format}`,skippedTextures};
  const files:Record<string,string>={},entries:{name:string;data:Uint8Array}[]=[];
  [...textures].forEach(([url,texture],i)=>{const file=`${base}/texture-${i+1}.${extension(texture.type)}`;files[url]=file;entries.push({name:file,data:texture.bytes});});
@@ -35,29 +40,13 @@ export async function exportFurnitureModel(format:ModelFormat,input:FurnitureInp
 }
 
 async function sceneFile(model:ExportModel,textures:Map<string,LoadedTexture>,format:'glb'|'png'):Promise<Blob>{
- const maps=new Map<string,THREE.Texture>();
- const materials=model.materials.map(source=>{
-  const material=new THREE.MeshStandardMaterial({name:source.name,color:source.color,emissive:source.emissive??0,roughness:source.roughness??(source.metal?.25:.64),metalness:source.metal?.85:0,...(source.opacity!==undefined&&source.opacity<1?{transparent:true,depthWrite:false,opacity:source.opacity}:{})});
-  const loaded=source.textureUrl?textures.get(source.textureUrl):undefined;
-  if(source.textureUrl&&loaded){let map=maps.get(source.textureUrl);if(!map){map=new THREE.Texture(loaded.image);map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.needsUpdate=true;maps.set(source.textureUrl,map);}material.map=map;}
-  return material;
- });
- // glTF is metres; the model is millimetres.
- const root=new THREE.Group();root.name=model.name;root.scale.setScalar(.001);
- for(const part of model.parts){
-  const geometry=new THREE.BufferGeometry(),indices:number[]=[],used:THREE.Material[]=[];
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(part.positions,3));geometry.setAttribute('normal',new THREE.Float32BufferAttribute(part.normals,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(part.uvs,2));
-  part.triangles.forEach((triangles,i)=>{geometry.addGroup(indices.length,triangles.indices.length,i);indices.push(...triangles.indices);used.push(materials[triangles.material]);});
-  geometry.setIndex(indices);
-  const mesh=new THREE.Mesh(geometry,used);mesh.name=part.name;mesh.matrixAutoUpdate=false;mesh.matrix.fromArray(part.matrix);mesh.matrix.decompose(mesh.position,mesh.quaternion,mesh.scale);mesh.matrixAutoUpdate=true;
-  root.add(mesh);
- }
+ const {root,dispose}=toScene(model,url=>textures.get(url)?.image);
  try{
   if(format==='png')return await renderStudio(root);
   const data=await new GLTFExporter().parseAsync(root,{binary:true}) as ArrayBuffer;
   return new Blob([data],{type:'model/gltf-binary'});
  }
- finally{root.traverse(object=>{if(object instanceof THREE.Mesh)object.geometry.dispose();});materials.forEach(material=>material.dispose());maps.forEach(map=>map.dispose());}
+ finally{dispose();}
 }
 
 /** Fit the actual geometry including handles, wall trim and corner returns. */
