@@ -21,7 +21,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | Item | State |
 | --- | --- |
 | Production branch | `main` at `45ba742`, the merge of [pull request 4](https://github.com/0Himu1/cutplan-studio/pull/4) on 26 December 2026 |
-| Work not on `main` | `feature/home-import` (T-13): all phases built, **not pushed** |
+| Work not on `main` | `feature/home-import` (T-13): all phases built, pushed on 28 December 2026, no pull request yet |
 | Live site | [cutplan-studio.vercel.app](https://cutplan-studio.vercel.app). Merging into `main` deploys it. A new cabinet opened there without page errors on 23 December. |
 | Live material library | **Broken.** `/api/catalog` returned 503 on 23 and 25 December. See T-01. |
 | Hosted database | **Unreachable.** The address of the CutPlan Studio Supabase project does not exist in public DNS (checked 25 December). See T-01. |
@@ -50,7 +50,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | T-10 | Clear the handle buttons from the cabinet on 820 px tablets | Low | open | – |
 | T-11 | Decide whether other furniture gets the click editor | Later | needs owner | – |
 | T-12 | Continue the reference study's remaining work | Later | open | – |
-| T-13 | Import floor plans from PDF, DXF and DWG | High | needs owner | Full browser run and build, then the owner's OK to push and merge |
+| T-13 | Import floor plans from PDF, DXF and DWG | High | needs owner | Full browser run and build, then the owner's OK for a pull request and merge |
 | T-14 | Keep the owner's local folders out of `npm run lint` | Low | open | – |
 | T-15 | Select a part in 3D when it was picked in 2D or the cut list | Medium | open | – |
 
@@ -139,7 +139,7 @@ The first 26 failed before the click editor. The last one was found on 27 Decemb
 
 - **Goal:** choose a plan file, check a preview and get a correct, editable home in 2D and 3D. Plan, findings and results are in [home-import.md](design/home-import.md).
 - **Branch:** `feature/home-import`. Phase 0 (baseline and plan, `711057b`), Phase 1 (home model, `158916b`), Phase 2 (exact import, `0570256`) and Phase 3 (layered PDF and DXF, `a6ac964`) are finished. Phase 4 (DWG) is finished with `acad-ts` (MIT), chosen by the owner. Phase 5 (tracing) is finished. Phase 6 (missing objects) is finished. Phase 7 (better 3D) is finished. Phase 8 (export of the whole home) is finished; the owner imported the sample flat into SketchUp on 28 December 2026.
-- **Left to do:** a full browser run and a build after the merge `3dd9524` (the owner will test on another computer); the owner's answer whether the furniture block list in `furniture-library.ts` may be public; then push and pull request with the owner's OK.
+- **Left to do:** a full browser run and a build after the merge `3dd9524` (the owner will test on another computer). Then a pull request with the owner's OK. The owner allowed the furniture block list in `furniture-library.ts` to be public.
 - **Rule:** no client plan, name or picture in this repository. Only the invented sample flat may be a test fixture.
 - **Baseline, 27 December 2026:** unit tests 320 of 320; typecheck passes; lint passes for `src`, `tests` and `scripts`; the build passed on the second run (T-03); browser tests 110 of 137.
 - **Phase 1, 27 December 2026:** unit tests 336 of 336; types, lint and build pass; browser tests 111 of 138, with the same 27 failures as the baseline.
@@ -263,3 +263,4 @@ Nine tests in six files passed on most runs but not all. Only test code changed.
 | 28 December 2026 | Nine unsteady browser tests made steady (see Completed work). Fault T-15 found; cause of the `Advanced` focus failure in T-05 found. No app code changed. |
 | 28 December 2026 | T-13 Phase 8: export of the whole home for SketchUp (`.dae`) and as `.glb`. The owner imported the sample into SketchUp. |
 | 28 December 2026 | Steadied tests merged into `feature/home-import` (`3dd9524`); unit tests, types and lint pass, browser suite left for another computer. [Project history](HISTORY.md) written from Git, the documents and all session records. |
+| 28 December 2026 | `feature/home-import` pushed with the owner's approval, for testing on another computer. |

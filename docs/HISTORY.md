@@ -45,7 +45,7 @@ CutPlan Studio is a web app for flat-pack furniture in Dhaka. A person designs a
 | Item | State on 28 December 2026 |
 | --- | --- |
 | `main` and live site | `45ba742`, the merge of pull request 4 on 26 December |
-| Work in progress | Branch `feature/home-import`, all eight phases built. **Only on the owner's computer: not pushed, no pull request** |
+| Work in progress | Branch `feature/home-import`, all eight phases built. Pushed to GitHub on 28 December with the owner's approval. No pull request yet |
 | Hosted database | Unreachable. The live material library returns 503 (last checked 26 December) |
 | Unit tests | 414 of 414 pass, also after the last merge |
 | Browser tests | Last full run: 127 of 156 passed, before the last merge. 27 failures are old and known; the 2 others were unsteady tests that have been repaired. **No full run and no production build since the merge `3dd9524`** |
@@ -205,8 +205,7 @@ The task numbers point to [TASKS.md](TASKS.md), which has the steps.
 ### First: finish the import branch
 
 1. Run the full browser suite and a production build on `feature/home-import`. Compare failures with the T-05 list.
-2. Before any push, the owner must say whether the list of the studio's furniture blocks in `src/lib/home/import/furniture-library.ts` may be public.
-3. With the owner's approval: push, open a pull request, merge. **The merge deploys the live site.** The import saves homes in the browser and needs no migration.
+2. With the owner's approval: open a pull request, then merge. **The merge deploys the live site.** The import saves homes in the browser and needs no migration.
 
 ### Needs the owner
 
@@ -279,7 +278,7 @@ The full lists are in [TASKS.md](TASKS.md#rules-that-must-stay-true) and `CLAUDE
 
 ## Set up and test on another computer
 
-`feature/home-import` must be on GitHub first, or be copied over with Git. A copy of `main` does not have the import work.
+Use the branch `feature/home-import`. `main` does not have the import work.
 
 1. Install Node.js 24 or newer, Git and Google Chrome.
 2. Clone without the 198 MB of videos:
