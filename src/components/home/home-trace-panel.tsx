@@ -53,7 +53,7 @@ export function TracePanel({ trace, unit, onAdd, onClose }: { trace: Trace; unit
     {picture.lines.length > 0 && <label className="home-trace-row"><input type="checkbox" checked={trace.thickness} onChange={event => trace.setThickness(event.target.checked)} />Take the wall thickness from the drawing</label>}
     <p className="cad-help">The picture is kept in this browser with this home. It is not in Download layout, and Undo does not change it.</p>
     <div className="cad-dialog-actions">{!removing ? <><button type="button" onClick={onAdd}>Change file…</button><button type="button" onClick={() => setRemoving(true)}>Remove…</button></>
-      : <><span className="cad-error">Remove the picture? Your walls stay.</span><button type="button" onClick={() => { setRemoving(false); void trace.remove(); }}>Remove</button><button type="button" onClick={() => setRemoving(false)}>Keep</button></>}</div>
+      : <><span className="cad-error">Remove the picture? Your walls stay.</span><button type="button" className="btn btn-danger" onClick={() => { setRemoving(false); void trace.remove(); }}>Remove</button><button type="button" onClick={() => setRemoving(false)}>Keep</button></>}</div>
   </div></EditorDialog>;
 }
 

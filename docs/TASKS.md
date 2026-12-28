@@ -53,7 +53,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | T-13 | Import floor plans from PDF, DXF and DWG | High | needs owner | Full browser run and build, then the owner's OK for a pull request and merge |
 | T-14 | Keep the owner's local folders out of `npm run lint` | Low | open | – |
 | T-15 | Select a part in 3D when it was picked in 2D or the cut list | Medium | open | – |
-| T-16 | Make buttons, fields and colours consistent | Medium | in progress | Phases 1 to 3 of 6 done. Owner's OK after each phase |
+| T-16 | Make buttons, fields and colours consistent | Medium | in progress | Phases 1 to 4 of 6 done. Owner's OK after each phase |
 
 ### T-01 Restore the hosted Supabase project
 
@@ -181,14 +181,14 @@ Audit of 28 December 2026: 21 screens in light and dark at 1440 px, 16 at phone 
 
 **Owner's decisions (28 December 2026):** indigo is the main colour everywhere. The cabinet drawing area stays cream. Size lines become dark grey, also on the A3 sheet and PDF. The selected part and the space for a new part become indigo. Red means only errors and deletion. The rules are in `DESIGN.md`, "Shared controls".
 
-Phase 1 is in `main` (pull request 5). Phases 2 and 3 are on the local branch `feature/ui-pages`. The work stops after each phase for the owner's OK.
+Phase 1 is in `main` (pull request 5). Phases 2 to 4 are on the local branch `feature/ui-pages`. The work stops after each phase for the owner's OK.
 
 | Phase | Work | Status |
 | --- | --- | --- |
 | 1 | Repair the faults; shared values, button, field and tab styles; contrast test | done |
 | 2 | Normal pages and windows: projects, sign-in, account, import, catalog, orders, staff | done |
 | 3 | Kitchen studio | done |
-| 4 | Home and other furniture | open |
+| 4 | Home and other furniture | done |
 | 5 | Cabinet editor and drawing sheet, 3D and PDF colours | open |
 | 6 | Leftover sizes, full audit, full browser run and build, records | open |
 
@@ -197,6 +197,8 @@ Phase 1 is in `main` (pull request 5). Phases 2 and 3 are on the local branch `f
 **Phase 2 result:** the copied button and field text is gone from the landing, project, sign-in, account, import, trace, order, catalog and staff pages. In 21 screens at 1440 px and 390 px, every button and field on these pages is 40 px, or 44 px on touch; the catalog editor uses the 32 px small size. The official Google sign-in image keeps its own size. The selected tab on Orders is now visible. Buttons inside the project tools of a cloud project belong to the editors (phases 4 and 5). Browser tests of these pages: 49 pass, and the 11 failures are all in the T-05 list. The 9 signed-in catalog tests pass, and the catalog was checked in pictures. The production build works. `npm run test:styles` (T-06) compares pages with the look of October 2026, so its fixture must be renewed after phase 6.
 
 **Phase 3 result:** the green is gone from Kitchen studio; the main button and the chosen opening are indigo, and **Confirm removal** is a red delete button. Tabs, tools and footer are 40 px, the side form and drawing buttons 32 px, and all of them 44 px on touch, in all five tabs. On a phone the walls and openings share one row that slides sideways, so nothing under the drawing is cut off. The kitchen, home and theme browser tests pass (7 of 7). Not changed: on a phone on its side (844 × 390) the preview still has to be scrolled, as before.
+
+**Phase 4 result:** the Home editor, the bookshelf and table editor and their windows use the shared values. Eleven control heights became two, 32 and 40 px, and every control measured on the phone is 44 px. A chosen tool, tab or choice is pale indigo with an indigo border instead of solid indigo, so solid indigo now means only the main button. Field borders are visible, and the last step of deleting a home or a traced picture is red. Repaired on the phone: the furniture filters were squashed flat, the bottom bar wrapped onto two lines, and the units list was 16 px high. The rules are in `globals.css`, which the cabinet editor's windows (**Advanced**, templates, drawings) also use, so those changed too. In a low window the cabinet's **More** menu ran off the bottom with the taller buttons; menus now stay on the screen and scroll. 96 browser tests of the touched screens: 84 pass and the 12 failures are all on the T-05 list. After the last repairs, the 43 tests of the changed parts ran again, with one failure from that list.
 
 ## Completed work
 
@@ -299,3 +301,4 @@ Nine tests in six files passed on most runs but not all. Only test code changed.
 | 28 December 2026 | T-16 Phase 1: faults repaired, shared control styles and a contrast test added. With the owner's approval, [pull request 5](https://github.com/0Himu1/cutplan-studio/pull/5) brings the home import, tracing, looks, export and this phase into `main`. |
 | 28 December 2026 | T-16 Phase 2: normal pages and windows moved to the shared buttons and fields, on `feature/ui-pages`. |
 | 28 December 2026 | T-16 Phase 3: Kitchen studio moved to the shared look, on `feature/ui-pages`. |
+| 28 December 2026 | T-16 Phase 4: Home and the other furniture editors moved to the shared look, on `feature/ui-pages`. |

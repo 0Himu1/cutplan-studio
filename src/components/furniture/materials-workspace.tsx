@@ -18,6 +18,6 @@ export function MaterialsWorkspace({family,input,selected,onSelect,onChange,cata
   </fieldset>
   {stockIssues.length>0&&<details className="mt-4 rounded-md border border-[var(--border)] p-3 text-xs text-[var(--config-warning)]"><summary className="cursor-pointer font-medium">{stockIssues.length} stock fit warnings</summary><ul className="mt-2 space-y-2 leading-5">{stockIssues.map(issue=><li key={issue.field}>{issue.message}</li>)}</ul></details>}
   {loading&&!cabinet&&<p role="status" className="cad-help">Loading boards…</p>}
-  {error&&<div role="alert" className="mt-3 flex items-center justify-between gap-2 text-xs text-danger-ink"><span>Materials unavailable. Your current choices are kept.</span><button type="button" className="min-h-9 rounded border border-[var(--border)] px-3" onClick={retry}>Retry</button></div>}
+  {error&&<div role="alert" className="mt-3 flex items-center justify-between gap-2 text-xs text-danger-ink"><span>Materials unavailable. Your current choices are kept.</span><button type="button" className="btn btn-small" onClick={retry}>Retry</button></div>}
  </section>;
 }

@@ -353,7 +353,7 @@ function ProjectDialog({ project, version, saveError, data, onClose }: { project
       </div>
       <div className="cad-dialog-actions">
         {!confirmDelete ? <button type="button" onClick={() => setConfirmDelete(true)}>Delete home…</button>
-          : <><span className="cad-error">Delete permanently from this browser?</span><button type="button" onClick={async () => { const result = await deleteHome(project.id, version); if (result.ok) router.push('/projects'); else setMessage(result.error); }}>Delete</button></>}
+          : <><span className="cad-error">Delete permanently from this browser?</span><button type="button" className="btn btn-danger" onClick={async () => { const result = await deleteHome(project.id, version); if (result.ok) router.push('/projects'); else setMessage(result.error); }}>Delete</button></>}
       </div>
     </form>
   </EditorDialog>;
