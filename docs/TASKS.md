@@ -29,7 +29,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | Local environment | `.env.local` on the main development machine holds placeholder Supabase values, so sign-in, cloud projects and the catalog cannot work there. Guest drafts do. |
 | Next.js | 16.4.2, which has published security advisories. See T-03. |
 | Unit tests | 419 of 419 pass on `feature/ui-consistency`, 414 of 414 on `feature/home-import` (28 December 2026) |
-| Browser tests | 127 of 156 passed in the last full run on `feature/home-import` (28 December 2026). 27 failures are listed under T-05. The other 2 (`assembly-launch` cabinet, `door-finishes`) were unsteady tests, repaired since; see [Steady browser tests](#steady-browser-tests-28-december-2026). **No full run since that repair was merged.** |
+| Browser tests | 148 of 175 pass in the full run of 28 December 2026 on `feature/ui-consistency` (`f8994cc`), 15 minutes with 2 workers. The 27 failures are exactly the T-05 list. |
 | Launch and manufacturing | Not approved. See the [current handoff](delivery/HANDOFF.md). |
 
 ## Pending tasks
@@ -292,3 +292,4 @@ Nine tests in six files passed on most runs but not all. Only test code changed.
 | 28 December 2026 | Steadied tests merged into `feature/home-import` (`3dd9524`); unit tests, types and lint pass, browser suite left for another computer. [Project history](HISTORY.md) written from Git, the documents and all session records. |
 | 28 December 2026 | `feature/home-import` pushed with the owner's approval, for testing on another computer. |
 | 28 December 2026 | Checked the look of all main screens for consistency. Results and faults are in T-16. No code changed. |
+| 28 December 2026 | T-16 Phase 1: faults repaired, shared control styles and a contrast test added. With the owner's approval, [pull request 5](https://github.com/0Himu1/cutplan-studio/pull/5) brings the home import, tracing, looks, export and this phase into `main`. |
