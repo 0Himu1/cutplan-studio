@@ -90,7 +90,7 @@
 .cad-dialog .cad-fields {gap:10px;}
 .cad-dialog button:where(:not(.btn)) {min-height:32px;font-size:11px;}
 .cad-dialog>header {margin-bottom:10px;}
-.cad-dialog>header button {min-height:32px;width:32px;}
+.cad-dialog>header button {min-height:var(--control-height-small);width:var(--control-height-small);}
 .cad-dialog .cad-help {font-size:11px;line-height:1.45;margin-bottom:10px;}
 .config-tabs {display:flex;gap:4px;margin-bottom:12px;border-bottom:1px solid var(--border);padding-bottom:8px;}
 .config-tabs button {flex:1;padding:0 8px;}
