@@ -338,12 +338,12 @@ main { flex: 1; min-width: 0; }
 /* Home floor-layout editor: reuses the Precision CAD workspace; adds Photoshop-style tool flyouts and an options strip. */
 :root {
  --home-wall:#20232e; --home-wall-selected:#4f46e5; --home-grid-minor:#64748b14; --home-grid-major:#64748b2e;
- --home-floor-wood:#ecd9b9; --home-floor-tile:#e2e6eb; --home-floor-stone:#dcd6cc; --home-ghost:#4f46e5;
+ --home-floor-wood:#ecd9b9; --home-floor-tile:#e2e6eb; --home-floor-stone:#dcd6cc; --home-floor-wood-dark:#c9a98a; --home-floor-tile-dark:#b9bfc7; --home-floor-marble:#f3f2ef; --home-ghost:#4f46e5;
  --home-column:#5b6270; --home-beam:#7c3aed; --home-balcony:#f1f5f9;
 }
 .dark {
  --home-wall:#d7d9e6; --home-wall-selected:#a5a0ff; --home-grid-minor:#9ca3af0f; --home-grid-major:#9ca3af24;
- --home-floor-wood:#3a3024; --home-floor-tile:#262b36; --home-floor-stone:#302d29; --home-ghost:#a5a0ff;
+ --home-floor-wood:#3a3024; --home-floor-tile:#262b36; --home-floor-stone:#302d29; --home-floor-wood-dark:#2a1f17; --home-floor-tile-dark:#1c2029; --home-floor-marble:#34353b; --home-ghost:#a5a0ff;
  --home-column:#9ca3af; --home-beam:#c4b5fd; --home-balcony:#1b1d2b;
 }
 .cad-home .cad-right {top:78px;}
@@ -384,6 +384,10 @@ main { flex: 1; min-width: 0; }
 .home-distance-edit {position:absolute;z-index:5;transform:translate(-50%,-120%);padding:6px 8px;border:1px solid var(--cad-control-border);border-radius:8px;background:var(--bg-base);box-shadow:0 6px 18px var(--cad-shadow-hover);font-size:11px;color:var(--text-muted);}
 .home-notice {position:absolute;left:50%;top:112px;transform:translateX(-50%);z-index:3;padding:7px 12px;border:1px solid var(--cad-warning-border);border-radius:8px;background:var(--bg-base);color:var(--cad-warning-ink);font-size:12px;max-width:calc(100% - 150px);}
 :root {--home-trace:#c2410c;}
+.home-views {list-style:none;margin:0 0 8px;padding:0;display:flex;flex-direction:column;gap:6px;}
+.home-views li {display:grid;grid-template-columns:56px 1fr 40px;gap:6px;}
+.home-views input {min-width:0;min-height:40px;border:1px solid var(--border);border-radius:6px;background:var(--bg-base);color:var(--text-primary);padding:0 8px;font-size:12px;}
+.home-inspector .cad-fields input[type=color] {width:100%;padding:4px;cursor:pointer;}
 .home-trace .cad-dialog-actions {justify-content:flex-start;flex-wrap:wrap;margin:8px 0;}
 .home-trace .cad-dialog-actions button[aria-pressed=true] {background:var(--accent-soft);color:var(--accent-text);border-color:var(--accent);}
 .cad-dialog .home-trace-row {display:flex;align-items:center;gap:8px;min-height:32px;font-size:12px;}

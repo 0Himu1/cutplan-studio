@@ -1,6 +1,6 @@
 # Home import: floor plans from PDF, DXF and DWG
 
-Status: Phase 6 (missing objects) built. Better 3D is Phase 7. Branch `feature/home-import`.
+Status: Phase 7 (better 3D) built. Export of the whole home is Phase 8. Branch `feature/home-import`.
 
 **This repository is public.** Only the invented sample flat may appear here. Results for client plans are reported to the owner in chat.
 
@@ -187,6 +187,39 @@ Tested outside the app. Nothing was added to `package.json`. Each reader turns t
 - The counters of one kitchen are separate in Kitchen studio.
 - A void is a dark area on the floor. The floor under it is not cut.
 - Meeting tables and the manager desk of the block library have no model and stay plain boxes, which the report names.
+
+## Phase 7: better 3D
+
+### What was built
+
+- **Room looks** (`finishes.ts`, stored in `roomMeta`): six floors (wood, dark wood, tile, dark tile, stone, marble), four wall finishes (paint, tile, wood panel, stone), a wall colour, and a ceiling light (warm, neutral, cool or none). All fields are optional, so older homes open unchanged.
+- **Wall faces know their room.** One wall can have a different colour on each side, also where it passes several rooms. Columns do the same. The inside edges of an opening follow the room beside it.
+- **Patterns** (`home-textures.ts`) are drawn by the app at real size: 600 mm floor tiles, 300 mm wall tiles, 150 mm boards. No picture files are loaded.
+- **Ceiling** in Walk, with a switch. The 3D view from above stays open.
+- **Room lights** light only their own room. Each face carries the lamps of its room, so light does not pass through walls and no shadow is calculated for lamps. Daylight goes down when they are on.
+- **Saved views** (`views.ts`, stored in `views`, 24 at most) keep the camera of 3D or Walk. Editing the home no longer moves the camera, unless the size of the home changes.
+- **Save picture** gives a PNG at least 2560 pixels wide. It stays on the computer.
+
+### Speed
+
+Intel Iris Xe, 1440 x 900, middle value of each run, old and new code measured one after the other. "Large" is a local flat with about 1100 parts.
+
+| | Sample before | Sample after | Large before | Large after |
+| --- | --- | --- | --- | --- |
+| One 3D frame | 12.4 ms | 9.8 ms | 21.8 ms | 15.6 ms |
+| One Walk frame | 11.4 ms | 8.4 ms | 14.4 ms | 7.0 ms |
+| Open 3D | 0.33 s | 0.46 s | 0.78 s | 0.92 s |
+| Open Walk | 0.34 s | 0.40 s | 0.69 s | 0.88 s |
+
+Frames cost less because shadows are drawn again only when something moves or changes. With room lights on, a 3D frame of the large flat took 25.9 ms in one run that was not compared side by side.
+
+### Limits of Phase 7
+
+- Furniture gives no shadow under room lights.
+- A space that walls do not close is not a room, so it has no ceiling, colour or lamp.
+- A chosen colour is matched by eye to normal daylight. Light and shade still change it.
+- Lamp places are chosen by the app and cannot be moved.
+- Colours and finishes are for the picture only. They are not in a cut list or a price.
 
 ## Open questions for the owner
 

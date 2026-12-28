@@ -21,7 +21,7 @@ This increment delivers step 1. Existing single-furniture drafts are kept unchan
 - **Hosted elements.** Doors, windows and balconies are children of a wall (`parentId`). Their position is a centre `offset` along the wall. They re-clamp when the wall changes, and are removed if they no longer fit. Openings never overlap each other.
 - **Columns.** Free x/y position, rectangular or round. Walls that stop at a column are joined there when rooms are found.
 - **Beams.** Two ends, each either a free point or anchored to a column. An anchored end follows its column.
-- **Rooms.** Derived, never stored: the enclosed faces of the wall-centreline graph. The clear area is measured inside the wall faces. Names and floor finishes are stored in `roomMeta`, keyed by the room's sorted wall ids.
+- **Rooms.** Derived, never stored: the enclosed faces of the wall-centreline graph. The clear area is measured inside the wall faces. Names, floor and wall finishes, wall colours and ceiling lights are stored in `roomMeta`, keyed by the room's sorted wall ids.
 
 Every element has its own height, width and depth/thickness. All values are in millimetres. Child lists are derived from `parentId`, so they cannot drift out of sync.
 

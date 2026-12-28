@@ -3,15 +3,18 @@
  * Plan (x, y) maps to three.js (x, z); `z` here is height above the finished floor.
  */
 import { buildKitchen } from './kitchen-parts.ts';
-import { add, angleOf, balconyOutline, cross, dist, fromWallLocal, norm, perp, pointInPolygon, scale, signedArea, sub, columnOutline, toWallLocal, wallLength, wallOutline, walls } from './geometry.ts';
+import { add, angleOf, balconyOutline, cross, dist, dot, fromWallLocal, norm, perp, pointInPolygon, scale, signedArea, sub, columnOutline, toWallLocal, wallLength, wallOutline, walls } from './geometry.ts';
 import { childrenOf, isOpening, type Balcony, type Column, type Door, type HomeData, type Opening, type Vec, type Wall, type Window } from './model.ts';
 import type { Room } from './rooms.ts';
+import { roomLamps, roomNear, sideRooms } from './finishes.ts';
 import { furniturePrimitives } from './furniture-models.ts';
 
-export type MeshMaterial = 'wall' | 'wall-cap' | 'floor-wood' | 'floor-tile' | 'floor-stone' | 'slab' | 'door' | 'frame' | 'glass' | 'metal' | 'column' | 'beam' | 'parapet'
+export type MeshMaterial = 'wall' | 'wall-cap' | 'floor-wood' | 'floor-wood-dark' | 'floor-tile' | 'floor-tile-dark' | 'floor-stone' | 'floor-marble' | 'ceiling' | 'lamp' | 'slab' | 'door' | 'frame' | 'glass' | 'metal' | 'column' | 'beam' | 'parapet'
   | 'fabric' | 'cushion' | 'wood' | 'wood-dark' | 'screen' | 'mattress' | 'linen' | 'leaf' | 'pot' | 'rug'
   | 'cab-body' | 'cab-front' | 'cab-back' | 'blush' | 'sage' | 'strip';
-export type Prism = { type: 'prism'; elementId: string; polygon: Vec[]; z0: number; z1: number; material: MeshMaterial; cap?: MeshMaterial };
+/** `room` (index in the room list) gives a part its lamp light. `sides` does the same for each side of a prism, and its wall colour. */
+type InRoom = { room?: number };
+export type Prism = InRoom & { sides?: number[]; type: 'prism'; elementId: string; polygon: Vec[]; z0: number; z1: number; material: MeshMaterial; cap?: MeshMaterial };
 /**
  * How a moving part (door leaf, window sash, sliding panel) reaches its fully open pose from the closed pose it is built in.
  * swing: rotate by `angle` (plan radians, positive = towards increasing atan2 angle) about a vertical axis through `pivot`.
@@ -19,10 +22,10 @@ export type Prism = { type: 'prism'; elementId: string; polygon: Vec[]; z0: numb
  */
 export type Motion = ({ kind: 'swing'; pivot: Vec; angle: number; fold?:Vec } | { kind: 'slide'; offset: Vec }) & {start?:number;end?:number; drawer?:number};
 /** size.x runs along `angle` (radians, plan), size.y across it, size.z vertical. Boxes with `motion` are built closed. */
-export type Box = { type: 'box'; elementId: string; center: { x: number; y: number; z: number }; size: { x: number; y: number; z: number }; angle: number; material: MeshMaterial; motion?: Motion };
-export type Cylinder = { type: 'cylinder'; elementId: string; center: { x: number; y: number; z: number }; radius: number; height: number; material: MeshMaterial };
+export type Box = InRoom & { type: 'box'; elementId: string; center: { x: number; y: number; z: number }; size: { x: number; y: number; z: number }; angle: number; material: MeshMaterial; motion?: Motion };
+export type Cylinder = InRoom & { type: 'cylinder'; elementId: string; center: { x: number; y: number; z: number }; radius: number; height: number; material: MeshMaterial };
 export type Primitive = Prism | Box | Cylinder;
-export interface MeshOptions { drawer?:number; /** Cut-away height (dollhouse); walls, columns and openings above it are trimmed. */ cut?: number; /** Fully open angle for swing doors. */ doorAngleDeg?: number; /** Fully open angle for casement sashes. */ windowAngleDeg?: number }
+export interface MeshOptions { drawer?:number; /** Cut-away height (dollhouse); walls, columns and openings above it are trimmed. */ cut?: number; /** Fully open angle for swing doors. */ doorAngleDeg?: number; /** Fully open angle for casement sashes. */ windowAngleDeg?: number; /** Close the rooms with a ceiling, for views from inside. */ ceiling?: boolean; /** Tell each part which room lights it. */ lit?: boolean }
 
 /** Sutherland–Hodgman clip of a polygon to u ∈ [u0, u1] in a wall's local frame. */
 export function clipToSpan(home: HomeData, wall: Wall, polygon: Vec[], u0: number, u1: number): Vec[] {
@@ -236,5 +239,38 @@ export function meshPlan(home: HomeData, rooms: Room[], options: MeshOptions = {
       if (length >= 1) out.push(box(element.id, scale(add(element.start, element.end), 0.5), element.bottomElevation, element.bottomElevation + element.depth, length, element.width, angleOf(sub(element.end, element.start)), 'beam'));
     }
   }
-  return out;
+  return inRooms(out, home, rooms, options);
+}
+
+const LAMP = { radius: 170, height: 45 };
+
+/** The inside edges of an opening run across the wall and face no room; they follow the room on the longest side of the piece. */
+function withReveals({ polygon, sides }: { polygon: Vec[]; sides: number[] }, home: HomeData, wall: Wall) {
+  const along = norm(sub(home.nodes[wall.endNode], home.nodes[wall.startNode])), edge = (i: number) => sub(polygon[(i + 1) % polygon.length], polygon[i]);
+  const beside = sides.reduce((best, room, i) => room >= 0 && (best < 0 || Math.hypot(edge(i).x, edge(i).y) > Math.hypot(edge(best).x, edge(best).y)) ? i : best, -1);
+  return { polygon, sides: beside < 0 ? sides : sides.map((room, i) => room < 0 && Math.abs(dot(norm(edge(i)), along)) < 0.02 ? sides[beside] : room) };
+}
+
+/** Ceiling, lamps, and which room each face belongs to. A home without room colours, seen from outside, stays as it is. */
+function inRooms(parts: Primitive[], home: HomeData, rooms: Room[], { ceiling, lit }: MeshOptions): Primitive[] {
+  const painted = rooms.some(room => room.wall || room.wallFinish), faces = rooms.map(room => room.inner);
+  let out = parts;
+  // From inside, a cut top would show as a dark edge over each opening.
+  if (ceiling) out = out.map(p => { if (p.type !== 'prism' || p.cap !== 'wall-cap') return p; const { cap: _dark, ...rest } = p; void _dark; return rest; });
+  if (painted || lit) out = out.map((part): Primitive => {
+    if (part.type === 'prism' && part.material === 'wall') return { ...part, ...withReveals(sideRooms(part.polygon, faces), home, home.elements[part.elementId] as Wall) };
+    if (part.type === 'prism') { const room = rooms.findIndex(r => part.elementId === `room:${r.key}`); return room >= 0 ? { ...part, room } : part; }
+    const column = home.elements[part.elementId];
+    if (part.type === 'box' && column?.kind === 'column') {
+      return { type: 'prism', elementId: part.elementId, z0: 0, z1: part.size.z, material: 'column', ...sideRooms(columnOutline(column), faces) };
+    }
+    const room = roomNear(part.center, (part.type === 'box' ? Math.min(part.size.x, part.size.y) / 2 : part.radius) + 160, faces);
+    return room >= 0 ? { ...part, room } : part;
+  });
+  if (!ceiling) return out;
+  const height = home.level.height;
+  return [...out, ...rooms.flatMap((room, index): Primitive[] => [
+    { type: 'prism', elementId: `room:${room.key}`, polygon: room.inner, z0: height, z1: height + 20, material: 'ceiling', ...(lit ? { room: index } : {}) },
+    ...(room.light === 'off' ? [] : roomLamps(room.inner).map((at): Primitive => ({ type: 'cylinder', elementId: `room:${room.key}`, center: { ...at, z: height - LAMP.height / 2 }, radius: LAMP.radius, height: LAMP.height, material: 'lamp' }))),
+  ])];
 }

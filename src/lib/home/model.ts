@@ -3,6 +3,7 @@
  * All lengths are millimetres; plan coordinates use +x right and +y down (screen-aligned).
  * Stored only in browser localStorage until the schema is finalised (no Supabase table yet).
  */
+import { isColour, validViews } from './views.ts';
 import { validKitchen, type Kitchen } from './kitchen.ts';
 import { catalogItem, validParams } from './catalog.ts';
 import { furnitureInput, type FurnitureInput } from '../furniture/families.ts';
@@ -19,7 +20,9 @@ export type DoorType = 'swing' | 'double-swing' | 'sliding' | 'open';
 export type WindowType = 'casement' | 'sliding' | 'fixed' | 'vent';
 export type ColumnShape = 'rect' | 'round';
 export type RailingType = 'glass' | 'metal' | 'parapet';
-export type FloorFinish = 'wood' | 'tile' | 'stone';
+export type FloorFinish = 'wood' | 'wood-dark' | 'tile' | 'tile-dark' | 'stone' | 'marble';
+export type WallFinish = 'tile' | 'wood' | 'stone';
+export type RoomLight = 'warm' | 'neutral' | 'cool' | 'off';
 export type Side = 'left' | 'right';
 
 interface Base { id: string; name?: string }
@@ -52,7 +55,10 @@ export type HomeElement = Wall | Door | Window | Column | Beam | Balcony | Furni
 export type ElementKind = HomeElement['kind'];
 export type Opening = Door | Window;
 export type Hosted = Door | Window | Balcony;
-export type RoomMeta = { name: string; floor?: FloorFinish };
+/** `wall` is a colour (#rrggbb) for the wall faces in this room; without it they keep the theme colour. */
+export type RoomMeta = { name: string; floor?: FloorFinish; wall?: string; wallFinish?: WallFinish; light?: RoomLight };
+/** A saved 3D camera: `at` and `to` are [x, height, y] in mm. */
+export type SavedView = { id: string; name: string; mode: 'orbit' | 'walk'; at: [number, number, number]; to: [number, number, number] };
 
 export type RoomJoin = [string, string, number?];
 
@@ -67,6 +73,7 @@ export interface HomeData {
    * a column). [node, node, thickness of the column it follows]. Their nodes need not belong to a wall.
    */
   joins?: RoomJoin[];
+  views?: SavedView[];
 }
 export interface HomeProject extends HomeData { id: string; name: string; createdAt: string; updatedAt: string; version: number }
 export interface HomeEnvelope { schemaVersion: 1; homes: HomeProject[] }
@@ -87,7 +94,7 @@ export const WALL_LABELS: Record<WallRole, string> = { exterior: 'Exterior wall'
 export const DOOR_LABELS: Record<DoorType, string> = { swing: 'Swing door', 'double-swing': 'Double swing door', sliding: 'Sliding door', open: 'Opening without a door' };
 export const WINDOW_LABELS: Record<WindowType, string> = { casement: 'Casement window', sliding: 'Sliding window', fixed: 'Fixed window', vent: 'Vent' };
 export const RAILING_LABELS: Record<RailingType, string> = { glass: 'Glass rail', metal: 'Metal rail', parapet: 'Parapet' };
-export const FLOOR_LABELS: Record<FloorFinish, string> = { wood: 'Wood', tile: 'Tile', stone: 'Stone' };
+export const FLOOR_LABELS: Record<FloorFinish, string> = { wood: 'Wood', 'wood-dark': 'Dark wood', tile: 'Tile', 'tile-dark': 'Dark tile', stone: 'Stone', marble: 'Marble' };
 
 export const emptyHome = (): HomeData => ({ level: { ...LEVEL_DEFAULT }, nodes: {}, elements: {}, roomMeta: {} });
 export const isHosted = (element: HomeElement): element is Hosted => element.kind === 'door' || element.kind === 'window' || element.kind === 'balcony';
@@ -214,9 +221,10 @@ export function homeData(raw: unknown): HomeData | null {
   const roomMeta: Record<string, RoomMeta> = {};
   for (const [key, value] of Object.entries(raw.roomMeta)) {
     if (key.length > 4000 || !isRecord(value) || typeof value.name !== 'string' || !value.name.trim() || value.name.length > 80) return null;
-    const floor = value.floor === undefined ? undefined : oneOf(value.floor, ['wood', 'tile', 'stone'] as const);
-    if (floor === null) return null;
-    roomMeta[key] = floor ? { name: value.name, floor } : { name: value.name };
+    const floor = value.floor === undefined ? undefined : oneOf(value.floor, Object.keys(FLOOR_LABELS) as FloorFinish[]);
+    const wallFinish = value.wallFinish === undefined ? undefined : oneOf(value.wallFinish, ['tile', 'wood', 'stone'] as const), light = value.light === undefined ? undefined : oneOf(value.light, ['warm', 'neutral', 'cool', 'off'] as const);
+    if (floor === null || wallFinish === null || light === null || value.wall !== undefined && !isColour(value.wall)) return null;
+    roomMeta[key] = { name: value.name, ...(floor ? { floor } : {}), ...(value.wall !== undefined ? { wall: value.wall as string } : {}), ...(wallFinish ? { wallFinish } : {}), ...(light ? { light } : {}) };
   }
   let joins: RoomJoin[] | undefined;
   if (raw.joins !== undefined) {
@@ -226,7 +234,9 @@ export function homeData(raw: unknown): HomeData | null {
   }
   const kitchens=raw.kitchens;
   if(kitchens!==undefined&&(!Array.isArray(kitchens)||kitchens.length>12||!kitchens.every(validKitchen)||new Set(kitchens.map(k=>k.id)).size!==kitchens.length))return null;
-  return { level: { height, slabThickness }, nodes, elements, roomMeta, ...(joins?.length?{joins}:{}), ...(kitchens?{kitchens}:{}) };
+  if (raw.views !== undefined && !validViews(raw.views)) return null;
+  const views = raw.views?.map(({ id, name, mode, at, to }): SavedView => ({ id, name, mode, at, to }));
+  return { level: { height, slabThickness }, nodes, elements, roomMeta, ...(joins?.length?{joins}:{}), ...(kitchens?{kitchens}:{}), ...(views?.length ? { views } : {}) };
 }
 
 function homeProject(raw: unknown): HomeProject | null {

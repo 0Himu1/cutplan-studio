@@ -1,32 +1,41 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type RefObject } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { useTheme } from 'next-themes';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp } from 'lucide-react';
 import { homeBounds } from '@/lib/home/geometry';
 import { meshPlan } from '@/lib/home/mesh-plan';
-import type { HomeData, Vec } from '@/lib/home/model';
+import type { HomeData, SavedView, Vec } from '@/lib/home/model';
 import type { Room } from '@/lib/home/rooms';
 import { BODY_RADIUS, EYE_HEIGHT, obstacles, resolveMove } from '@/lib/home/walk';
 import { buildHomeGroup, disposeObject, HOME_PALETTES, type Mover } from './home-scene';
 import { advancePresentation } from '@/lib/furniture/presentation';
 import { applyStudioLighting } from '@/components/three/studio-lighting';
 import type { ViewCommand } from './home-plan';
+import { plainTexture } from './home-textures';
 
 const CUT_HEIGHT = 1200;
 const WALK_SPEED = 1400; // mm/s
+const PICTURE_WIDTH = 2560;
+
+type Spot = Pick<SavedView, 'mode' | 'at' | 'to'>;
+/** What the editor can ask of the open 3D view. */
+export type ViewportHandle = { camera: () => Spot; picture: () => Promise<Blob | null> };
 
 type Props = {
   inspection?: {bay:string;progress:number;drawer:number};
   home: HomeData; rooms: Room[]; mode: 'orbit' | 'walk'; cutaway: boolean; bright: boolean; openAll: boolean;
   selectedId: string | null; walkStart: Vec | null; viewCommand: ViewCommand;
   onSelect: (id: string | null) => void; onUnavailable: () => void;
+  ceiling?: boolean; lights?: boolean; handle?: RefObject<ViewportHandle | null>;
+  /** A saved camera to go to; a new serial goes there again. */
+  goTo?: { view: Spot; serial: number } | null;
 };
 
 /** 3D dollhouse (orbit) and first-person walk view of the home. */
-export function HomeViewport({ inspection, home, rooms, mode, cutaway, bright, openAll, selectedId, walkStart, viewCommand, onSelect, onUnavailable }: Props) {
+export function HomeViewport({ inspection, home, rooms, mode, cutaway, bright, openAll, selectedId, walkStart, viewCommand, onSelect, onUnavailable, ceiling = false, lights = false, handle, goTo = null }: Props) {
   const manual=useRef(inspection);
   useEffect(()=>{manual.current=inspection;},[inspection]);
   const drawer=inspection?.drawer;
@@ -38,12 +47,12 @@ export function HomeViewport({ inspection, home, rooms, mode, cutaway, bright, o
     renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; controls: OrbitControls;
     sun: THREE.DirectionalLight; hemi: THREE.HemisphereLight; ground: THREE.Mesh; content: THREE.Group | null;
     keys: Set<string>; look: { yaw: number; pitch: number }; mode: 'orbit' | 'walk'; solids: ReturnType<typeof obstacles>;
-    movers: Mover[]; progress: Map<string, number>; overrides: Map<string, boolean>; openAll: boolean;
+    movers: Mover[]; progress: Map<string, number>; overrides: Map<string, boolean>; openAll: boolean; framed: string; shown: number;
   } | null>(null);
   const onSelectRef = useRef(onSelect), onUnavailableRef = useRef(onUnavailable);
   useEffect(() => { onSelectRef.current = onSelect; onUnavailableRef.current = onUnavailable; }, [onSelect, onUnavailable]);
 
-  const primitives = useMemo(() => meshPlan(home, rooms, { drawer, cut: mode === 'orbit' && cutaway ? CUT_HEIGHT : undefined }), [home, rooms, mode, cutaway,drawer]);
+  const primitives = useMemo(() => meshPlan(home, rooms, { drawer, cut: mode === 'orbit' && cutaway ? CUT_HEIGHT : undefined, ceiling: mode === 'walk' && ceiling, lit: lights }), [home, rooms, mode, cutaway, drawer, ceiling, lights]);
   const bounds = useMemo(() => homeBounds(home), [home]);
 
   // Renderer, camera, controls and the animation loop live for the component's lifetime.
@@ -56,6 +65,9 @@ export function HomeViewport({ inspection, home, rooms, mode, cutaway, bright, o
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // Shadows are drawn again only when something moves or changes, not in every frame.
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
     element.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
     const disposeLighting = applyStudioLighting(renderer, scene, 0.5);
@@ -71,11 +83,11 @@ export function HomeViewport({ inspection, home, rooms, mode, cutaway, bright, o
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.bias = -0.0005;
     scene.add(hemi, sun, sun.target, new THREE.AmbientLight(0xffffff, 0.25));
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 1 }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 1, map: plainTexture(), blending: THREE.NoBlending }));
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     scene.add(ground);
-    const state = { renderer, scene, camera, controls, sun, hemi, ground, content: null as THREE.Group | null, keys: new Set<string>(), look: { yaw: 0, pitch: 0 }, mode: 'orbit' as 'orbit' | 'walk', solids: [] as ReturnType<typeof obstacles>, movers: [] as Mover[], progress: new Map<string, number>(), overrides: new Map<string, boolean>(), openAll: false };
+    const state = { renderer, scene, camera, controls, sun, hemi, ground, content: null as THREE.Group | null, keys: new Set<string>(), look: { yaw: 0, pitch: 0 }, mode: 'orbit' as 'orbit' | 'walk', solids: [] as ReturnType<typeof obstacles>, movers: [] as Mover[], progress: new Map<string, number>(), overrides: new Map<string, boolean>(), openAll: false, framed: '', shown: -1 };
     runtime.current = state;
 
     const resize = () => {
@@ -83,6 +95,8 @@ export function HomeViewport({ inspection, home, rooms, mode, cutaway, bright, o
       renderer.setSize(Math.max(1, width), Math.max(1, height), false);
       camera.aspect = Math.max(1, width) / Math.max(1, height);
       camera.updateProjectionMatrix();
+      // A new size clears the canvas, so draw at once instead of showing an empty frame.
+      renderer.render(scene, camera);
     };
     const observer = new ResizeObserver(resize);
     observer.observe(element);
@@ -159,6 +173,7 @@ export function HomeViewport({ inspection, home, rooms, mode, cutaway, bright, o
       for (const id of new Set(state.movers.map(mover => mover.elementId))) {
         const target = (state.overrides.get(id) ?? state.openAll) ? 1 : 0, current = state.progress.get(id) ?? target;
         const next = manual.current&&id.startsWith('kitchen:')?(manual.current.bay===id?manual.current.progress:0):advancePresentation(current, target, dt * 0.6, reducedMotion.matches);
+        if (next !== state.progress.get(id)) renderer.shadowMap.needsUpdate = true;
         state.progress.set(id, next);
         if (next > 0.5) open++;
       }
@@ -191,7 +206,7 @@ export function HomeViewport({ inspection, home, rooms, mode, cutaway, bright, o
     const state = runtime.current;
     if (!state) return;
     if (state.content) { state.scene.remove(state.content); disposeObject(state.content); }
-    const built = buildHomeGroup(primitives, palette, selectedId);
+    const built = buildHomeGroup(primitives, palette, selectedId, rooms, lights ? home.level.height : null);
     state.content = built.group;
     state.movers = built.movers;
     // Keep progress for existing openings so rebuilds do not restart animations; pose immediately.
@@ -199,8 +214,10 @@ export function HomeViewport({ inspection, home, rooms, mode, cutaway, bright, o
     state.scene.add(state.content);
     state.scene.background = new THREE.Color(palette.background);
     (state.ground.material as THREE.MeshStandardMaterial).color.set(palette.ground);
-    state.hemi.intensity = bright ? 1.3 : 0.8;
-    state.sun.intensity = bright ? 2.4 : 1.4;
+    // Lamps are seen best when the daylight is lower.
+    const day = lights ? 0.45 : 1;
+    state.hemi.intensity = (bright ? 1.3 : 0.8) * day;
+    state.sun.intensity = (bright ? 2.4 : 1.4) * day;
     state.solids = obstacles(home);
     const span = bounds ? Math.max(bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y, 6000) : 12_000;
     const cx = bounds ? (bounds.min.x + bounds.max.x) / 2 : 5000, cz = bounds ? (bounds.min.y + bounds.max.y) / 2 : 4000;
@@ -210,7 +227,8 @@ export function HomeViewport({ inspection, home, rooms, mode, cutaway, bright, o
     state.sun.target.position.set(cx, 0, cz);
     Object.assign(state.sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span, near: 100, far: span * 5 });
     state.sun.shadow.camera.updateProjectionMatrix();
-  }, [primitives, palette, selectedId, home, bounds, bright]);
+    state.renderer.shadowMap.needsUpdate = true;
+  }, [primitives, palette, selectedId, home, rooms, bounds, bright, lights]);
 
   // The rail toggle opens or closes everything and clears per-opening choices.
   useEffect(() => {
@@ -225,7 +243,11 @@ export function HomeViewport({ inspection, home, rooms, mode, cutaway, bright, o
   useEffect(() => {
     const state = runtime.current;
     if (!state) return;
-    const command = lastCommand.current !== viewCommand.serial ? viewCommand.kind : 'fit';
+    // A new colour or a saved view must not move the camera; only a new size, view mode or command does.
+    const framed = JSON.stringify([mode, viewCommand.serial, walkStart, bounds, goTo?.serial]);
+    if (state.framed === framed && !manual.current) return;
+    const command = lastCommand.current !== viewCommand.serial ? viewCommand.kind : 'fit', saved = goTo && state.shown !== goTo.serial && goTo.view.mode === mode ? goTo : null;
+    state.framed = framed;
     lastCommand.current = viewCommand.serial;
     state.mode = mode;
     state.keys.clear();
@@ -236,13 +258,25 @@ export function HomeViewport({ inspection, home, rooms, mode, cutaway, bright, o
       const start = walkStart ?? { x: center.x, y: center.z };
       state.camera.position.set(start.x, EYE_HEIGHT, start.y);
       state.look = { yaw: Math.PI / 4, pitch: -0.05 };
+      if (saved) {
+        const [x, height, z] = saved.view.at, [tx, th, tz] = saved.view.to;
+        state.camera.position.set(x, height, z);
+        state.look = { yaw: Math.atan2(x - tx, z - tz), pitch: Math.max(-1.2, Math.min(1.2, Math.atan2(th - height, Math.hypot(tx - x, tz - z)))) };
+        state.shown = saved.serial;
+      }
       state.camera.fov = 70;
       state.camera.updateProjectionMatrix();
       return;
     }
     state.camera.fov = 40;
     state.camera.updateProjectionMatrix();
-    if (command === 'fit') {
+    if (saved) {
+      // Stop any glide left from the last drag, so that the camera lands exactly on the saved place.
+      state.controls.enableDamping = false; state.controls.update(); state.controls.enableDamping = true;
+      state.camera.position.set(...saved.view.at);
+      state.controls.target.set(...saved.view.to);
+      state.shown = saved.serial;
+    } else if (command === 'fit') {
       const kitchen = manual.current && home.kitchens?.at(-1);
       if (kitchen && bounds) {
         // Look into the aisle. Fit all eight corners to the perspective frustum,
@@ -270,7 +304,24 @@ export function HomeViewport({ inspection, home, rooms, mode, cutaway, bright, o
       state.camera.position.copy(state.controls.target).add(offset);
     }
     state.controls.update();
-  }, [mode, viewCommand, walkStart, bounds, home]);
+  }, [mode, viewCommand, walkStart, bounds, home, goTo]);
+
+  useImperativeHandle(handle, () => ({
+      camera: () => {
+        const { camera, controls, mode: now } = runtime.current!, ahead = camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(1000).add(camera.position);
+        const spot = (v: THREE.Vector3) => v.toArray().map(n => Math.round(n * 10) / 10) as [number, number, number];
+        return { mode: now, at: spot(camera.position), to: spot(now === 'walk' ? ahead : controls.target) };
+      },
+      picture: () => new Promise(done => {
+        const { renderer, scene, camera } = runtime.current!, size = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio();
+        const limit = renderer.capabilities.maxTextureSize / Math.max(size.x, size.y);
+        renderer.setPixelRatio(Math.min(limit, Math.max(ratio, PICTURE_WIDTH / size.x))); renderer.setSize(size.x, size.y, false);
+        renderer.render(scene, camera);
+        // The canvas is copied now, before the next frame clears it.
+        renderer.domElement.toBlob(done, 'image/png');
+        renderer.setPixelRatio(ratio); renderer.setSize(size.x, size.y, false); renderer.render(scene, camera);
+      }),
+  }), []);
 
   const press = (key: string, on: boolean) => { const keys = runtime.current?.keys; if (keys) { if (on) keys.add(key); else keys.delete(key); } };
   const pad = (key: string, label: string, Icon: typeof ArrowUp) => <button type="button" aria-label={label} onPointerDown={() => press(key, true)} onPointerUp={() => press(key, false)} onPointerLeave={() => press(key, false)} onPointerCancel={() => press(key, false)}><Icon size={18} aria-hidden="true" /></button>;

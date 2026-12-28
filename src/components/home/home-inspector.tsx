@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MeasurementInput } from '@/components/measurement/measurement-input';
 import { add, dist, moveNode, scale, updateElement, wallDir, wallLength } from '@/lib/home/geometry';
-import { DOOR_LABELS, FLOOR_LABELS, RAILING_LABELS, WALL_LABELS, WINDOW_LABELS, elementLabel, homeData, type FloorFinish, type HomeData, type HomeElement, type Wall } from '@/lib/home/model';
+import { DOOR_LABELS, FLOOR_LABELS, RAILING_LABELS, WALL_LABELS, WINDOW_LABELS, elementLabel, homeData, type RoomMeta, type HomeData, type HomeElement, type Wall } from '@/lib/home/model';
 import type { Room } from '@/lib/home/rooms';
+import { LIGHT_LABELS, WALL_FINISH_COLOURS, WALL_FINISH_LABELS } from '@/lib/home/finishes';
 import { UNIT_SHORT, formatArea, formatMeasurement, lengthText, measurementNumber, parseLength, type MeasurementUnit } from '@/lib/measurement';
 import { UnitSelect } from '@/components/measurement/unit-provider';
 import { FurnitureInspector } from './home-furniture-inspector';
@@ -36,6 +37,13 @@ function Choice<T extends string>({ label, value, options, onChange }: { label: 
   return <label>{label}<select value={value} onChange={event => onChange(event.target.value as T)}>{(Object.keys(options) as T[]).map(key => <option key={key} value={key}>{options[key]}</option>)}</select></label>;
 }
 
+/** The browser reports every colour while the picker moves; only the last one becomes an edit. */
+function WallColour({ value, onCommit }: { value: string; onCommit: (colour: string) => void }) {
+  const [draft, setDraft] = useState(value), timer = useRef(0);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  return <label>Wall colour<input type="color" value={draft} onChange={event => { const next = event.target.value; setDraft(next); window.clearTimeout(timer.current); timer.current = window.setTimeout(() => onCommit(next), 300); }} /></label>;
+}
+
 const SIDES = { left: 'Left side', right: 'Right side' } as const;
 const HINGES = { left: 'Left', right: 'Right' } as const;
 const SHAPES = { rect: 'Rectangular', round: 'Round' } as const;
@@ -43,7 +51,7 @@ const SHAPES = { rect: 'Rectangular', round: 'Round' } as const;
 export function HomeInspector({ home, rooms, selection, unit, onCommit, onRename }: {
   home: HomeData; rooms: Room[]; selection: Selection; unit: MeasurementUnit;
   onCommit: (next: HomeData) => void;
-  onRename: (key: string, patch: { name?: string; floor?: FloorFinish }) => void;
+  onRename: (key: string, patch: Partial<RoomMeta>) => void;
 }) {
   const [error, setError] = useState('');
   const fmt = (mm: number) => formatMeasurement(Math.round(mm), unit);
@@ -71,6 +79,10 @@ export function HomeInspector({ home, rooms, selection, unit, onCommit, onRename
       <fieldset className="cad-fields">
         <label>Room name<input key={room.key} defaultValue={room.name} maxLength={80} onBlur={event => { const name = event.target.value.trim(); if (name && name !== room.name) onRename(room.key, { name }); }} onKeyDown={event => { if (event.key === 'Enter') (event.target as HTMLInputElement).blur(); }} /></label>
         <Choice label="Floor finish" value={room.floor} options={FLOOR_LABELS} onChange={floor => onRename(room.key, { floor })} />
+        <Choice label="Wall finish" value={room.wallFinish ?? 'paint'} options={WALL_FINISH_LABELS} onChange={finish => onRename(room.key, { wallFinish: finish === 'paint' ? undefined : finish })} />
+        <WallColour key={`${room.key}:${room.wall}:${room.wallFinish}`} value={room.wall ?? (room.wallFinish ? WALL_FINISH_COLOURS[room.wallFinish] : '#f7f5f1')} onCommit={wall => onRename(room.key, { wall })} />
+        <Choice label="Ceiling light" value={room.light ?? 'neutral'} options={LIGHT_LABELS} onChange={light => onRename(room.key, { light })} />
+        {room.wall && <button type="button" onClick={() => onRename(room.key, { wall: undefined })}>Use the usual wall colour</button>}
         <p className="cad-readonly">Area {formatArea(room.areaM2, unit)} · bounded by {room.wallIds.length} walls</p>
       </fieldset>
     </> : <p className="cad-help">This room changed shape. Select it again.</p>;

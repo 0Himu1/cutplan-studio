@@ -1,12 +1,15 @@
 /** Room detection: enclosed faces of the wall-centreline graph. Pure. */
 import { add, angleOf, centroid, cross, dist, lineIntersect, norm, perp, pointInPolygon, scale, signedArea, sub, walls } from './geometry.ts';
 import { addJoins, joinAtColumns, type RoomEdge } from './column-joins.ts';
-import type { FloorFinish, HomeData, Vec } from './model.ts';
+import type { FloorFinish, HomeData, RoomLight, RoomMeta, Vec } from './model.ts';
 
 export interface Room {
   key: string;
   name: string;
   floor: FloorFinish;
+  wall?: RoomMeta['wall'];
+  wallFinish?: RoomMeta['wallFinish'];
+  light?: RoomLight;
   /** Centreline face (counter-clockwise in plan coordinates). */
   face: Vec[];
   /** Clear floor polygon inside the wall faces. */
@@ -85,7 +88,7 @@ export function detectRooms(home: HomeData): Room[] {
   return rooms.map((room, index) => {
     const meta = home.roomMeta[room.key];
     const name = meta?.name ?? `Room ${index + 1}`;
-    return { ...room, name, floor: meta?.floor ?? defaultFloor(name) };
+    return { ...room, name, floor: meta?.floor ?? defaultFloor(name), ...(meta?.wall ? { wall: meta.wall } : {}), ...(meta?.wallFinish ? { wallFinish: meta.wallFinish } : {}), ...(meta?.light ? { light: meta.light } : {}) };
   });
 }
 
