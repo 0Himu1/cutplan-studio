@@ -1,6 +1,6 @@
 # Task record
 
-One place for any AI agent or developer to see what is pending, what was done and why. Last updated: **27 December 2026**.
+One place for any AI agent or developer to see what is pending, what was done and why. Last updated: **28 December 2026**.
 
 ## How to use this file
 
@@ -28,7 +28,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | Local environment | `.env.local` on the main development machine holds placeholder Supabase values, so sign-in, cloud projects and the catalog cannot work there. Guest drafts do. |
 | Next.js | 16.4.2, which has published security advisories. See T-03. |
 | Unit tests | 409 of 409 pass on `feature/home-import` (28 December 2026) |
-| Browser tests | 120 of 155 passed in the last full run on `feature/home-import` (28 December 2026). 27 failures are listed under T-05. The other 8 were timing failures in cabinet screens; see T-13, Phase 7. |
+| Browser tests | 120 of 155 passed in the last full run on `feature/home-import` (28 December 2026). 27 failures are listed under T-05. The other 8 were unsteady tests, repaired since; see [Steady browser tests](#steady-browser-tests-28-december-2026). No full run since the repair. |
 | Launch and manufacturing | Not approved. See the [current handoff](delivery/HANDOFF.md). |
 
 ## Pending tasks
@@ -51,6 +51,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | T-12 | Continue the reference study's remaining work | Later | open | – |
 | T-13 | Import floor plans from PDF, DXF and DWG | High | in progress | Owner's OK after each phase |
 | T-14 | Keep the owner's local folders out of `npm run lint` | Low | open | – |
+| T-15 | Select a part in 3D when it was picked in 2D or the cut list | Medium | open | – |
 
 ### T-01 Restore the hosted Supabase project
 
@@ -98,7 +99,7 @@ The first 26 failed before the click editor. The last one was found on 27 Decemb
 | Expects the old project form: a type picker, or `Create draft` before a type is chosen (8) | `guest-drafts`: the four "can be selected" tests, invalid names, write failure, future schema, populated projects |
 | Expects old page content: a `New project` link (1) | `foundation`: workspace routes |
 | **Cause not investigated. Could be a real fault** (5) | `design-stock` (2, no stock fit warning found), `cabinet-review` (2, expected part size and alert missing), `materials-workspace` `materials-workspace` (1, `Construction thicknesses` not visible) |
-| **Cause not investigated. Fails every time** (1) | `canvas-workspace`: Escape does not return keyboard focus to `Advanced` (failed in the full run and in 3 of 3 reruns) |
+| Focus is lost in the development server. Cause found, not repaired (1) | `canvas-workspace`: Escape does not return keyboard focus to `Advanced`. React's development check starts `EditorDialog`'s effect twice. The first cleanup sends focus to `Advanced` while it is still disabled, and the second start then remembers the dialog's own Close button as the place to return to. A production build does not start effects twice, so it is probably not affected; that was not checked. |
 
 - **Steps:** investigate the last group first. Then update the others to the current screens, reusing `tests/e2e/cabinet-form.ts`.
 - `tests/google-contract/cabinet-editor.spec.ts` uses the same removed button.
@@ -142,7 +143,7 @@ The first 26 failed before the click editor. The last one was found on 27 Decemb
 - **Phase 1, 27 December 2026:** unit tests 336 of 336; types, lint and build pass; browser tests 111 of 138, with the same 27 failures as the baseline.
 - **Phase 2, 27 December 2026:** the sample imports with every element found and a largest error of 0.00 mm. Unit tests 358 of 358; types and lint pass; the build passed on the second run. Full browser run: 109 of 142, with 6 timeouts outside the known list (`canvas-workspace` 1, `casework-families` 3, `docked-editor` 1, `door-finishes` 1). All 6 passed when run again on their own. The import tests pass, 5 of 5; the fifth was added after the full run.
 - **Phase 3, 28 December 2026:** the sample's DXF, sheet PDF and import PDF (attachment ignored) give the same home as the exact data; largest error 2.03 mm. Unit tests 371 of 371; types and lint pass; the build passed on the second run. Full browser run: 119 of 147, with one timeout outside the known list (`door-finishes`, see the table above). All 9 import tests pass, 5 for Phase 2 and 4 for Phase 3.
-- **Phase 7, 28 December 2026:** ceiling, wall colours, finishes, room lights, saved views and Save picture. Unit tests 409 of 409; types and lint pass; the build passed on the second run. Two full browser runs were slow (23 and 25 minutes, 14 before) and had 9 and 8 failures outside the known list, a different set each time except one `inch-suta` test. The first 9 then passed 3 of 3. The 8 are in `assembly-launch`, `canvas-workspace`, `casework-families`, `docked-editor`, `door-finishes` and `inch-suta`; they pass on most runs but not all. In the same repeated test of four of these files the old code failed 1 of 54 and the new code 3 of 54, with the same mean time. `docked-editor` looks for a closing state that lasts a moment. These tests need to be made steady.
+- **Phase 7, 28 December 2026:** ceiling, wall colours, finishes, room lights, saved views and Save picture. Unit tests 409 of 409; types and lint pass; the build passed on the second run. Two full browser runs were slow (23 and 25 minutes, 14 before) and had 9 and 8 failures outside the known list, a different set each time except one `inch-suta` test. The first 9 then passed 3 of 3. The 8 are in `assembly-launch`, `canvas-workspace`, `casework-families`, `docked-editor`, `door-finishes` and `inch-suta`; they pass on most runs but not all. In the same repeated test of four of these files the old code failed 1 of 54 and the new code 3 of 54, with the same mean time. `docked-editor` looks for a closing state that lasts a moment. They were made steady on the same day; see [Steady browser tests](#steady-browser-tests-28-december-2026).
 - **Phase 6, 28 December 2026:** bathroom items, stools, tables, appliances, stairs, voids and lift shafts have models. Imported counters, sinks and hobs become kitchens. Unit tests 401 of 401; types and lint pass; the build passed on the second run. Full browser run: 126 of 153, only the known failures.
 - **Phase 5, 28 December 2026:** pictures and PDFs without layers can be traced at real size. Crossing walls are cut and joined, and wall lengths can be typed. Unit tests 394 of 394; types and lint pass; the build passed on the second run. Full browser run: 124 of 152 (see the table above). All 14 import and tracing tests pass.
 - **Phase 4, 28 December 2026:** the sample's DWG gives the same home as its DXF. Unit tests 376 of 376; types and lint pass; the build passed on the second run. Full browser run: 121 of 149, with one failure outside the known list (see the table above). All 11 import tests pass.
@@ -156,6 +157,12 @@ The first 26 failed before the click editor. The last one was found on 27 Decemb
 
 - `npm run lint` fails with 22 warnings, all in the untracked `exports/` folder. `npx eslint src tests scripts --max-warnings 0` passes.
 - **Fix:** ignore the owner's local folders in the ESLint settings.
+
+### T-15 A part picked outside the 3D view is not selected in it
+
+- **Fault:** in a cabinet, open 2D, choose a part under More, **Panels and cut list**, then go back to 3D. The part is not selected and its edit strip does not open. The same happens when a part is picked before the click editor has loaded. Picked while 3D is open, it works.
+- **Cause:** `CabinetStudio` compares the picked panel with the one it saw last (`followed`), and starts with the current panel as already seen. A panel picked before it opens is never followed.
+- **Done when:** the part is selected on return to 3D, and a browser test covers it.
 
 ## Completed work
 
@@ -186,6 +193,23 @@ The first 26 failed before the click editor. The last one was found on 27 Decemb
 **Acceptance:** the reel's wardrobe is built from an empty cabinet with clicks and typed sizes, without Advanced, then saved, reloaded and downloaded as a one-page PDF. `tests/e2e/cabinet-everywhere.spec.ts` checks its 52 boards.
 
 **Not finished in this work:** the hosted migration (T-02), a real device test (T-07) and the contract suites (T-06).
+
+### Steady browser tests (28 December 2026)
+
+Nine tests in six files passed on most runs but not all. Only test code changed.
+
+| Test | Cause | Repair |
+| --- | --- | --- |
+| `docked-editor`, docking | `data-closing` lasts 260 ms and could end between two looks | Every value is recorded from before the click |
+| `casework-families`, explode | Read the progress once after the click and expected it to be unfinished | Every value is recorded; at least one must be between 0 and 1 |
+| `casework-families`, all four | A page had 5 seconds to open, and two families ran in one test | Waits for the editor itself; one test for each family |
+| `assembly-launch`, cabinet | The right-click landed on the click editor's Units list, which keeps its own menu. It passed only when the click came before the editor loaded | Right-clicks empty canvas once the editor is ready |
+| `door-finishes`, picker | Picked a door before the click editor loaded, which shows the fault in T-15. Also needed most of its 30 seconds | Waits for the editor; five shorter tests |
+| `inch-suta`, global unit; `canvas-workspace`, screen sizes | Too many steps for 30 seconds | One test for each subject or screen size |
+
+- **For new tests:** open pages with `newDraft`, `savedProject`, `plainCabinet` or `reopen` from `tests/e2e/cabinet-form.ts`. They return when the editor takes clicks. Use `record` for a state that lasts a moment and `facing` after a change of view. The time limits are unchanged.
+- **Seen or worked out:** the failures of `canvas-workspace`, `door-finishes`, `assembly-launch` and the `casework-families` toolbar test were reproduced. The others did not fail here in two runs, so their causes come from the code and from their run times.
+- **Result:** the six files ran five times with 2 workers (`--repeat-each=5`): 44 of 45 tests passed all five times, over two runs. The other one is the `Advanced` focus test listed under T-05, which failed all five times. The slowest pass took 24 of the 30 seconds (`inch-suta`, two open tabs); the rest took under 20. The 21 other files that use the same helpers ran once: 30 of 45 passed, and the 15 failures are all in the T-05 list. Types and lint pass.
 
 ## Where the click editor lives
 
@@ -233,3 +257,4 @@ The first 26 failed before the click editor. The last one was found on 27 Decemb
 | 28 December 2026 | T-13 Phase 5: trace a scan, photo or unknown PDF behind the plan; cut and join crossing walls; type a wall length. |
 | 28 December 2026 | T-13 Phase 6: models for the missing objects, counters imported as kitchens, no false overlap warnings for chairs and corner sofas. |
 | 28 December 2026 | T-13 Phase 7: ceiling, room colours and finishes, room lights, saved views, Save picture; shadows drawn only on change. |
+| 28 December 2026 | Nine unsteady browser tests made steady (see Completed work). Fault T-15 found; cause of the `Advanced` focus failure in T-05 found. No app code changed. |
