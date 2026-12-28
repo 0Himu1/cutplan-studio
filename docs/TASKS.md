@@ -53,6 +53,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | T-13 | Import floor plans from PDF, DXF and DWG | High | needs owner | Full browser run and build, then the owner's OK for a pull request and merge |
 | T-14 | Keep the owner's local folders out of `npm run lint` | Low | open | – |
 | T-15 | Select a part in 3D when it was picked in 2D or the cut list | Medium | open | – |
+| T-16 | Make buttons, fields and colours consistent | Medium | needs owner | Owner's choice of the cabinet editor's look |
 
 ### T-01 Restore the hosted Supabase project
 
@@ -167,6 +168,19 @@ The first 26 failed before the click editor. The last one was found on 27 Decemb
 - **Cause:** `CabinetStudio` compares the picked panel with the one it saw last (`followed`), and starts with the current panel as already seen. A panel picked before it opens is never followed.
 - **Done when:** the part is selected on return to 3D, and a browser test covers it.
 
+### T-16 Make buttons, fields and colours consistent
+
+Audit of 28 December 2026: 21 screens in light and dark at 1440 px, 16 at phone size, measured in Chrome. No code changed. The staff catalog was read in code only, because it needs a sign-in.
+
+- **Faults:** the drawing sheet's **Save PDF** loses its fill on hover, so its text cannot be read (`.cad-dialog button:hover` in `globals.css` wins over `.primary`). The catalog's main button uses `--accent-button-hover`, which does not exist. `--text` (`kitchen.css`) and `--surface` (`production/review.tsx`) do not exist either. On a phone, the Kitchen studio tabs are cut off (16 px box, 25 px content).
+- **Main buttons:** three colours (indigo; green in Kitchen studio; red in the drawing sheet), five heights (32, 36, 40, 44, 48 px), four weights. `DESIGN.md` says indigo, 40 px, 7 px corners, 12 px text at weight 550.
+- **Selected state:** solid indigo in Home and other furniture, black (white in dark theme) in the cabinet editor, pale indigo in Kitchen studio and Advanced.
+- **Fields:** 28, 32, 34, 40, 44 and 46 px high.
+- **Touch:** with touch on, all 31 controls of Kitchen studio are under 44 px. The view tabs of Home and other furniture are 32 px high.
+- **In code:** no shared button component. The same class text is copied between files, and there are about 20 font sizes and 15 corner sizes.
+- **Steps:** repair the faults; add shared button, field and tab styles; then move one screen at a time, with pictures before and after.
+- **Owner decides:** whether the cabinet editor keeps its own cream, black and red look (decision D28) or uses indigo like the rest.
+
 ## Completed work
 
 ### The click editor (22–23 December 2026)
@@ -264,3 +278,4 @@ Nine tests in six files passed on most runs but not all. Only test code changed.
 | 28 December 2026 | T-13 Phase 8: export of the whole home for SketchUp (`.dae`) and as `.glb`. The owner imported the sample into SketchUp. |
 | 28 December 2026 | Steadied tests merged into `feature/home-import` (`3dd9524`); unit tests, types and lint pass, browser suite left for another computer. [Project history](HISTORY.md) written from Git, the documents and all session records. |
 | 28 December 2026 | `feature/home-import` pushed with the owner's approval, for testing on another computer. |
+| 28 December 2026 | Checked the look of all main screens for consistency. Results and faults are in T-16. No code changed. |
