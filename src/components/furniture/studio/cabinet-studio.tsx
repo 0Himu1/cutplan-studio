@@ -221,7 +221,7 @@ export function CabinetStudio({input,catalog,disabled,modes,onCommit,onAdvanced,
   const reading=!even?'Mixed':slides?`${Math.round(level*100)}%`:`${Math.round(level*90)}°`,totalDoors=calculation.panels.concat(calculation.glassParts??[]).filter(p=>p.role==='door').length;
   const chip=(label:string,pressed:boolean,toggle:()=>void)=><button type="button" className={styles.chip} aria-pressed={pressed} onClick={toggle}><i aria-hidden="true"/>{label}</button>;
   const click=touch?'Tap':'Click',help=active?`${click} a space to add ${TOOLS.find(([id])=>id===active)![2]}.${touch?'':' Press Esc when you are done.'}`:several?`${click} parts of the same kind to edit them together.`
-    :disabled||exploded?'':tip==='pick'?`Start here: choose Drawer, Shelf or another part, then ${click.toLowerCase()} a space.`:tip==='size'?`${click} any red number to type an exact size.`:'';
+    :disabled||exploded?'':tip==='pick'?`Start here: choose Drawer, Shelf or another part, then ${click.toLowerCase()} a space.`:tip==='size'?`${click} any size number to type an exact size.`:'';
   const clashText=exploded||anyOpen?'Close the doors and put the cabinet together to check for overlaps.':pairs?`${pairs} overlapping panel ${pairs===1?'pair':'pairs'}, shown in red.`:'No panels overlap by more than 1 mm.';
   /** Arrow keys walk along the part tools. */
   function walk(event:ReactKeyboardEvent<HTMLDivElement>){

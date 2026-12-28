@@ -18,8 +18,8 @@ const KEYS:[string,string][]=[
 ];
 export function StudioHelp({touch,onClose}:{touch:boolean;onClose:()=>void}){
   const steps=touch
-    ?['Tap a part tool, then tap each space that needs one. Tap the tool again when you are done.','Tap a part to change its count, size or contents. View, then Select several, edits a group.','Tap any red number to type an exact size.','Drag to turn the cabinet. Pinch to zoom, and move two fingers to slide it.','Press and hold a door or drawer, or select it and tap Open, to look inside.']
-    :['Click a part tool, then click each space that needs one. Press Esc when you are done.','Click a part to change its count, size or contents. Hold Shift to choose several.','Click any red number to type an exact size.','Drag to turn the cabinet, scroll to zoom, and drag with the middle button to slide it.','Right-click a door or drawer to open just that one.'];
+    ?['Tap a part tool, then tap each space that needs one. Tap the tool again when you are done.','Tap a part to change its count, size or contents. View, then Select several, edits a group.','Tap any size number to type an exact size.','Drag to turn the cabinet. Pinch to zoom, and move two fingers to slide it.','Press and hold a door or drawer, or select it and tap Open, to look inside.']
+    :['Click a part tool, then click each space that needs one. Press Esc when you are done.','Click a part to change its count, size or contents. Hold Shift to choose several.','Click any size number to type an exact size.','Drag to turn the cabinet, scroll to zoom, and drag with the middle button to slide it.','Right-click a door or drawer to open just that one.'];
   return <EditorDialog title="How this editor works" onClose={onClose}><div className={styles.guide}>
     <ol>{steps.map(step=><li key={step}>{step}</li>)}</ol>
     <h3>Keyboard</h3><dl>{KEYS.map(([keys,use])=><div key={keys}><dt>{keys}</dt><dd>{use}</dd></div>)}</dl>

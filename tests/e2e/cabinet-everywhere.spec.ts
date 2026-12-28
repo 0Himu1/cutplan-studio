@@ -20,7 +20,7 @@ async function start(page:Page,name:string,tips=false){
 async function handheld(browser:Browser,baseURL:string|undefined,width:number,height:number){
   const context=await browser.newContext({baseURL,viewport:{width,height},hasTouch:true,isMobile:true,deviceScaleFactor:2});return {context,page:await context.newPage()};
 }
-/** A point inside a space: just beside its red number, or on it by touch, where taps pass through while placing. */
+/** A point inside a space: just beside its size number, or on it by touch, where taps pass through while placing. */
 async function inside(page:Page,index:number,touch=false){
   await expect.poll(async()=>(await gaps(page).nth(index).boundingBox())?.width??0).toBeGreaterThan(0);await page.waitForTimeout(150);
   const box=(await gaps(page).nth(index).boundingBox())!;return {x:touch?box.x+box.width/2:box.x-22,y:box.y+box.height/2};
@@ -85,9 +85,9 @@ test('a keyboard alone places, sizes, extends and deletes parts with the drawing
 test('first-use tips appear once, and the units picker follows every project',async({page})=>{
   await page.goto('/');await start(page,'First visit',true);
   await expect(page.getByText(/^Start here: choose Drawer/)).toBeVisible();await tool(page,'drawer').click();const at=await inside(page,0);await page.mouse.click(at.x,at.y);await page.keyboard.press('Escape');await page.keyboard.press('Escape');
-  await expect(page.getByText(/^Click any red number/)).toBeVisible();await button(page,'Got it').click();await expect(page.getByText(/^Click any red number/)).toHaveCount(0);
+  await expect(page.getByText(/^Click any size number/)).toBeVisible();await button(page,'Got it').click();await expect(page.getByText(/^Click any size number/)).toHaveCount(0);
   await page.reload();await expect(tool(page,'drawer')).toBeEnabled();await expect(page.getByText(/^Start here/)).toHaveCount(0);
-  await button(page,'Help').click();await expect(page.getByRole('dialog',{name:'How this editor works'})).toContainText('Click any red number');await page.keyboard.press('Escape');
+  await button(page,'Help').click();await expect(page.getByRole('dialog',{name:'How this editor works'})).toContainText('Click any size number');await page.keyboard.press('Escape');
   const before=JSON.stringify(await design(page));await page.getByLabel('Units',{exact:true}).selectOption('cm');await expect(button(page,/^Cabinet width/)).toHaveText('120 cm');await expect(page.locator('.cad-status')).toContainText('Proposed construction · cm');
   await mkdir(OUT,{recursive:true});await page.screenshot({path:`${OUT}/units.png`});
   await page.reload();await expect(page.getByLabel('Units',{exact:true})).toHaveValue('cm');expect(JSON.stringify(await design(page))).toBe(before);

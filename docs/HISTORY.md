@@ -36,19 +36,19 @@ CutPlan Studio is a web app for flat-pack furniture in Dhaka. A person designs a
 | Drawings | Live front, section and plan; A3 sheet with vector PDF | November, 23 December |
 | Home | Walls, rooms, doors, furniture; plan, elevation, 3D and walk | 18 December |
 | Kitchen | Measured kitchens inside a home, with workshop review | 21 December |
-| Plan import | PDF, DXF, DWG, and tracing of pictures | 27–28 December, **not on `main`** |
-| 3D export | `.dae` for SketchUp and `.glb`: cabinets (19 December), whole homes (28 December, **not on `main`**) | December |
+| Plan import | PDF, DXF, DWG, and tracing of pictures | 27–28 December |
+| 3D export | `.dae` for SketchUp and `.glb`: cabinets (19 December), whole homes (28 December) | December |
 | Quotes, orders, photos, CNC | Built as test or review versions. Not approved for real use | October |
 
 ## Where things stand
 
 | Item | State on 28 December 2026 |
 | --- | --- |
-| `main` and live site | `45ba742`, the merge of pull request 4 on 26 December |
-| Work in progress | Branch `feature/home-import`, all eight phases built. Pushed to GitHub on 28 December with the owner's approval. No pull request yet |
+| `main` and live site | Pull requests 5 (plan import, 3D home, export) and 6 (one look for the app), both merged on 28 December |
+| Work in progress | T-16, one look for the whole app: five of six phases done. No open branch |
 | Hosted database | Unreachable. The live material library returns 503 (last checked 26 December) |
-| Unit tests | 414 of 414 pass, also after the last merge |
-| Browser tests | Last full run: 127 of 156 passed, before the last merge. 27 failures are old and known; the 2 others were unsteady tests that have been repaired. **No full run and no production build since the merge `3dd9524`** |
+| Unit tests | 419 of 419 pass |
+| Browser tests | Last full run: 148 of 175 passed on `f8994cc`. The 27 failures are the known T-05 list. **No full run since then**, and the cabinet tests were not run after the last look change |
 | Launch and manufacturing | Not approved |
 
 ## Timeline
@@ -185,6 +185,21 @@ Session "Import floor plans". Goal: choose a plan file, check a preview, and get
 
 **28 December, session "Make unsteady cabinet browser tests reliable":** nine tests that failed now and then were repaired (`7ab6095`). Only tests and the task record changed. It also found fault T-15 and the cause of the `Advanced` focus failure. Merged into `feature/home-import` as `3dd9524` at 18:48. After the merge, unit tests, types and lint passed. The owner chose to run the browser suite later on another computer.
 
+### 9. One look for the whole app: 28 December 2026
+
+An audit found three main colours, five button heights and three kinds of "selected". The owner chose indigo everywhere, a cream cabinet drawing area, dark grey size lines, and red only for errors and deletion (T-16, decision D32).
+
+| Phase | What changed | Commit |
+| --- | --- | --- |
+| 1 | Faults repaired, such as the unreadable **Save PDF** button; shared button and field styles; contrast test | `f8994cc`, pull request 5 |
+| 2 | Project, sign-in, import, catalog, order and staff pages | `88aec5d` |
+| 3 | Kitchen studio | `8066e26` |
+| 4 | Home and the other furniture editors; menus stay on a low screen | `3fde5ef` |
+| 5 | Cabinet editor, 3D colours, A3 sheet and PDF | pull request 6 |
+| 6 | Final audit and full test run | **not started** |
+
+Pull request 5 also brought the plan import and the 3D home to the live site. The owner asked to merge Phase 5 without running its browser tests.
+
 ### Growth of the unit tests
 
 | Date | Tests | After |
@@ -197,15 +212,17 @@ Session "Import floor plans". Goal: choose a plan file, check a preview, and get
 | 21 December | 267 | Reference study |
 | 23 December | 320 | Click editor |
 | 28 December | 414 | Plan import and home export |
+| 28 December | 419 | Contrast and colour checks |
 
 ## What is left to do
 
 The task numbers point to [TASKS.md](TASKS.md), which has the steps.
 
-### First: finish the import branch
+### First: finish the shared look (T-16 Phase 6)
 
-1. Run the full browser suite and a production build on `feature/home-import`. Compare failures with the T-05 list.
-2. With the owner's approval: open a pull request, then merge. **The merge deploys the live site.** The import saves homes in the browser and needs no migration.
+1. Run the full browser suite and compare it with the T-05 list. The cabinet editor changed last and was not tested in the browser, so check it first.
+2. Repeat the audit of all screens and repair leftover sizes and colours.
+3. Renew the style fixture (T-06).
 
 ### Needs the owner
 
@@ -278,7 +295,7 @@ The full lists are in [TASKS.md](TASKS.md#rules-that-must-stay-true) and `CLAUDE
 
 ## Set up and test on another computer
 
-Use the branch `feature/home-import`. `main` does not have the import work.
+Use `main`. It has all finished work.
 
 1. Install Node.js 24 or newer, Git and Google Chrome.
 2. Clone without the 198 MB of videos:
@@ -287,7 +304,7 @@ Use the branch `feature/home-import`. `main` does not have the import work.
    git clone --filter=blob:limit=1m --no-checkout https://github.com/0Himu1/cutplan-studio.git
    cd cutplan-studio
    git sparse-checkout set --no-cone '/*' '!*.mp4'
-   git checkout feature/home-import
+   git checkout main
    ```
 
 3. Run `npm ci`.
@@ -302,7 +319,7 @@ Use the branch `feature/home-import`. `main` does not have the import work.
    npm run build
    ```
 
-6. Expect 414 unit tests to pass. The browser suite took 18 minutes on the development computer, and the 27 failures under T-05 are known. **Any other failure is new:** run that file again on its own before you call it a fault.
+6. Expect 419 unit tests to pass. The browser suite took 18 minutes on the development computer, and the 27 failures under T-05 are known. **Any other failure is new:** run that file again on its own before you call it a fault.
 7. Write the result in `docs/TASKS.md`.
 
 Browser drafts and homes stay in the browser where they were made. They do not move to another computer. A home can be moved with **Download layout** and Import.
@@ -330,3 +347,5 @@ Browser drafts and homes stay in the browser where they were made. They do not m
 | [2](https://github.com/0Himu1/cutplan-studio/pull/2) | `feature/reference-templates-kitchens` | 21 December, `1cae599` | 221 files |
 | [3](https://github.com/0Himu1/cutplan-studio/pull/3) | `feature/click-editor` | 23 December, `d74aee1` | 68 files |
 | [4](https://github.com/0Himu1/cutplan-studio/pull/4) | `docs/agent-task-record` | 26 December, `45ba742` | 5 files |
+| [5](https://github.com/0Himu1/cutplan-studio/pull/5) | `feature/ui-consistency` | 28 December, `a7de568` | Plan import, 3D home, export, T-16 Phase 1 |
+| [6](https://github.com/0Himu1/cutplan-studio/pull/6) | `feature/ui-pages` | 28 December | T-16 Phases 2 to 5 |

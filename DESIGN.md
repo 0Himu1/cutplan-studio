@@ -36,16 +36,18 @@ colors:
   studio-light-card: "#FFFDFB"
   studio-light-ink: "#24211F"
   studio-light-rule: "#D3C9C0"
-  studio-light-red: "#C9261D"
-  studio-light-selected: "#E8352C"
-  studio-light-hover: "#F4B3A8"
+  studio-light-size: "#4A4540"
+  studio-light-pick: "#4F46E5"
+  studio-light-selected: "#8F88F5"
+  studio-light-hover: "#DCD9FF"
   studio-dark-paper: "#14141F"
   studio-dark-card: "#1F1F33"
   studio-dark-ink: "#ECEAF6"
   studio-dark-rule: "#3A3A58"
-  studio-dark-red: "#FF8573"
-  studio-dark-selected: "#D2463B"
-  studio-dark-hover: "#7C4A4C"
+  studio-dark-size: "#CFCBE0"
+  studio-dark-pick: "#A5A0FF"
+  studio-dark-selected: "#6D65E8"
+  studio-dark-hover: "#4D4A86"
 typography:
   display:
     fontFamily: "Inter, sans-serif"
@@ -379,23 +381,23 @@ Use a searchable grid rather than simultaneous list and long form. Cards show a 
 
 ## Click editor (Studio) — 23 December 2026
 
-The cabinet click editor uses its own paper, ink and red (`studio-*` tokens), scoped to `cabinet-studio.module.css` and `STUDIO_PALETTES` in `studio-scene.ts`. The rest of the app keeps the indigo accent.
+The cabinet click editor uses its own warm paper and ink (`studio-*` tokens), scoped to `cabinet-studio.module.css` and `STUDIO_PALETTES` in `studio-scene.ts`. Its buttons, fields and selected states follow "Shared controls" (since 28 December 2026).
 
 - The model is a line drawing: plain faces with thin dark outlines. **Real colours** shows the chosen boards.
-- Red means measurement, the active part tool, or a selected part. Hover is a paler red. Nothing else uses it.
+- Measurements are dark grey. Indigo marks the active part tool, a selected part and a space that can take a part; hover is a paler indigo. Red means only a refused number, deletion, or panels that overlap.
 - Measurements sit on the model and are typed in place. Every edit applies at once and is one undo step.
 - A refused edit changes nothing and says why.
 - The front view offers every space and part to the keyboard.
 - Dashed lines on a hinged door start at its hinges and meet at the side that opens.
 - Opening or hiding a front is a way of looking, so it is never saved and never an undo step.
-- The drawing panel uses line weight for depth: solid ink where the view cuts a board, a thin outline for what lies beyond, dashes for swings. Bought-in pieces have a pale red tint.
-- The active section cut is red on the plan. Text and line weights stay the same size at every cabinet size, and a measurement too short for its text shows only its line.
-- The drawing sheet is always white paper with dark ink and red measurements, in both themes. Line weights are set in paper millimetres in `drawing-sheet.ts`, so screen, print and PDF match.
-- Example contents use a thinner, paler line than boards and are never red. They cannot be selected and never show a measurement.
-- A warning is a slim red line, the bay's name, the reason, then **Show** and a fix when one works. Under 1200 px the drawings stack. On an upright tablet they sit below the model, and on a phone they open over it with **Back to 3D**.
+- The drawing panel uses line weight for depth: solid ink where the view cuts a board, a thin outline for what lies beyond, dashes for swings. Bought-in pieces have a pale paper tint.
+- The active section cut is indigo on the plan. Text and line weights stay the same size at every cabinet size, and a measurement too short for its text shows only its line.
+- The drawing sheet is always white paper with dark ink and dark grey measurements, in both themes. Line weights are set in paper millimetres in `drawing-sheet.ts`, so screen, print and PDF match.
+- Example contents use a thinner, paler line than boards and are never indigo. They cannot be selected and never show a measurement.
+- A warning is a slim amber line, the bay's name, the reason, then **Show** and a fix when one works. Under 1200 px the drawings stack. On an upright tablet they sit below the model, and on a phone they open over it with **Back to 3D**.
 - Small screens keep sizes, part tools and the selected part's strip in view. The rest goes behind **Setup** and **View**. On a phone on its side, the strip sits at the left and the tools at the right.
 - The cabinet is always framed inside the space the controls leave free.
-- With a finger, every control reaches 44 px. Red numbers stay small and carry a larger touch area. While parts are being placed, a tap on a number goes to the space behind it.
+- With a finger, every control reaches 44 px. Size numbers stay small and carry a larger touch area. While parts are being placed, a tap on a number goes to the space behind it.
 - Everything works from the keyboard, with the drawings open or closed. Focus moves into the strip when a part is chosen and returns when it closes.
 - Reduced motion shows open doors and the exploded view at once.
 - Two short tips appear on first use, once per browser. **Help** explains the rest.
