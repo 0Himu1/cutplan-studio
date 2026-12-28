@@ -17,7 +17,7 @@ export default function Home(){return <LandingMotion><div className="mx-auto max
    <h1 id="landing-title" data-hero-reveal className="max-w-[10ch] text-[clamp(48px,5.7vw,80px)] font-medium leading-[1.02] tracking-[-.06em]">Your space. Your furniture.</h1>
    <p data-hero-reveal className="mt-7 max-w-[36ch] text-base leading-7 text-muted">That awkward corner. The wall between two doors. Design furniture around the space you actually have.</p>
    <div data-hero-reveal className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-2">
-    <Link href="/projects/new" className="group inline-flex min-h-12 items-center gap-5 rounded-lg bg-accent-button px-6 text-sm font-semibold text-white transition-colors hover:bg-button-hover focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-400">Try it out<ArrowUpRight size={17} aria-hidden="true" className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transform-none"/></Link>
+    <Link href="/projects/new" className="btn btn-main group gap-5 px-6">Try it out<ArrowUpRight size={17} aria-hidden="true" className="transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transform-none"/></Link>
     <Link href="#how-it-works" className="inline-flex min-h-12 items-center gap-2 text-sm text-muted transition-colors hover:text-ink">See how it works<ArrowDown size={14} aria-hidden="true"/></Link>
    </div>
    <p data-hero-reveal className="mt-5 text-xs text-muted">Free browser drafts. No account needed to start.</p>

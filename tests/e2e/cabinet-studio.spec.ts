@@ -17,7 +17,7 @@ const tool=(page:Page,name:string)=>page.getByRole('toolbar',{name:'Add parts'})
 const gaps=(page:Page)=>page.getByRole('button',{name:/^Clear height/});
 const panels=async(page:Page)=>Number(await view(page).getAttribute('data-panels'));
 const design=(page:Page)=>page.evaluate(()=>{const key=Object.keys(localStorage).find(k=>k.startsWith('cutplan.editor.local.'))!;return JSON.parse(localStorage.getItem(key)!).input;});
-/** Click the 3D model just beside a gap's red label, which always sits inside that space. */
+/** Click the 3D model just beside a gap's size label, which always sits inside that space. */
 async function clickSpace(page:Page,index:number){
   // Labels take their place on the first frame after they appear.
   await expect.poll(async()=>(await gaps(page).nth(index).boundingBox())?.x??0).toBeGreaterThan(100);

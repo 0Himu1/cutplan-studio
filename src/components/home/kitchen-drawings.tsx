@@ -51,7 +51,7 @@ export function KitchenFootprint({
                 x={offset}
                 width={b.width}
                 height={k.depth}
-                fill={active === b.id ? '#98dacc' : '#e6d5be'}
+                fill={active === b.id ? '#c9c5ff' : '#e6d5be'}
                 stroke="#746b60"
                 strokeWidth={5}
               />
@@ -133,7 +133,7 @@ export function KitchenFront({
             width={p.size.x}
             height={p.size.z}
             fill={color(p)}
-            stroke={active === p.bay ? '#067866' : '#334155'}
+            stroke={active === p.bay ? '#4f46e5' : '#334155'}
             strokeWidth={active === p.bay ? 6 : 2}
             onClick={() => select?.(p.bay)}
           >

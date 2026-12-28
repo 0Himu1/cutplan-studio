@@ -14,8 +14,8 @@ import {applianceObject,attachHardware,glassPartObject,grommetObjects,hardwareMa
 
 /** Drawing colours for the click editor. Kept beside the DESIGN.md studio tokens. */
 export const STUDIO_PALETTES={
-  light:{fill:'#ffffff',edge:'#24211f',metal:'#bdb5ac',content:'#fbf8f5',contentEdge:'#aaa096',hover:'#f4b3a8',selected:'#e8352c',accent:'#c9261d'},
-  dark:{fill:'#3a3a4e',edge:'#d5d2ea',metal:'#8f8ca8',content:'#2e2e42',contentEdge:'#85829f',hover:'#7c4a4c',selected:'#d2463b',accent:'#ff8573'},
+  light:{fill:'#ffffff',edge:'#24211f',metal:'#bdb5ac',content:'#fbf8f5',contentEdge:'#aaa096',hover:'#dcd9ff',selected:'#8f88f5',accent:'#4f46e5',size:'#4a4540',clash:'#dc2626'},
+  dark:{fill:'#3a3a4e',edge:'#d5d2ea',metal:'#8f8ca8',content:'#2e2e42',contentEdge:'#85829f',hover:'#4d4a86',selected:'#6d65e8',accent:'#a5a0ff',size:'#cfcbe0',clash:'#ff5a4f'},
 } as const;
 export type StudioTheme=keyof typeof STUDIO_PALETTES;
 export type Aim={space:Space;x:number;y:number}|null;
@@ -31,7 +31,7 @@ export type Visibility={contents:boolean;doors:boolean;back:boolean;base:boolean
 /** Below either size the controls sit along the edges and the edit strip docks at the bottom. cabinet-studio.module.css uses the same numbers. */
 export const COMPACT={width:640,height:480} as const;
 /** Pixels the controls cover, so the cabinet is framed in what is left. */
-const INSETS={tall:{top:112,right:0,bottom:166,left:0},wide:{top:58,right:58,bottom:0,left:300},roomy:{top:64,right:0,bottom:104,left:0}};
+const INSETS={tall:{top:112,right:0,bottom:166,left:0},wide:{top:58,right:58,bottom:0,left:300},roomy:{top:68,right:0,bottom:104,left:0}};
 
 const isBase=(id:string)=>/^cabinet\/plinth/.test(id);
 const flatten=(object:THREE.Object3D,visit:(mesh:THREE.Mesh)=>void)=>object.traverse(child=>{if(child instanceof THREE.Mesh)visit(child);});
@@ -92,8 +92,8 @@ export class StudioScene{
     const solid=(color:string)=>keep(new THREE.MeshLambertMaterial({color,toneMapped:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}));
     const glass=(color:string,opacity:number)=>keep(new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false}));
     this.paint={fill:solid(p.fill),hover:solid(p.hover),selected:solid(p.selected),metal:solid(p.metal),content:solid(p.content),contentEdge:keep(new THREE.LineBasicMaterial({color:p.contentEdge})),
-      edge:keep(new THREE.LineBasicMaterial({color:p.edge})),edgeOn:keep(new THREE.LineBasicMaterial({color:p.accent})),dash:keep(new THREE.LineDashedMaterial({color:p.edge,dashSize:34,gapSize:26})),dim:keep(new THREE.LineBasicMaterial({color:p.accent,depthTest:false,transparent:true})),
-      ghost:glass(p.accent,.38),space:glass(p.hover,.32),bad:glass(p.edge,.14),xray:keep(new THREE.MeshBasicMaterial({color:p.fill,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide})),clash:keep(new THREE.MeshBasicMaterial({color:p.selected,transparent:true,opacity:.62,depthTest:false,depthWrite:false}))};
+      edge:keep(new THREE.LineBasicMaterial({color:p.edge})),edgeOn:keep(new THREE.LineBasicMaterial({color:p.accent})),dash:keep(new THREE.LineDashedMaterial({color:p.edge,dashSize:34,gapSize:26})),dim:keep(new THREE.LineBasicMaterial({color:p.size,depthTest:false,transparent:true})),
+      ghost:glass(p.accent,.38),space:glass(p.hover,.32),bad:glass(p.edge,.14),xray:keep(new THREE.MeshBasicMaterial({color:p.fill,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide})),clash:keep(new THREE.MeshBasicMaterial({color:p.clash,transparent:true,opacity:.62,depthTest:false,depthWrite:false}))};
   }
   private outline(mesh:THREE.Mesh,angle=20){const edges=new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry,angle),this.paint.edge);edges.raycast=()=>{};mesh.add(edges);return edges;}
 

@@ -1,88 +1,92 @@
-/* Click editor. Paper, ink and one red; tokens are recorded in DESIGN.md under "Studio". */
+/* Click editor on warm paper. --size draws measurements, --pick marks what is selected or can be placed, and red is
+   left to errors and deletion. Tokens are recorded in DESIGN.md under "Click editor"; STUDIO_PALETTES has the 3D ones. */
 .studio {
-  --paper:#f5f0ec; --card:#fffdfb; --ink:#24211f; --soft:#6a625b; --rule:#d3c9c0; --red:#c9261d; --red-soft:#fbe1dc; --fill:#ffffff; --hover:#f4b3a8; --on:#e8352c;
+  --paper:#f5f0ec; --card:#fffdfb; --ink:#24211f; --soft:#6a625b; --rule:#d3c9c0; --size:#4a4540; --pick:#4f46e5; --fill:#ffffff; --hover:#dcd9ff; --on:#8f88f5;
   position:absolute; inset:0; display:grid; grid-template-columns:minmax(0,1fr); background:var(--paper); color:var(--ink); font-size:13px;
 }
 .studio[data-drawings] {grid-template-columns:minmax(0,1fr) clamp(290px,calc(40vw - 150px),640px);}
-:global(.dark) .studio {--paper:#14141f; --card:#1f1f33; --ink:#eceaf6; --soft:#a9a6c0; --rule:#3a3a58; --red:#ff8573; --red-soft:#4a2a30; --fill:#3a3a4e; --hover:#7c4a4c; --on:#d2463b;}
+:global(.dark) .studio {--paper:#14141f; --card:#1f1f33; --ink:#eceaf6; --soft:#a9a6c0; --rule:#3a3a58; --size:#cfcbe0; --pick:#a5a0ff; --fill:#3a3a4e; --hover:#4d4a86; --on:#6d65e8;}
 .model {position:relative; min-width:0; min-height:0; overflow:clip; container:model/size;}
 .canvas,.overlay {position:absolute; inset:0;}
 .canvas canvas {display:block; width:100%; height:100%; touch-action:none;}
 .overlay {pointer-events:none; overflow:hidden;}
 .overlay>* {position:absolute; left:0; top:0; pointer-events:auto; will-change:transform;}
 
-.studio button {min-height:36px; padding:0 10px; border:1px solid var(--rule); border-radius:7px; background:var(--card); color:var(--ink); font-size:12px; font-weight:500; white-space:nowrap;}
+.studio button {min-height:var(--control-height-small); padding:0 10px; border:1px solid var(--rule); border-radius:var(--radius-control); background:var(--card); color:var(--ink); font-size:12px; font-weight:550; white-space:nowrap;}
 .studio button:hover:not(:disabled):where(:not([aria-pressed=true])) {border-color:var(--ink); background:var(--card);}
-.studio button[aria-pressed=true] {background:var(--ink); border-color:var(--ink); color:var(--paper);}
+.studio button[aria-pressed=true] {background:var(--selected-fill); border-color:var(--selected-border); color:var(--selected-text);}
 
-.dimension button {min-height:26px; min-width:34px; padding:0 6px; border-color:transparent; border-radius:5px; background:var(--paper); color:var(--red); font-size:12.5px; font-weight:600; font-variant-numeric:tabular-nums;}
-.dimension button:hover:not(:disabled) {border-color:var(--red); background:var(--card);}
+.dimension button {min-height:26px; min-width:34px; padding:0 6px; border-color:transparent; border-radius:5px; background:var(--paper); color:var(--size); font-size:12px; font-weight:600; font-variant-numeric:tabular-nums;}
+.dimension button:hover:not(:disabled) {border-color:var(--pick); background:var(--card);}
 .dimension button:disabled {opacity:1;}
-.dimension .field {border-color:var(--red); color:var(--red); box-shadow:0 2px 10px #0002;}
+.dimension .field {border-color:var(--pick); color:var(--ink); box-shadow:0 2px 10px #0002;}
 
-.field {display:inline-flex; align-items:center; gap:5px; min-height:36px; padding:0 9px; border:1px solid var(--rule); border-radius:7px; background:var(--card); color:var(--ink); font-size:12px; white-space:nowrap;}
-.field:focus-within {border-color:var(--red);}
+.field {display:inline-flex; align-items:center; gap:5px; min-height:var(--control-height-small); padding:0 9px; border:1px solid var(--field-border); border-radius:var(--radius-control); background:var(--card); color:var(--ink); font-size:12px; white-space:nowrap;}
+.field:focus-within {border-color:var(--pick); box-shadow:0 0 0 1px var(--pick);}
 .field>span:first-child:not(.unit) {color:var(--soft); font-weight:600;}
 .field input {min-width:0; border:0; padding:0; background:transparent; color:inherit; font:600 13px/1 inherit; font-variant-numeric:tabular-nums; text-align:right;}
 .studio .field input:focus-visible {outline:none;}
-.field input[aria-invalid] {color:var(--red); text-decoration:underline wavy;}
+.field input[aria-invalid] {color:var(--danger-text); text-decoration:underline wavy;}
 .unit {color:var(--soft); font-size:11px;}
 .stepper {display:inline-flex; align-items:center;}
 .stepper output {min-width:26px; text-align:center; font-weight:650; font-variant-numeric:tabular-nums;}
-.studio .stepper button {width:36px; padding:0;}
+.studio .stepper button {width:var(--control-height-small); padding:0;}
 
 .bar {position:absolute; inset:16px 16px auto; display:flex; align-items:flex-start; justify-content:space-between; gap:12px; pointer-events:none;}
 .bar>*,.lead>* {pointer-events:auto;}
 .lead {display:flex; flex-wrap:wrap; gap:8px; min-width:0; pointer-events:none;}
 .size {display:flex; flex-wrap:wrap; gap:6px;}
-.bar :global(.cad-mode) {position:static; transform:none; gap:0; padding:0; border:1px solid var(--rule); border-radius:7px; background:var(--card); overflow:hidden;}
-.studio .bar :global(.cad-mode) button {min-height:34px; padding:0 12px; border:0; border-radius:0;}
+/* The first row is the main one, at full height. */
+.studio .bar :is(.size .field,.lead>button,.compact) {min-height:var(--control-height);}
+.bar :global(.cad-mode) {position:static; transform:none; gap:0; padding:0; border:1px solid var(--rule); border-radius:var(--radius-control); background:var(--card); overflow:hidden;}
+.studio .bar :global(.cad-mode) button {min-height:calc(var(--control-height) - 2px); padding:0 12px; border:0; border-radius:0;}
+.studio .bar :global(.cad-mode) button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--selected-border); border-radius:calc(var(--radius-control) - 1px);}
 .more {flex-basis:100%; display:flex; flex-direction:column; align-items:flex-start; gap:6px;}
 .studio .more {pointer-events:none;}.more button,.units {pointer-events:auto;}
-.units {min-height:36px; padding:0 8px; border:1px solid var(--rule); border-radius:7px; background:var(--card); color:var(--ink); font-size:12px; font-weight:500;}
+.units {min-height:var(--control-height-small); padding:0 8px; border:1px solid var(--field-border); border-radius:var(--radius-control); background:var(--card); color:var(--ink); font-size:12px; font-weight:550;}
 .tools {display:flex; flex:none; gap:6px;}
 .studio .tools button {width:62px; min-height:56px; padding:5px 2px; flex-direction:column; gap:3px; font-size:11px;}
-.studio .tools button[aria-pressed=true] {background:var(--red); border-color:var(--red); color:var(--card);}
-:global(.dark) .studio .tools button[aria-pressed=true] {color:#241012;}
 
 .foot {position:absolute; inset:auto 16px 16px; display:grid; gap:10px; pointer-events:none;}
 .viewing {display:flex; flex-wrap:wrap; align-items:flex-end; gap:6px 12px;}
 .chips,.views {display:flex; flex-wrap:wrap; gap:6px; pointer-events:auto;}
-.chips {flex:1 1 380px;}
+.chips {flex:1 1 380px; column-gap:5px;}
+.studio .chips button {padding:0 8px;}
+.studio .chips .expand {padding:0;}
 .views {margin-left:auto;}
 .choices {display:flex; gap:4px;}
-.studio .choices button {width:36px; padding:0; justify-content:center;}
+.studio .choices button {width:var(--control-height-small); padding:0; justify-content:center;}
 .studio .toggle {display:flex; position:relative;}
-.toggle .chip {border-radius:7px 0 0 7px;}
-.studio .toggle .expand {width:30px; padding:0; margin-left:-1px; border-radius:0 7px 7px 0;}
-.popover {position:absolute; left:0; bottom:calc(100% + 8px); display:grid; gap:10px; width:290px; padding:12px; border:1px solid var(--rule); border-radius:10px; background:var(--card); box-shadow:0 8px 28px #0000002b;}
+.toggle .chip {border-radius:var(--radius-control) 0 0 var(--radius-control);}
+.studio .toggle .expand {width:var(--control-height-small); padding:0; margin-left:-1px; border-radius:0 var(--radius-control) var(--radius-control) 0;}
+.popover {position:absolute; left:0; bottom:calc(100% + 8px); display:grid; gap:10px; width:290px; padding:12px; border:1px solid var(--rule); border-radius:var(--radius-surface); background:var(--card); box-shadow:0 8px 28px #0000002b;}
 .popover>div {display:grid; grid-template-columns:92px minmax(0,1fr) auto; align-items:center; gap:10px;}
-.popover input[type=range] {width:100%; accent-color:var(--red);}
+.popover input[type=range] {width:100%; accent-color:var(--accent-button);}
 .popover small,.popover>div>output {color:var(--soft); font-size:12px; font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap;}
 .popover>div>output {min-width:44px;}
 .chip i {width:14px; height:14px; border:1.5px solid currentColor; border-radius:4px;}
 .studio .chip[aria-pressed=true] {background:var(--card); color:var(--ink); border-color:var(--rule);}
-.studio .chip[aria-pressed=true] i {background:var(--red); border-color:var(--red); box-shadow:inset 0 0 0 2px var(--card);}
+.studio .chip[aria-pressed=true] i {background:var(--pick); border-color:var(--pick); box-shadow:inset 0 0 0 2px var(--card);}
 
 .caption {padding:1px 6px; border-radius:4px; background:color-mix(in srgb,var(--card) 82%,transparent); color:var(--ink); font-size:11px; font-weight:550; white-space:nowrap;}
 .studio .overlay .caption {pointer-events:none;}
 
-.strip {display:flex; align-items:center; gap:8px; max-width:min(620px,calc(100% - 32px)); flex-wrap:wrap; padding:7px 8px 7px 12px; margin-top:-46px; border:1px solid var(--rule); border-radius:10px; background:var(--card); box-shadow:0 8px 28px #0000002b;}
-.strip:focus {outline:2px solid var(--red); outline-offset:2px;}
-.strip strong {font-size:12.5px; font-weight:650; white-space:nowrap;}
-.strip small {color:var(--soft); font-size:11.5px; white-space:nowrap;}
-.studio .strip .danger {width:36px; padding:0; color:var(--red);}
-.studio .strip .danger:hover:not(:disabled) {background:var(--red-soft); border-color:var(--red);}
+.strip {display:flex; align-items:center; gap:8px; max-width:min(620px,calc(100% - 32px)); flex-wrap:wrap; padding:7px 8px 7px 12px; margin-top:-46px; border:1px solid var(--rule); border-radius:var(--radius-surface); background:var(--card); box-shadow:0 8px 28px #0000002b;}
+.strip:focus {outline:2px solid var(--pick); outline-offset:2px;}
+.strip strong {font-size:12px; font-weight:650; white-space:nowrap;}
+.strip small {color:var(--soft); font-size:11px; white-space:nowrap;}
+.studio .strip .danger {width:var(--control-height-small); padding:0; color:var(--danger-text);}
+.studio .strip .danger:hover:not(:disabled) {border-color:var(--danger-text);}
 
 .notes {display:grid; justify-items:center; gap:8px;}
 .notes p {max-width:560px;}
-.notes p {display:flex; align-items:center; gap:12px; padding:9px 14px; border-radius:9px; background:var(--ink); color:var(--paper); font-size:13px; line-height:1.45; box-shadow:0 6px 22px #0003; pointer-events:auto;}
+.notes p {display:flex; align-items:center; gap:12px; padding:9px 14px; border-radius:var(--radius-surface); background:var(--ink); color:var(--paper); font-size:13px; line-height:1.45; box-shadow:0 6px 22px #0003; pointer-events:auto;}
 .studio .notes button {flex:none;}
 .studio .compact {display:none;}
-.studio [data-on] {border-color:var(--red); color:var(--red);}
+.studio [data-on] {border-color:var(--pick); color:var(--pick);}
 .studio .popover p {font-size:12px; line-height:1.5; white-space:normal;}
 .studio .popover .row {display:flex; flex-wrap:wrap; gap:6px;}
-.studio .popover .row .chip {border-radius:7px;}
+.studio .popover .row .chip {border-radius:var(--radius-control);}
 .studio .overlay .stop {pointer-events:none; opacity:0; background:var(--ink); color:var(--paper);}
 .studio .overlay .stop:focus-visible {opacity:1; z-index:1;}
 .sidehead {display:none;}
@@ -100,9 +104,8 @@
 .sheet header {display:flex; align-items:center; gap:6px 8px; flex-wrap:wrap; min-height:32px;}
 .side h2 {margin-right:auto; font-size:13px; font-weight:650;}
 .sheet header div {display:flex; flex-wrap:wrap; gap:4px;}
-.studio .sheet header button {min-height:30px; min-width:30px; padding:0 8px; justify-content:center;}
-.sheet header .field {min-height:30px;}
-.sheet header small {color:var(--soft); font-size:11.5px; font-variant-numeric:tabular-nums;}
+.studio .sheet header button {min-height:var(--control-height-small); min-width:var(--control-height-small); padding:0 8px; justify-content:center;}
+.sheet header small {color:var(--soft); font-size:11px; font-variant-numeric:tabular-nums;}
 .frame {position:relative; min-width:0; min-height:0; overflow:hidden;}
 .frame svg {position:absolute; inset:0; display:block; overflow:visible; touch-action:pan-y;}
 .face,.cut,.beyond,.rod {fill:var(--fill); stroke:var(--ink); stroke-width:1;}
@@ -113,7 +116,7 @@
 polyline.content {fill:none;}
 .contents {display:flex; gap:3px; padding-left:7px; border-left:1px solid var(--rule);}
 .studio .contents button {min-width:32px; padding:0 6px; justify-content:center;}
-.bought {fill:var(--red-soft); fill-opacity:.55; stroke:var(--soft); stroke-width:.8; pointer-events:none;}
+.bought {fill:var(--paper); stroke:var(--soft); stroke-width:.8; pointer-events:none;}
 .dash,.ground {fill:none; stroke:var(--soft); stroke-width:1; stroke-dasharray:5 4; pointer-events:none;}
 .ground {stroke:var(--ink); stroke-width:1.6; stroke-dasharray:none;}
 .side [data-glass] {fill-opacity:.35;}
@@ -121,8 +124,8 @@ polyline.content {fill:none;}
 .side [data-hover] {fill:var(--hover);}
 .side [data-selected] {fill:var(--on);}
 .measure {pointer-events:none;}
-.measure path {fill:none; stroke:var(--red); stroke-width:.8;}
-.measure text,.marking {fill:var(--red); font-size:9.5px; font-weight:550; text-anchor:middle; font-variant-numeric:tabular-nums; paint-order:stroke; stroke:var(--card); stroke-width:3px; stroke-linejoin:round;}
+.measure path {fill:none; stroke:var(--size); stroke-width:.8;}
+.measure text,.marking {fill:var(--size); font-size:9.5px; font-weight:550; text-anchor:middle; font-variant-numeric:tabular-nums; paint-order:stroke; stroke:var(--card); stroke-width:3px; stroke-linejoin:round;}
 .marking {fill:var(--ink); pointer-events:none; dominant-baseline:middle;}
 .cutline {cursor:ew-resize; outline:none;}
 .cutline path {fill:none; stroke:var(--ink); stroke-width:1.4;}
@@ -130,31 +133,30 @@ polyline.content {fill:none;}
 .cutline .look {fill:var(--ink); stroke:none;}
 .cutline circle {fill:var(--card); stroke:var(--ink); stroke-width:1.4;}
 .cutline text {fill:var(--ink); font-size:10px; font-weight:650; text-anchor:middle; pointer-events:none;}
-.cutline[data-active] path:not(.grip) {stroke:var(--red);}
+.cutline[data-active] path:not(.grip) {stroke:var(--pick);}
 .cutline[data-moving] path:not(.grip) {stroke-dasharray:5 4;}
-.cutline[data-active] .look {fill:var(--red); stroke:none;}
-.cutline[data-active] circle {fill:var(--red); stroke:var(--red);}
+.cutline[data-active] .look {fill:var(--pick); stroke:none;}
+.cutline[data-active] circle {fill:var(--pick); stroke:var(--pick);}
 .cutline[data-active] text {fill:var(--card);}
 .cutline:focus-visible circle {stroke:var(--ink); stroke-width:3;}
 .catcher {fill:transparent; outline:none;}
 .warnings {padding:14px;}
-.warnings h2 span {display:inline-block; margin-left:7px; padding:1px 7px; border-radius:9px; background:var(--red); color:var(--card); font-size:11px;}
+.warnings h2 span {display:inline-block; margin-left:7px; padding:1px 7px; border-radius:9px; background:var(--cad-warning-ink); color:var(--card); font-size:11px;}
 .warnings ul {display:grid; gap:10px; margin-top:10px;}
-.warnings li {padding:2px 0 2px 11px; border-left:3px solid var(--red); line-height:1.45;}
+.warnings li {padding:2px 0 2px 11px; border-left:3px solid var(--cad-warning-ink); line-height:1.45;}
 .warnings li strong {font-size:12px; font-weight:650;}
-.warnings li p {font-size:12.5px;}
+.warnings li p {font-size:12px;}
 .warnings li div {display:flex; gap:6px; margin-top:6px;}
-.studio .warnings li button {min-height:30px;}
-.clear {margin-top:6px; color:var(--soft); font-size:12.5px;}
+.clear {margin-top:6px; color:var(--soft); font-size:12px;}
 .warnings details {margin-top:12px; color:var(--soft);}
-.warnings summary {cursor:pointer; font-size:12.5px;}
+.warnings summary {cursor:pointer; font-size:12px;}
 .warnings details li {border-color:var(--rule);}
-.space {fill:var(--red); fill-opacity:.05; stroke:var(--red); stroke-width:1; stroke-dasharray:4 4; vector-effect:non-scaling-stroke; cursor:crosshair;}
+.space {fill:var(--pick); fill-opacity:.05; stroke:var(--pick); stroke-width:1; stroke-dasharray:4 4; vector-effect:non-scaling-stroke; cursor:crosshair;}
 .space[data-aimed=ready] {fill-opacity:.16;}
 .space[data-aimed=blocked] {fill:var(--ink); fill-opacity:.12; cursor:not-allowed;}
-.studio .space:focus-visible,.studio [data-pick]:focus-visible {outline:none; stroke:var(--red); stroke-width:3;}
+.studio .space:focus-visible,.studio [data-pick]:focus-visible {outline:none; stroke:var(--pick); stroke-width:3;}
 .ghost {pointer-events:none;}
-.ghost rect {fill:var(--red); fill-opacity:.35; stroke:var(--red); stroke-width:1.5; vector-effect:non-scaling-stroke;}
+.ghost rect {fill:var(--pick); fill-opacity:.35; stroke:var(--pick); stroke-width:1.5; vector-effect:non-scaling-stroke;}
 
 @container model (max-width:900px) {.studio .tools button {width:46px; min-height:44px;}.tools button span {display:none;}}
 /* Compact: too narrow or too low for controls on every side. COMPACT and INSETS in studio-scene.ts use the same sizes. */
@@ -167,7 +169,7 @@ polyline.content {fill:none;}
   .studio .compact {display:inline-flex; flex:1 1 auto; padding:0 9px;}
   .studio .bar :global(.cad-mode) button {padding:0 9px;}
   .more {display:none;}
-  .more[data-open],.viewing[data-open] {position:absolute; left:0; right:0; display:flex; flex-flow:row wrap; align-items:center; gap:8px; padding:12px; border:1px solid var(--rule); border-radius:10px; background:var(--card); box-shadow:0 8px 28px #0000002b; pointer-events:auto;}
+  .more[data-open],.viewing[data-open] {position:absolute; left:0; right:0; display:flex; flex-flow:row wrap; align-items:center; gap:8px; padding:12px; border:1px solid var(--rule); border-radius:var(--radius-surface); background:var(--card); box-shadow:0 8px 28px #0000002b; pointer-events:auto;}
   .more[data-open] {top:calc(100% + 6px);}
   .viewing {display:none;}
   .viewing[data-open] {inset:110px 8px auto; max-height:calc(100% - 118px); overflow-y:auto;}
@@ -212,9 +214,10 @@ polyline.content {fill:none;}
   .sidehead {position:sticky; top:0; z-index:1; display:flex; align-items:center; padding:8px 8px 8px 14px; border-bottom:1px solid var(--rule); background:var(--card);}
 }
 @media(pointer:coarse) {
-  .studio button,.field,.studio .sheet header button,.sheet header .field,.studio .warnings li button {min-height:44px; min-width:44px;}
-  .field input {min-height:42px;}
-  .units,.studio .bar :global(.cad-mode) button {min-height:44px;}
+  .studio button,.field {min-height:44px; min-width:44px;}
+  .studio .sheet header button {min-width:44px;}
+  .field input {min-height:40px;}
+  .units {min-height:44px;}
   .studio .stepper button,.studio .choices button,.studio .toggle .expand,.studio .strip .danger,.studio .contents button {width:44px;}
   /* Measurements stay small on the drawing; the touch area around each is 44 px. */
   .studio .dimension button {position:relative; min-height:26px; min-width:34px;}

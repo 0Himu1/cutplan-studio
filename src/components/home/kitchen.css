@@ -81,6 +81,11 @@
   width: 100%;
   height: 100%;
 }
+.kt-picks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
 .kt-fields {
   display: flex;
   flex-direction: column;
@@ -127,6 +132,7 @@
   flex-direction: row;
   gap: 7px;
   align-items: center;
+  min-height: var(--control-height-small);
 }
 .kt .kt-check input[type='checkbox'] {
   min-height: 0;
@@ -134,19 +140,26 @@
   height: 16px;
   padding: 0;
   margin: 0;
-  accent-color: #117c69;
+  accent-color: var(--accent-button);
+}
+/* The side form is crowded, so it uses the small size. Tabs, tools and footer use the normal one. */
+.kt .kt-fields :is(input:not([type='checkbox']), select),
+.kt .kt-motion select,
+.kt .kt-tools select {
+  margin: 0;
+  min-height: var(--control-height-small);
+  border-color: var(--field-border);
+  border-radius: var(--radius-control);
+}
+.kt .kt-tools select {
+  min-height: var(--control-height);
 }
 .kt input[type='range'] {
   flex: 1;
   min-width: 90px;
   width: 100px;
   padding: 0;
-  accent-color: #117c69;
-}
-.kt .kt-fields input,
-.kt .kt-fields select {
-  margin: 0;
-  min-height: 34px;
+  accent-color: var(--accent-button);
 }
 .kt .kt-cards button {
   height: 100%;
@@ -170,30 +183,31 @@
 .kt input {
   font-size: 12px;
 }
-.kt button {
-  min-height: 33px;
+.kt button:where(:not(.btn)) {
+  min-height: var(--control-height-small);
   border: 1px solid var(--border);
-  border-radius: 7px;
-  padding: 6px 9px;
-  background: var(--bg-base);
-  cursor: pointer;
+  border-radius: var(--radius-control);
+  padding: 4px 10px;
+  background: var(--bg-surface);
+  font-weight: 550;
+  transition:
+    background-color 150ms,
+    border-color 150ms,
+    color 150ms;
 }
-.kt button:hover,
+.kt button:hover:where(:not(.btn, :disabled)) {
+  background: var(--bg-elevated);
+}
 .kt button[aria-pressed='true'] {
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  border-color: var(--accent);
+  background: var(--selected-fill);
+  color: var(--selected-text);
+  border-color: var(--selected-border);
 }
 .kt button:disabled {
-  opacity: 0.55;
-  cursor: default;
+  opacity: 0.45;
 }
-.kt button.kt-apply {
-  color: white;
-  background: #10725f;
-  border-color: #10725f;
-  font-weight: 600;
-  padding: 8px 14px;
+.kt :is(nav, .kt-tools, footer) button {
+  min-height: var(--control-height);
 }
 .kt nav {
   flex-shrink: 0;
@@ -215,7 +229,7 @@
   margin-bottom: 10px;
 }
 .kt .kt-alert {
-  border-left: 3px solid #cc842d;
+  border-left: 3px solid var(--cad-warning-ink);
   padding: 7px 12px;
   background: var(--accent-soft);
 }
@@ -234,12 +248,12 @@
     gap: 10px;
   }
   .kt-preview {
-    flex: 0 0 38%;
+    flex: 0 0 max(38%, 200px);
     padding: 6px;
     gap: 4px;
   }
   .kt-scene {
-    min-height: 118px;
+    min-height: 84px;
   }
   .kt-side {
     flex: 1;
@@ -253,6 +267,21 @@
   }
   .kt footer {
     padding-top: 4px;
+  }
+  /* Walls and openings share one row that slides sideways, so the drawing keeps its room. */
+  .kt-picks {
+    flex-direction: row;
+    flex-shrink: 0;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .kt-picks .kt-bar {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+  .kt-picks .kt-bar + .kt-bar {
+    border-left: 1px solid var(--border);
+    padding-left: 10px;
   }
   .kt .kt-preview > .kt-bar {
     flex-wrap: nowrap;

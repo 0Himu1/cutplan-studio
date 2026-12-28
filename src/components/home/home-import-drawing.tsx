@@ -8,8 +8,8 @@ import { ImportError, type DraftFurniture, type DraftOpening, type PlanDraft, ty
 import { UNIT_CHOICES, draftFromDrawing, type DrawingFile, type Fixes } from '@/lib/home/import/read-drawing';
 import type { Vec } from '@/lib/home/model';
 
-const secondary = 'button inline-flex items-center justify-center min-h-10 gap-2 rounded-[7px] pt-[10px] pr-4 pb-[10px] pl-4 text-[length:12px] font-[550] whitespace-nowrap [&:disabled]:opacity-[.75] secondary bg-surface text-ink [border:1px_solid_var(--border)] [&:hover]:bg-elevated';
-const field = 'min-h-10 px-3 rounded-[7px] bg-base text-ink [border:1px_solid_var(--border)] text-[length:13px]';
+const secondary = 'btn';
+const field = 'field';
 
 /** 3378 mm (11' 1") */
 export function lengthText(mm: number): string {
@@ -50,7 +50,7 @@ function LayerSettings({ file, roles, open, onChange }: { file: DrawingFile; rol
   return <details open={open}><summary className="font-[550] cursor-pointer">Layers ({order.length}){unknown.length > 0 && `, ${unknown.length} not known`}</summary>
     {unknown.length + guessed.length > 0 && <p className="mt-1 text-[length:12px]">Some layer names are not known. Check what each layer holds.</p>}
     <ul className="mt-2 max-h-[240px] overflow-auto">{order.map(layer => <li key={layer} className="py-1"><label className="grid grid-cols-[1fr_1fr] gap-2 items-center text-[length:12px]"><span className="wrap-anywhere">{layer}</span>
-      <select className={field} value={roles[layer]} onChange={event => onChange({ ...roles, [layer]: event.target.value as Role })}>{Object.entries(ROLES).map(([role, label]) => <option key={role} value={role}>{label}</option>)}</select></label></li>)}</ul></details>;
+      <select className={`${field} w-auto`} value={roles[layer]} onChange={event => onChange({ ...roles, [layer]: event.target.value as Role })}>{Object.entries(ROLES).map(([role, label]) => <option key={role} value={role}>{label}</option>)}</select></label></li>)}</ul></details>;
 }
 
 const SIDES: Record<PlanSide, string> = { up: 'top', down: 'bottom', left: 'left', right: 'right' };
@@ -68,7 +68,7 @@ export function FurnitureFixes({ items, fixes, onChange, onShow }: { items: Draf
   const set = (id: string, fix: Fixes['furniture'][string]) => onChange({ ...fixes, [id]: { ...fixes[id], ...fix } });
   return <details><summary className="font-[550] cursor-pointer">Correct furniture ({items.length})</summary><ul className="mt-1 max-h-[300px] overflow-auto text-[length:12px]">{items.map(item => <li key={item.id} className="py-2 grid grid-cols-[1fr_auto_auto] gap-2 items-center [border-bottom:1px_solid_var(--border)]">
     <input className={`${field} w-full min-w-0`} aria-label={`Name of ${item.id}`} maxLength={80} value={fixes[item.id]?.name ?? item.name} onFocus={() => onShow(item)} onChange={event => set(item.id, { name: event.target.value })} />
-    <select className={field} aria-label={`Front of ${item.id}`} value={fixes[item.id]?.front ?? item.front} onChange={event => set(item.id, { front: event.target.value as PlanSide })}>{Object.entries(SIDES).map(([side, label]) => <option key={side} value={side}>Front {label}</option>)}</select>
+    <select className={`${field} w-auto`} aria-label={`Front of ${item.id}`} value={fixes[item.id]?.front ?? item.front} onChange={event => set(item.id, { front: event.target.value as PlanSide })}>{Object.entries(SIDES).map(([side, label]) => <option key={side} value={side}>Front {label}</option>)}</select>
     <label className="flex items-center gap-1 min-h-10"><input type="checkbox" aria-label={`Leave out ${item.id}`} checked={fixes[item.id]?.leaveOut ?? false} onChange={event => set(item.id, { leaveOut: event.target.checked })} />Leave out</label></li>)}</ul></details>;
 }
 

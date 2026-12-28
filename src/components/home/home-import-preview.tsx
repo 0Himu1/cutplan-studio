@@ -21,10 +21,9 @@ import { TraceSetup } from './home-trace-setup';
 import { firstPlace } from './use-trace';
 import { DrawingSetup, FurnitureFixes, MeasureTool, OpeningFix } from './home-import-drawing';
 
-const button = 'button inline-flex items-center justify-center min-h-10 gap-2 rounded-[7px] pt-[10px] pr-4 pb-[10px] pl-4 text-[length:12px] font-[550] whitespace-nowrap [&:disabled]:opacity-[.75]';
-const primary = `${button} primary [border:0] bg-accent-button text-white [&:hover:not(:disabled)]:bg-button-hover [&:disabled]:bg-elevated [&:disabled]:text-muted`;
-const secondary = `${button} secondary bg-surface text-ink [border:1px_solid_var(--border)] [&:hover]:bg-elevated`;
-const field = 'w-full min-h-10 px-3 rounded-[7px] bg-base text-ink [border:1px_solid_var(--border)] text-[length:13px]';
+const primary = 'btn btn-main';
+const secondary = 'btn';
+const field = 'field';
 const LABELS: Record<keyof ImportReport['counts'], string> = { walls: 'Walls', columns: 'Columns', windows: 'Windows', openings: 'Doors and openings', parapets: 'Parapets', beams: 'Beams', rooms: 'Named spaces', furniture: 'Furniture', marks: 'Stairs and voids' };
 const HEIGHT_FIELDS: { key: keyof ImportHeights; label: string; min: number; max: number }[] = [
   { key: 'ceiling', label: 'Ceiling', min: 2000, max: 6000 }, { key: 'door', label: 'Doors', min: 1500, max: 4000 }, { key: 'windowSill', label: 'Window sill', min: 0, max: 2500 }, { key: 'window', label: 'Window height', min: 200, max: 4000 },

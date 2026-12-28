@@ -12,15 +12,15 @@ export const SHEET={width:420,height:297,left:20,edge:10} as const;
 const FRAME={x0:SHEET.left,y0:SHEET.edge,x1:SHEET.width-SHEET.edge,y1:SHEET.height-SHEET.edge},PAD=7,TITLE={width:128,height:50};
 /** Paper scales in common use, largest drawing first. */
 export const SCALES=[1,2,5,10,15,20,25,30,40,50,75,100,150,200,250,500,1000,2000] as const;
-export type Tone='ink'|'soft'|'red';
+export type Tone='ink'|'soft'|'size';
 export type MarkStyle=LineKind|'glass'|'measure'|'paper'|'frame'|'rule'|'cutline'|'solid';
 /** Line weights in paper millimetres. */
 export const MARKS:Record<MarkStyle,{stroke?:string;width:number;fill?:string;dash?:readonly [number,number]}>={
   face:{stroke:'#24211f',width:.18,fill:'#ffffff'},edge:{stroke:'#24211f',width:.18},blank:{width:0,fill:'#ffffff'},cut:{stroke:'#24211f',width:.1,fill:'#24211f'},beyond:{stroke:'#6a625b',width:.1},rod:{stroke:'#24211f',width:.12,fill:'#b9b1aa'},
   bought:{stroke:'#6a625b',width:.13,fill:'#f6efea'},content:{stroke:'#b3aba4',width:.1,fill:'#ffffff'},glass:{stroke:'#6a625b',width:.13,fill:'#eef4f6'},dash:{stroke:'#6a625b',width:.13,dash:[1.6,1.1]},ground:{stroke:'#24211f',width:.4},
-  measure:{stroke:'#c9261d',width:.1},paper:{width:0,fill:'#ffffff'},frame:{stroke:'#24211f',width:.3,fill:'#ffffff'},rule:{stroke:'#b3aba4',width:.12},cutline:{stroke:'#24211f',width:.25,fill:'#ffffff'},solid:{width:0,fill:'#24211f'},
+  measure:{stroke:'#4a4540',width:.1},paper:{width:0,fill:'#ffffff'},frame:{stroke:'#24211f',width:.3,fill:'#ffffff'},rule:{stroke:'#b3aba4',width:.12},cutline:{stroke:'#24211f',width:.25,fill:'#ffffff'},solid:{width:0,fill:'#24211f'},
 };
-export const TONES:Record<Tone,string>={ink:'#24211f',soft:'#6a625b',red:'#c9261d'};
+export const TONES:Record<Tone,string>={ink:'#24211f',soft:'#6a625b',size:'#4a4540'};
 export type Mark={type:'line';points:Point[];closed:boolean;style:MarkStyle}|{type:'text';text:string;at:Point;size:number;angle:number;anchor:'start'|'middle'|'end';bold?:boolean;tone:Tone};
 /** x and y place the view's top left corner. */
 export type SheetView={id:string;title:string;x:number;y:number;width:number;height:number;moved:boolean;marks:Mark[]};
@@ -34,7 +34,7 @@ const words=(text:string,at:Point,size:number,extra:Partial<Extract<Mark,{type:'
 const turned=([x,y]:Point,angle:number):Point=>{const a=angle*Math.PI/180;return [x*Math.cos(a)-y*Math.sin(a),x*Math.sin(a)+y*Math.cos(a)];};
 const patch=(at:Point,w:number,h:number,angle:number):Mark=>line('paper',([[-w/2,-h/2],[w/2,-h/2],[w/2,h/2],[-w/2,h/2]] as Point[]).map(p=>{const [x,y]=turned(p,angle);return [at[0]+x,at[1]+y] as Point;}),true);
 /** Centred text on a small white patch, readable over lines. */
-function plate(text:string,at:Point,size:number,angle=0,tone:Tone='red'):Mark[]{
+function plate(text:string,at:Point,size:number,angle=0,tone:Tone='size'):Mark[]{
   const [dx,dy]=turned([0,size*.36],angle);
   return [patch(at,textWidth(text,size)+.5,size*1.04,angle),words(text,[at[0]+dx,at[1]+dy],size,{angle,tone})];
 }
@@ -49,14 +49,14 @@ function drawView(drawing:Drawing,scale:number,show:(mm:number)=>string,extra:{m
     const text=show(d.to-d.from),length=(d.to-d.from)/scale,fits=length>=textWidth(text,TEXT)+1;
     if(d.axis==='x'){
       const y=top-3.5-d.row*ROW,a=X(d.from),b=X(d.to);marks.push(line('measure',[[a,y],[b,y]]),line('measure',[[a,y-tick],[a,y+tick]]),line('measure',[[b,y-tick],[b,y+tick]]));
-      if(fits)marks.push(words(text,[(a+b)/2,y-.8],TEXT,{tone:'red'}));
+      if(fits)marks.push(words(text,[(a+b)/2,y-.8],TEXT,{tone:'size'}));
       continue;
     }
     const x=d.side==='in'?X(d.at??0):right+4+d.row*ROW,a=Y(d.from),b=Y(d.to),mid=(a+b)/2;
     marks.push(line('measure',[[x,a],[x,b]]),line('measure',[[x-tick,a],[x+tick,a]]),line('measure',[[x-tick,b],[x+tick,b]]));
-    if(fits)marks.push(...(d.side==='in'?plate(text,[x,mid],TEXT,-90):[words(text,[x-.8,mid],TEXT,{angle:-90,tone:'red'})]));
+    if(fits)marks.push(...(d.side==='in'?plate(text,[x,mid],TEXT,-90):[words(text,[x-.8,mid],TEXT,{angle:-90,tone:'size'})]));
     // A gap too short for upright text still gets its number, written level beside the line.
-    else if(length>=1.6)marks.push(words(text,[x-1.1,mid+.6],1.6,{anchor:'end',tone:'red'}));
+    else if(length>=1.6)marks.push(words(text,[x-1.1,mid+.6],1.6,{anchor:'end',tone:'size'}));
   }
   for(const m of extra.measures??[]){
     const size=Math.hypot(...m.out)||1,out:Point=[m.out[0]/size,-m.out[1]/size],shift=([x,y]:Point,by:number):Point=>[X(x)+out[0]*by,Y(y)+out[1]*by],a=shift(m.from,5),b=shift(m.to,5);

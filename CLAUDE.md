@@ -21,6 +21,7 @@ When you finish, postpone or discover work, update `docs/TASKS.md` in the same c
 - **October 2026:** 22 numbered phases built the base app: drafts, sign-in, cloud projects, catalog, calculator, quotes and production review. Launch and manufacturing are not approved.
 - **December 2026:** 72 reference-based templates, built-in cabinets, Home and Kitchen (pull requests 1 and 2).
 - **23 December 2026:** the click editor replaced the long form for cabinets (pull request 3). Pick a part, click a space, adjust it in place. The old form is under **Advanced**.
+- **28 December 2026:** floor plan import, 3D home and whole-home export (pull request 5), then one look for the whole app (T-16; Phase 6 is left).
 
 ## Ask the owner before you
 

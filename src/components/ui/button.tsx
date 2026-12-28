@@ -1,6 +1,6 @@
 import type {ButtonHTMLAttributes} from 'react';
 
-export type ButtonKind='main'|'other'|'danger';
+export type ButtonKind='main'|'other'|'danger'|'quiet';
 export type ButtonSize='normal'|'small';
 
 /** Class names for the one shared button look, for links as well as buttons. Styles are in globals.css. */

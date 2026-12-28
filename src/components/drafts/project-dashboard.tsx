@@ -17,7 +17,7 @@ export function NewProjectLink() {
 		return (
 			<button
 				type="button"
-				className="button inline-flex items-center justify-center min-h-10 gap-2 [border:0] rounded-[7px] pt-[10px] pr-4 pb-[10px] pl-4 text-[length:12px] font-[550] whitespace-nowrap [transition:background-color_150ms,_color_150ms] [@media(width<=760px)]:min-h-11 [&:disabled]:opacity-[.75] primary bg-accent-button text-white [&:hover:not(:disabled)]:bg-button-hover [&:disabled]:bg-elevated [&:disabled]:text-muted"
+				className="btn btn-main"
 				disabled
 			>
 				<Plus size={17} aria-hidden="true" />
@@ -26,7 +26,7 @@ export function NewProjectLink() {
 		);
 	return (
 		<Link
-			className="button inline-flex items-center justify-center min-h-10 gap-2 [border:0] rounded-[7px] pt-[10px] pr-4 pb-[10px] pl-4 text-[length:12px] font-[550] whitespace-nowrap [transition:background-color_150ms,_color_150ms] [@media(width<=760px)]:min-h-11 [&:disabled]:opacity-[.75] primary bg-accent-button text-white [&:hover:not(:disabled)]:bg-button-hover [&:disabled]:bg-elevated [&:disabled]:text-muted"
+			className="btn btn-main"
 			href="/projects/new"
 		>
 			<Plus size={17} aria-hidden="true" />
@@ -139,7 +139,7 @@ export function ProjectsWorkspace() {
 	const state = useGuestDrafts();
 	return (
 		<div className="page-content max-w-330 mt-0 mr-auto mb-0 ml-auto pt-12 pr-12 pb-8 pl-12 w-full [@media(width<=760px)]:pt-[30px] [@media(760px<width<=1100px)]:pt-8 [@media(width>=1600px)]:pt-16 [@media(width<=420px)]:pr-5 [@media(420px<width<=760px)]:pr-6 [@media(760px<width<=1100px)]:pr-7 [@media(width<=760px)]:pb-[30px] [@media(width<=420px)]:pl-5 [@media(420px<width<=760px)]:pl-6 [@media(760px<width<=1100px)]:pl-7">
-			<section className="page-heading flex items-center justify-between gap-6 mb-[34px] [@media(width<=760px)]:items-start [@media(width<=420px)]:gap-[18px] [@media(width<=760px)]:mb-[26px] [@media(width<=420px)]:flex-col [&_h1]:text-[length:27px] [&_h1]:leading-[1.25] [&_h1]:font-[580] [&_h1]:tracking-[-.035em] [@media(width<=760px)]:[&_h1]:text-[length:24px] [&_p]:text-muted [&_p]:mt-2 [&_p]:text-[length:13px] [@media(width<=760px)]:[&_p]:text-[length:12px] [@media(width<=760px)]:[&_p]:max-w-[30ch] [@media(width<=760px)]:[&_.button]:min-h-11 [@media(width<=760px)]:[&_.button]:pt-[10px] [@media(width<=760px)]:[&_.button]:pr-3 [@media(width<=760px)]:[&_.button]:pb-[10px] [@media(width<=760px)]:[&_.button]:pl-3">
+			<section className="page-heading flex items-center justify-between gap-6 mb-[34px] [@media(width<=760px)]:items-start [@media(width<=420px)]:gap-[18px] [@media(width<=760px)]:mb-[26px] [@media(width<=420px)]:flex-col [&_h1]:text-[length:27px] [&_h1]:leading-[1.25] [&_h1]:font-[580] [&_h1]:tracking-[-.035em] [@media(width<=760px)]:[&_h1]:text-[length:24px] [&_p]:text-muted [&_p]:mt-2 [&_p]:text-[length:13px] [@media(width<=760px)]:[&_p]:text-[length:12px] [@media(width<=760px)]:[&_p]:max-w-[30ch]">
 				<div>
 					<h1>Your projects</h1>
 					<p>Home layouts, furniture items and signed-in account copies.</p>
@@ -193,7 +193,7 @@ export function ProjectsWorkspace() {
 								and give your first draft a name.
 							</p>
 							<Link
-								className="button inline-flex items-center justify-center min-h-10 gap-2 [border:0] rounded-[7px] pt-[10px] pr-4 pb-[10px] pl-4 text-[length:12px] font-[550] whitespace-nowrap [transition:background-color_150ms,_color_150ms] [@media(width<=760px)]:min-h-11 [&:disabled]:opacity-[.75] primary bg-accent-button text-white [&:hover:not(:disabled)]:bg-button-hover [&:disabled]:bg-elevated [&:disabled]:text-muted"
+								className="btn btn-main"
 								href="/projects/new"
 							>
 								Create your first project

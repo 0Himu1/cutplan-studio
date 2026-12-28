@@ -382,7 +382,7 @@ export function KitchenEditor({
             ))}
             <KitchenFootprint k={k} active={active} fmt={fmt} select={trace ? undefined : selectBay} />
             {trace?.map((v, n) => (
-              <circle key={n} cx={v.x} cy={v.y} r={40} fill="#02856c" />
+              <circle key={n} cx={v.x} cy={v.y} r={40} fill="#4f46e5" />
             ))}
           </svg>
         ) : view === 'Elevation' ? (
@@ -429,19 +429,21 @@ export function KitchenEditor({
         </p>
       )}
       {view === '3D' && animation}
-      <div className="kt-bar">
-        {geom.map((a) => (
-          <button key={a.r.id} aria-pressed={i === a.i} onClick={() => choose(a.bays[0].b.id)}>
-            {a.r.id} · {fmt(a.length)}
-          </button>
-        ))}
-      </div>
-      <div className="kt-bar">
-        {g.bays.map(({ b: o }) => (
-          <button key={o.id} aria-pressed={active === o.id} onClick={() => selectBay(o.id)}>
-            {o.id} · {uses[o.use]}
-          </button>
-        ))}
+      <div className="kt-picks">
+        <div className="kt-bar">
+          {geom.map((a) => (
+            <button key={a.r.id} aria-pressed={i === a.i} onClick={() => choose(a.bays[0].b.id)}>
+              {a.r.id} · {fmt(a.length)}
+            </button>
+          ))}
+        </div>
+        <div className="kt-bar">
+          {g.bays.map(({ b: o }) => (
+            <button key={o.id} aria-pressed={active === o.id} onClick={() => selectBay(o.id)}>
+              {o.id} · {uses[o.use]}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -934,7 +936,9 @@ export function KitchenEditor({
             <button onClick={() => askRemove(!remove)}>{remove ? 'Keep kitchen' : 'Remove kitchen'}</button>
           )}
           {remove && (
-            <button onClick={() => onApply(kitchens.filter((a) => a.id !== k.id))}>Confirm removal</button>
+            <button className="btn btn-danger" onClick={() => onApply(kitchens.filter((a) => a.id !== k.id))}>
+              Confirm removal
+            </button>
           )}
         </div>
         <div className="kt-body">
@@ -982,12 +986,12 @@ export function KitchenEditor({
           </span>
           <button onClick={onClose}>Cancel</button>
           {tab !== 'Review' ? (
-            <button className="kt-apply" onClick={() => setTab('Review')}>
+            <button className="btn btn-main" onClick={() => setTab('Review')}>
               Preview changes
             </button>
           ) : (
             <button
-              className="kt-apply"
+              className="btn btn-main"
               onClick={() => onApply(prior ? kitchens.map((a) => (a.id === k.id ? k : a)) : [...kitchens, k])}
             >
               {standalone ? 'Save kitchen draft' : 'Apply to Home'}
