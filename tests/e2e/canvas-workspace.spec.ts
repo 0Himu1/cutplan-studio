@@ -1,6 +1,6 @@
 import {test,expect,type Page} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
-import {advanced,model,more,plainCabinet} from './cabinet-form';
+import {advanced,editorReady,facing,model,more,plainCabinet,reopen} from './cabinet-form';
 
 async function create(page:Page){
   await plainCabinet(page,'Precision cabinet');
@@ -35,7 +35,7 @@ test('fixed workspace edits transactionally, undo/redo, saves and reloads',async
   await page.getByRole('button',{name:'Redo cabinet change'}).click();
   await page.getByRole('button',{name:'Save browser design',exact:true}).click();
   await expect(page.getByText('Design saved.',{exact:true})).toBeVisible();
-  await page.reload();
+  await reopen(page);
   await advanced(page);
   await expect(page.getByRole('dialog').getByLabel('Width (mm)',{exact:true})).toHaveValue('950');
   await page.getByRole('dialog').getByLabel('Width (mm)',{exact:true}).fill('1');
@@ -63,21 +63,19 @@ test('canvas context action opens short form and Escape restores focus',async({p
   await expect(page.getByRole('button',{name:'Advanced',exact:true})).toBeFocused();
 });
 
-test('workspace and task states fit desktop tablet phone and compact zoom equivalent',async({page})=>{
+for(const [width,height] of [[1440,900],[1366,768],[1024,768],[768,1024],[390,844],[720,450]])test(`workspace and task states fit ${width} by ${height}`,async({page})=>{
   await create(page);await mkdir('.impeccable/review/precision-cad',{recursive:true});
-  for(const [width,height] of [[1440,900],[1366,768],[1024,768],[768,1024],[390,844],[720,450]]){
-    await page.setViewportSize({width,height});await fits(page);
-    await page.screenshot({path:`.impeccable/review/precision-cad/${width}-canvas.png`});
-    for(const name of ['Advanced','Panel materials','Project and history']){
-      if(name==='Advanced')await advanced(page);else await more(page,name);await fits(page);
-      await page.keyboard.press('Escape');
-    }
+  await page.setViewportSize({width,height});await fits(page);
+  await page.screenshot({path:`.impeccable/review/precision-cad/${width}-canvas.png`});
+  for(const name of ['Advanced','Panel materials','Project and history']){
+    if(name==='Advanced')await advanced(page);else await more(page,name);await fits(page);
+    await page.keyboard.press('Escape');
   }
 });
 
 test('applied recovery survives reload and stale-tab save preserves edits',async({page,context})=>{
-  await create(page);await dimensions(page,'920');const url=page.url();await page.reload();
-  const other=await context.newPage();await other.goto(url);await dimensions(other,'980');
+  await create(page);await dimensions(page,'920');const url=page.url();await reopen(page);
+  const other=await context.newPage();await other.goto(url);await editorReady(other);await dimensions(other,'980');
   await other.getByRole('button',{name:'Save browser design',exact:true}).click();
   await expect(other.getByText('Design saved.',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Save browser design',exact:true}).click();
@@ -88,7 +86,7 @@ test('applied recovery survives reload and stale-tab save preserves edits',async
 test('right-click selects the physical target before opening its panel actions',async({page})=>{
   await create(page);
   // Right-click opens doors and drawers; any other part shows its actions.
-  await page.getByRole('button',{name:'Side',exact:true}).click();await page.waitForTimeout(400);
+  await page.getByRole('button',{name:'Side',exact:true}).click();await facing(page,'side');
   const canvas=model(page).locator('canvas');const bounds=await canvas.boundingBox();
   await canvas.click({button:'right',position:{x:bounds!.width/2,y:bounds!.height/2}});
   await expect(page.locator('.cad-context-dialog h2')).not.toHaveText('Cabinet actions');
