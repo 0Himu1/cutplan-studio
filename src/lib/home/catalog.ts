@@ -6,6 +6,7 @@
 import type { Furniture, ParamValue } from './model.ts';
 import { CABINET_PRESETS, type CabinetPresetId } from '../furniture/presets.ts';
 import { syncCabinet } from './cabinetry.ts';
+import { FIXTURES } from './catalog-fixtures.ts';
 
 export type RoomTag = 'drawing' | 'dining' | 'bedroom' | 'study' | 'kitchen' | 'bathroom' | 'hall' | 'any';
 export const ROOM_TABS: { id: RoomTag; label: string }[] = [
@@ -34,6 +35,10 @@ export interface CatalogItem {
   cabinet?: CabinetPresetId;
   /** Made by importing a plan; not offered in the catalog panel. */
   hidden?: boolean;
+  /** The plan shows the item's own name instead of its tag. */
+  named?: boolean;
+  /** Can have an outline that is not a rectangle. */
+  outlined?: boolean;
   /** Walk-through obstacle (rugs are not). */
   solid: boolean;
 }
@@ -86,7 +91,7 @@ const READY_MADE: CatalogItem[] = [
     limits: { width: { min: 400, max: 1800 }, depth: { min: 400, max: 1200 }, height: { min: 300, max: 550 } },
     defaults: { width: 1100, depth: 600, height: 420, elevation: 0, params: { preset: 'rect', shape: 'rect' } },
     presets: [{ id: 'rect', label: 'Rectangular 1100 × 600', size: { width: 1100, depth: 600 }, params: { shape: 'rect' } }, { id: 'round', label: 'Round Ø 800', size: { width: 800, depth: 800 }, params: { shape: 'round' } }],
-    params: [{ key: 'shape', label: 'Shape', kind: 'choice', options: [{ value: 'rect', label: 'Rectangular' }, { value: 'round', label: 'Round / oval' }] }],
+    params: [{ key: 'shape', label: 'Shape', kind: 'choice', options: [{ value: 'rect', label: 'Rectangular' }, { value: 'round', label: 'Round / oval' }, { value: 'triangle-left', label: 'Triangle · square corner front left' }, { value: 'triangle-right', label: 'Triangle · square corner front right' }] }],
     wallFriendly: false, solid: true,
   },
   {
@@ -137,13 +142,13 @@ const READY_MADE: CatalogItem[] = [
     wallFriendly: false, solid: true,
   },
   {
-    id: 'shape', label: 'Plain shape', tagPrefix: 'SH', rooms: [], description: 'A named box of the real size, for things without a model yet.',
+    id: 'shape', label: 'Plain shape', tagPrefix: 'SH', rooms: [], description: 'A named box of the real size, for things without a model yet.', named: true, outlined: true,
     limits: { width: { min: 10, max: 30_000 }, depth: { min: 10, max: 30_000 }, height: { min: 5, max: 5000 } },
     defaults: { width: 600, depth: 600, height: 750, elevation: 0, params: {} }, presets: [], params: [],
     wallFriendly: false, liftable: true, solid: true, hidden: true,
   },
   {
-    id: 'floor-mark', label: 'Floor mark', tagPrefix: 'FM', rooms: [], description: 'Stairs or a void, marked on the floor at the real size.',
+    id: 'floor-mark', label: 'Floor mark', tagPrefix: 'FM', rooms: [], description: 'Stairs or a void, marked on the floor at the real size.', named: true,
     limits: { width: { min: 10, max: 30_000 }, depth: { min: 10, max: 30_000 }, height: { min: 5, max: 100 } },
     defaults: { width: 1000, depth: 1000, height: 10, elevation: 0, params: { mark: 'void', treads: 0 } }, presets: [],
     params: [
@@ -172,7 +177,7 @@ const CABINETRY: CatalogItem[] = CABINET_PRESETS.map(p => ({
   clearance: OPEN_FRONT.includes(p.id) ? undefined : { front: p.id.startsWith('wardrobe') ? 700 : 600, reason: 'Leave room to open the doors and drawers' },
   wallFriendly: true, liftable: p.mounting === 'wall', solid: true,
 }));
-export const CATALOG: CatalogItem[] = [...READY_MADE, ...CABINETRY];
+export const CATALOG: CatalogItem[] = [...READY_MADE, ...FIXTURES, ...CABINETRY];
 
 const BY_ID = new Map(CATALOG.map(item => [item.id, item]));
 export const catalogItem = (id: string) => BY_ID.get(id);
@@ -229,6 +234,7 @@ export function reconcile(item: CatalogItem, f: Furniture, changed: 'preset' | '
     if (next.params.shape === 'round') { const d = seats <= 4 ? 1000 : seats <= 6 ? 1200 : 1500; next.width = d; next.depth = d; }
     else { const perSide = Math.ceil((seats - (seats >= 6 ? 2 : 0)) / 2); next.width = Math.max(800, perSide * 600); next.depth = seats >= 8 ? 1000 : seats >= 6 ? 900 : 800; }
   }
+  if (item.id === 'basin' && changed === 'param') Object.assign(next, { wall: { height: 200, elevation: 650 }, pedestal: { height: 900, elevation: 0 }, counter: { height: 160, elevation: 850 } }[String(next.params.mount)]);
   if ((item.id === 'coffee-table' || item.id === 'dining-table') && next.params.shape === 'round' && changed !== 'size') next.depth = next.width;
   if (changed === 'size' && next.params.preset && next.params.preset !== 'custom') {
     const preset = item.presets.find(p => p.id === next.params.preset);

@@ -11,6 +11,7 @@ import { homeData } from '../../src/lib/home/model.ts';
 import { detectRooms } from '../../src/lib/home/rooms.ts';
 import { deleteElements, furnitureToPlan, sub, wallDir, perp, pointAlong } from '../../src/lib/home/geometry.ts';
 import { meshPlan } from '../../src/lib/home/mesh-plan.ts';
+import { buildKitchen } from '../../src/lib/home/kitchen-parts.ts';
 
 const file = name => readFileSync(new URL(`../fixtures/${name}`, import.meta.url));
 const sample = () => JSON.parse(file('sample-flat-import.json').toString());
@@ -144,14 +145,14 @@ test('furniture faces the right way on all four sides, and a mirrored corner sof
   assert.equal(sofa(false).params.shape, 'l-right'); assert.equal(sofa(true).params.shape, 'l-left'); near(sofa(false).width, 113.3 * 25.4);
 });
 
-test('a wide closet becomes equal units; anything without a model keeps its size as a named shape', () => {
+test('a wide closet becomes equal units; one too shallow for the workshop is a model of the same size', () => {
   const item = (name, width, depth, more = {}) => ({ id: 'F', item: null, builtIn: true, name, front: 'down', mirror: false, bounds: [10, 10, 10 + width, 10 + depth], center: [10 + width / 2, 10 + depth / 2], width, depth, ...more });
   const closet = run(room({ furniture: [item('Closet', 77, 22)] })), units = of(closet.home, 'furniture');
   assert.equal(units.length, 2); units.forEach(u => { assert.match(u.product, /^cabinet:wardrobe/); near(u.width, 77 * 25.4 / 2); near(u.depth, 22 * 25.4); });
   near(Math.abs(units[0].x - units[1].x), 77 * 25.4 / 2);
   assert.equal(closet.report.counts.furniture.built, 1); assert.ok(closet.report.changed.some(line => line.text.includes('2')));
   const shallow = of(run(room({ furniture: [item('Closet', 77, 15)] })).home, 'furniture');
-  assert.equal(shallow.length, 1); assert.equal(shallow[0].product, 'shape'); assert.equal(shallow[0].name, 'Closet'); near(shallow[0].depth, 381);
+  assert.equal(shallow.length, 1); assert.equal(shallow[0].product, 'built-in'); assert.equal(shallow[0].name, 'Closet'); near(shallow[0].depth, 381);
   const plain = of(run(room({ furniture: [item('Closet', 77, 22)] }), { plain: ['F'] }).home, 'furniture');
   assert.equal(plain.length, 1); assert.equal(plain[0].product, 'shape');
   const L = item('Counter', 40, 40, { front: 'up', shape: [[10, 10], [50, 10], [50, 50], [30, 50], [30, 30], [10, 30]] });
@@ -179,7 +180,7 @@ test('dining sets from the furniture library get the table size that is drawn in
 
 test('stairs, voids, beams and parapets are built; unmeasured areas are only reported', () => {
   const { home, report } = run(room({ stairs: [{ id: 'S', box: [10, 10, 40, 60], treads: 7, up: null }], voids: [box('V', 60, 10, 90, 30)], beams: [box('BM', 5, 45, 115, 55)], parapets: [box('P', 120, 0, 160, 3)], unmeasured: [{ box: [120, 40, 160, 60], label: 'Neighbour' }] }));
-  assert.deepEqual(of(home, 'furniture').map(f => f.params.mark).sort(), ['stairs', 'void']);
+  assert.deepEqual(of(home, 'furniture').map(f => f.product).sort(), ['stairs', 'void']);
   assert.equal(of(home, 'beam').length, 1); near(of(home, 'beam')[0].width, 254);
   const low = of(home, 'wall').filter(w => w.height < 1500); assert.equal(low.length, 1); near(low[0].thickness, 76.2);
   assert.ok(report.leftOut.some(line => line.text.includes('Neighbour'))); assert.ok(report.largestError <= 0.02);
@@ -267,4 +268,64 @@ test('files are recognised by content, and wrong ones are refused', async () => 
     ['a.dwg', 'AC1032', /DWG/], ['a.dxf', '0\nSECTION', /DXF/], ['a.png', 'x', /picture could not be read/i], ['a.txt', 'x', /PDF, DWG, DXF or JSON/i], ['a.exe', 'MZ', /PDF, DWG, DXF or JSON/i],
   ]) await assert.rejects(read(name, text(bytes)), error => { assert.match(error.message, message, name); return true; });
   await assert.rejects(readPlanFile('a.pdf', { length: 60_000_000 }, pdfjs), /large/i);
+});
+
+const builtIn = (id, name, front, bounds, more = {}) => { const flat = front === 'up' || front === 'down', w = bounds[2] - bounds[0], h = bounds[3] - bounds[1]; return { id, item: null, builtIn: true, name, front, mirror: false, bounds, center: [(bounds[0] + bounds[2]) / 2, (bounds[1] + bounds[3]) / 2], width: flat ? w : h, depth: flat ? h : w, ...more }; };
+const block = (id, item, name, front, bounds) => builtIn(id, name, front, bounds, { item, builtIn: false });
+
+test('kitchen counters become kitchens of exactly their size, with the sink and hob in their place', () => {
+  // A U of three counters with different depths; the lower one goes round a column at the back.
+  const furniture = [
+    builtIn('CT', 'Counter', 'down', [5, 71, 95, 95]), builtIn('CL', 'Counter', 'right', [5, 29, 35, 71]),
+    builtIn('CB', 'Counter', 'up', [5, 5, 105, 29], { shape: [[5, 13], [30, 13], [30, 5], [105, 5], [105, 29], [5, 29]] }),
+    block('S', 'sink_1_bowl', 'Sink', 'down', [40, 72.8, 74.6, 93]), block('H', 'hob_2', 'Hob', 'right', [12, 35, 25.5, 65]),
+  ];
+  const { home, made, report } = run(room({ furniture }));
+  assert.equal(home.kitchens.length, 4); assert.equal(of(home, 'furniture').length, 0); assert.deepEqual(report.counts.furniture, { found: 5, built: 5 }); assert.ok(report.largestError <= 0.02, `${report.largestError}`);
+  for (const kitchen of home.kitchens) { assert.deepEqual(buildKitchen(kitchen).errors, []); assert.ok(kitchen.runs[0].bays.every(b => b.hideMiddle && b.hideLoft && !b.hood), 'no invented wall cabinets'); }
+  const uses = id => home.kitchens.filter(k => made[id].includes(`kitchen:${k.id}`)).flatMap(k => k.runs[0].bays.map(b => b.use));
+  assert.equal(uses('CT').filter(u => u === 'sink').length, 1); assert.equal(uses('CL').filter(u => u === 'hob').length, 1);
+  assert.equal(uses('CT')[0] === 'empty' || uses('CT').at(-1) === 'empty', true, 'no doors behind the side counter'); assert.ok(uses('CB').includes('empty'));
+  assert.ok(homeData(JSON.parse(JSON.stringify(home))), 'it can be saved'); assert.ok(report.assumed.some(line => /kitchen/i.test(line.text)));
+  const moved = structuredClone(home); moved.kitchens.find(k => k.runs[0].bays.some(b => b.use === 'sink')).x += 30;
+  assert.ok(checkHome(read360(room({ furniture })), { home: moved, made, notes: { assumed: [], guessed: [], changed: [], leftOut: [] } }).largestError > 29);
+});
+
+test('a sink at the edge of its counter keeps its size; a slanted counter keeps its outline and says why', () => {
+  const edge = run(room({ furniture: [builtIn('C', 'Counter', 'left', [95, 5, 115, 95]), block('S', 'sink_square', 'Sink', 'left', [97, 40, 115, 64])] }));
+  assert.equal(edge.home.kitchens.length, 1); assert.ok(edge.report.largestError <= 0.02); assert.deepEqual(buildKitchen(edge.home.kitchens[0]).errors, []);
+  const slant = run(room({ furniture: [builtIn('C', 'Counter', 'right', [5, 5, 25, 60], { shape: [[5, 5], [25, 5], [25, 44], [5, 60]] })] }));
+  assert.equal(slant.home.kitchens, undefined); assert.equal(of(slant.home, 'furniture')[0].product, 'counter'); assert.equal(of(slant.home, 'furniture')[0].outline.length, 4);
+  assert.ok(slant.report.assumed.some(line => line.id === 'C' && /not straight/.test(line.text))); assert.ok(slant.report.largestError <= 0.02);
+  const plain = run(room({ furniture: [builtIn('C', 'Counter', 'left', [95, 5, 115, 95])] }), { plain: ['C'] });
+  assert.equal(plain.home.kitchens, undefined); assert.equal(of(plain.home, 'furniture')[0].product, 'shape');
+});
+
+test('bathroom items, stools, tables and appliances get their own models at the drawn size', () => {
+  const items = [['wc', 17.8, 28, 'wc'], ['basin', 20.6, 16.2, 'basin'], ['basin_counter', 24, 16, 'basin'], ['shower_36', 36, 36, 'shower'], ['shower_head', 6.4, 9, 'shower-head'], ['bathtub', 60, 30, 'bathtub'], ['pan_squat', 19.8, 26, 'squat-pan'], ['stool_bar', 16.2, 17.7, 'bar-stool'],
+    ['table_round', 18, 18, 'side-table'], ['table_triangle', 40, 22, 'coffee-table'], ['chair_office', 22, 19.1, 'office-chair'], ['washing_machine', 24, 24, 'washing-machine'], ['fridge', 30, 29.5, 'fridge'], ['fridge_wide', 36, 24.5, 'fridge'], ['sink_2_bowl', 45.9, 18, 'sink'], ['hob_2', 30, 13.5, 'hob']];
+  for (const [item, w, d, product] of items) for (const front of ['down', 'left']) {
+    const { home, report } = run(room({ furniture: [block('F', item, item, front, front === 'down' ? [20, 20, 20 + w, 20 + d] : [20, 20, 20 + d, 20 + w])] })), f = of(home, 'furniture')[0];
+    assert.equal(f.product, product, item); assert.ok(report.largestError <= 0.02, item); assert.ok(homeData(JSON.parse(JSON.stringify(home))), item);
+  }
+  // The library block has its square corner at the top left when it faces up; a mirrored one at the top right.
+  for (const [mirror, corner] of [[false, [20, 42]], [true, [60, 42]]]) {
+    const { home, draft } = run(room({ furniture: [{ ...block('F', 'table_triangle', 'Table', 'up', [20, 20, 60, 42]), mirror }] })), top = meshPlan(home, []).find(p => p.type === 'prism' && p.elementId === of(home, 'furniture')[0].id), points = top.polygon.map(p => [Math.round(p.x / 25.4), Math.round((draft.height - p.y) / 25.4)]);
+    const square = points.find((p, i) => { const [a, b] = [points[(i + 1) % 3], points[(i + 2) % 3]]; return Math.abs((a[0] - p[0]) * (b[0] - p[0]) + (a[1] - p[1]) * (b[1] - p[1])) < 1; });
+    assert.deepEqual(square, corner);
+  }
+  for (const [name, w, d, product] of [['Shower', 66, 30, 'shower'], ['Vanity', 38, 17, 'counter'], ['Basin counter', 31, 23, 'counter'], ['Study table', 41, 15, 'table'], ['Laundry table', 51, 24, 'table'], ['Shelf', 49, 16, 'built-in'], ['Buffet', 123, 24, 'built-in'], ['Closet', 94, 14.5, 'built-in']])
+    assert.equal(of(run(room({ furniture: [builtIn('F', name, 'down', [10, 10, 10 + w, 10 + d])] })).home, 'furniture')[0].product, product, name);
+});
+
+test('stairs rise the way the drawing says; an unknown way is listed as a guess', () => {
+  for (const [up, dir] of [['up', [0, -1]], ['down', [0, 1]], ['left', [-1, 0]], ['right', [1, 0]]]) {
+    const { home, report } = run(room({ stairs: [{ id: 'S', box: up === 'up' || up === 'down' ? [10, 10, 50, 80] : [10, 10, 80, 50], treads: 7, up }] })), f = of(home, 'furniture')[0];
+    assert.equal(f.product, 'stairs'); assert.equal(f.params.treads, 7); assert.equal(report.guessed.length, 0); assert.ok(report.largestError <= 0.02);
+    const steps = meshPlan(home, []).filter(p => p.elementId === f.id && p.type === 'box').sort((a, b) => a.size.z - b.size.z), low = steps[0].center, high = steps.at(-1).center;
+    assert.equal(steps.length, 7); assert.ok((high.x - low.x) * dir[0] + (high.y - low.y) * dir[1] > 500, up);
+  }
+  assert.ok(run(room({ stairs: [{ id: 'S', box: [10, 10, 50, 80], treads: 7, up: null }] })).report.guessed.some(line => line.id === 'S'));
+  const fixed = run(room({ stairs: [{ id: 'S', box: [10, 10, 50, 80], treads: 7, up: null }] }), { climbs: { S: 'down' } }); assert.equal(of(fixed.home, 'furniture')[0].rotation, 180); assert.equal(fixed.report.guessed.length, 0);
+  const lift = run(room({ rooms: [{ name: 'LIFT', open: false, boxes: [[5, 5, 115, 95]] }] })).home; assert.equal(of(lift, 'furniture')[0].product, 'lift'); near(of(lift, 'furniture')[0].width, 110 * 25.4);
 });

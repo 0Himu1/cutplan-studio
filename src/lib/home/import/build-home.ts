@@ -1,15 +1,18 @@
 /** Builds a home from a plan draft. The only place that does, whatever file the draft came from. Pure. */
 import { fromWallLocal, wallLength } from '../geometry.ts';
-import { BEAM_DEFAULT, DOOR_DEFAULTS, LEVEL_DEFAULT, WINDOW_DEFAULTS, type Door, type Furniture, type HomeData, type HomeElement, type RoomJoin, type Wall } from '../model.ts';
+import { BEAM_DEFAULT, DOOR_DEFAULTS, LEVEL_DEFAULT, WINDOW_DEFAULTS, type Door, type HomeData, type HomeElement, type RoomJoin, type Wall } from '../model.ts';
 import { defaultFloor, detectRooms, roomAt } from '../rooms.ts';
-import { boxCenter, boxHeight, boxWidth, type DraftOpening, type DraftPart, type Note, type PlanDraft } from './plan-draft.ts';
+import { boxCenter, boxHeight, boxWidth, type DraftOpening, type DraftPart, type Note, type PlanDraft, type PlanSide } from './plan-draft.ts';
+import { kitchenCounters } from './counters.ts';
 import { furnish, type FurnishOptions } from './furnish.ts';
 import { wallGraph, wallRuns, type RunPart } from './wall-runs.ts';
 
 export type ImportHeights = { ceiling: number; door: number; windowSill: number; window: number };
 export const IMPORT_HEIGHTS: ImportHeights = { ceiling: LEVEL_DEFAULT.height, door: DOOR_DEFAULTS.swing.height, windowSill: WINDOW_DEFAULTS.sliding.sill, window: WINDOW_DEFAULTS.sliding.height };
 const PARAPET_HEIGHT = 1000;
-export type BuildOptions = FurnishOptions & { heights?: Partial<ImportHeights> };
+/** Assumed rise of one stair step, and the length of a step when the drawing has no step lines (mm). */
+const STEP_RISE = 150, STEP_RUN = 250, LIFT_HEIGHT = 2300;
+export type BuildOptions = FurnishOptions & { heights?: Partial<ImportHeights>; /** Corrected climbing directions of stairs. */ climbs?: Record<string, PlanSide> };
 export type Notes = { assumed: Note[]; guessed: Note[]; changed: Note[]; leftOut: Note[] };
 export type BuiltHome = { home: HomeData; /** Draft id to the elements made for it. */ made: Record<string, string[]>; notes: Notes };
 
@@ -67,21 +70,41 @@ export function buildHome(draft: PlanDraft, newId: () => string, options: BuildO
   // Furniture, stairs and voids.
   let count = 0;
   const tag = () => `IM-${++count}`;
+  const counters = kitchenCounters(draft.furniture, newId, options.plain), pictures: string[] = [];
+  for (const [id, list] of Object.entries(counters.made)) made[id] = list;
+  notes.guessed.push(...counters.notes);
+  if (counters.kitchens.length) notes.assumed.push({ text: 'Kitchen counters are 900 mm high. The app chose their doors. The drawing has no wall cabinets, so there are none.' });
+  for (const [id, reason] of Object.entries(counters.refused)) notes.assumed.push({ id, text: `${draft.furniture.find(item => item.id === id)!.name} is a picture of a counter, not part of the kitchen tool: ${reason}.` });
   for (const item of draft.furniture) {
+    if (counters.made[item.id]) continue;
     if (Math.min(item.width, item.depth) < 10 || Math.max(item.width, item.depth) > 30_000) { notes.leftOut.push({ id: item.id, text: `${item.name} is ${Math.round(item.width)} × ${Math.round(item.depth)} mm, which the app cannot hold.` }); continue; }
     const result = furnish(item, newId, tag, options);
     for (const element of result.elements) put(item.id, element);
     if (result.guessed) notes.guessed.push(result.guessed);
     if (result.changed) notes.changed.push(result.changed);
     if (result.assumed) notes.assumed.push(result.assumed);
+    if (result.picture) pictures.push(item.name);
   }
-  for (const [mark, list] of [['stairs', draft.stairs], ['void', draft.voids]] as const) for (const part of list) {
-    const c = boxCenter(part.box), furniture: Furniture = { id: newId(), kind: 'furniture', name: mark === 'stairs' ? 'Stairs' : 'Void', product: 'floor-mark', tag: tag(), ...c, rotation: 0, width: boxWidth(part.box), depth: boxHeight(part.box), height: 10, elevation: 0, params: { mark, treads: 'treads' in part ? (part as { treads: number }).treads : 0 } };
-    put(part.id, furniture);
+  for (const drawn of draft.stairs) {
+    const fixed = options.climbs?.[drawn.id], part = fixed ? { ...drawn, up: fixed } : drawn, lying = part.up ? part.up === 'left' || part.up === 'right' : boxWidth(part.box) > boxHeight(part.box), up = part.up ?? (lying ? 'right' : 'up'), width = lying ? boxHeight(part.box) : boxWidth(part.box), depth = lying ? boxWidth(part.box) : boxHeight(part.box);
+    const treads = part.treads || Math.min(60, Math.max(1, Math.round(depth / STEP_RUN)));
+    if (width < 500 || width > 6000 || depth < 250 || depth > 15_000) { leave(part, `Stairs ${part.id} are ${Math.round(width)} × ${Math.round(depth)} mm. The app takes a width of 500 to 6000 mm and a length of 250 to 15,000 mm.`); continue; }
+    if (!part.up) notes.guessed.push({ id: part.id, box: part.box, text: `Stairs ${part.id}: the drawing does not say which way they climb.` });
+    if (!part.treads) notes.guessed.push({ id: part.id, box: part.box, text: `Stairs ${part.id}: the drawing does not show the steps. ${treads} are drawn.` });
+    put(part.id, { id: newId(), kind: 'furniture', name: 'Stairs', product: 'stairs', tag: tag(), ...boxCenter(part.box), rotation: { up: 0, right: 90, down: 180, left: 270 }[up], width, depth, height: treads * STEP_RISE, elevation: 0, params: { treads } });
+  }
+  for (const part of draft.voids) {
+    const width = boxWidth(part.box), depth = boxHeight(part.box);
+    if (Math.min(width, depth) < 100 || Math.max(width, depth) > 30_000) { leave(part, `Void ${part.id} is ${Math.round(width)} × ${Math.round(depth)} mm. The app takes 100 to 30,000 mm.`); continue; }
+    put(part.id, { id: newId(), kind: 'furniture', name: 'Void', product: 'void', tag: tag(), ...boxCenter(part.box), rotation: 0, width, depth, height: 10, elevation: 0, params: {} });
+  }
+  for (const area of draft.rooms) if (/^lift\b/i.test(area.name) && area.boxes.length === 1) {
+    const [box] = area.boxes, size = [boxWidth(box), boxHeight(box)];
+    if (Math.min(...size) >= 800 && Math.max(...size) <= 4000) put(null, { id: newId(), kind: 'furniture', name: area.name, product: 'lift', tag: tag(), ...boxCenter(box), rotation: 0, width: size[0], depth: size[1], height: LIFT_HEIGHT, elevation: 0, params: {} });
   }
 
   const joins = graph.joins.map(([a, b, thickness]): RoomJoin => thickness === undefined ? [node(a), node(b)] : [node(a), node(b), thickness]);
-  let home: HomeData = { level: { height: heights.ceiling, slabThickness: LEVEL_DEFAULT.slabThickness }, nodes, elements, roomMeta: {}, ...(joins.length ? { joins } : {}) };
+  let home: HomeData = { level: { height: heights.ceiling, slabThickness: LEVEL_DEFAULT.slabThickness }, nodes, elements, roomMeta: {}, ...(joins.length ? { joins } : {}), ...(counters.kitchens.length ? { kitchens: counters.kitchens } : {}) };
 
   // Rooms: one closed space can hold several named areas.
   const rooms = detectRooms(home), found = new Map<string, string[]>();
@@ -112,8 +135,10 @@ export function buildHome(draft: PlanDraft, newId: () => string, options: BuildO
   if (has('beam')) notes.assumed.push({ text: `Beams are ${BEAM_DEFAULT.depth} mm deep` });
   if (draft.parapets.length) notes.assumed.push({ text: `Parapets are ${PARAPET_HEIGHT} mm high` });
   if (has('furniture')) notes.assumed.push({ text: 'Furniture heights are typical sizes' });
-  const shapes = Object.values(home.elements).filter(e => e.kind === 'furniture' && e.product === 'shape').length;
-  if (shapes) notes.assumed.push({ text: `${shapes} items have no model yet, so they are named boxes of the right size` });
+  if (pictures.length) notes.assumed.push({ text: `Pictures only, with no cut list, because the workshop does not make this size: ${[...new Set(pictures)].join(', ')}` });
+  if (has('furniture') && Object.values(home.elements).some(e => e.kind === 'furniture' && e.product === 'stairs')) notes.assumed.push({ text: `Each stair step rises ${STEP_RISE} mm` });
+  const shapes = Object.values(home.elements).filter(e => e.kind === 'furniture' && e.product === 'shape').map(e => e.name);
+  if (shapes.length) notes.assumed.push({ text: `Plain boxes of the right size, because there is no model that fits: ${[...new Set(shapes)].join(', ')}` });
   for (const area of draft.unmeasured) notes.leftOut.push({ box: area.box, text: `${area.label}: not measured on site, so it is not built.` });
   return { home, made, notes };
 }

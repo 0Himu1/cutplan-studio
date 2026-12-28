@@ -3,6 +3,9 @@
  * so a mistake in the builder cannot hide here. Pure; mm.
  */
 import { columnOutline, beamOutline, fromWallLocal, furnitureOutline, pointInPolygon, toWallLocal, wallOutline, walls } from '../geometry.ts';
+import { outlines } from '../kitchen.ts';
+import { buildKitchen } from '../kitchen-parts.ts';
+import { boxCorners } from '../kitchen-review.ts';
 import { childrenOf, isOpening, type HomeElement, type Vec } from '../model.ts';
 import { detectRooms } from '../rooms.ts';
 import type { BuiltHome, Notes } from './build-home.ts';
@@ -92,7 +95,12 @@ export function checkHome(draft: PlanDraft, built: BuiltHome): ImportReport {
     const box = { x0: item.x - w, y0: item.y - d, x1: item.x + w, y1: item.y + d }, parts = (made[item.id] ?? []).map(key => home.elements[key]);
     // A dining table has no size of its own in the drawing, so only its place can be measured.
     const table = parts.length === 1 && parts[0]?.kind === 'furniture' && parts[0].product === 'dining-table' ? parts[0] : null;
-    if (table || guessed.has(item.id)) errors.push({ id: item.id, kind: 'furniture', box, error: table ? Math.max(Math.abs(table.x - item.x), Math.abs(table.y - item.y)) : Math.max(item.width, item.depth) });
+    const inKitchen = made[item.id]?.[0]?.startsWith('kitchen:') ? made[item.id] : null;
+    if (inKitchen) {
+      // A counter is measured by its worktop, a sink or hob by the product as it is built.
+      const points = inKitchen.map(key => { const [, id, bay] = key.split(':'), kitchen = home.kitchens?.find(k => k.id === id); if (!kitchen) return []; return bay ? buildKitchen(kitchen).parts.filter(p => p.elementId === key && (p.label === 'Sink' || p.label === 'Built-in hob')).flatMap(p => boxCorners(p)) : outlines(kitchen).flat(); });
+      errors.push({ id: item.id, kind: 'furniture', box, error: points.some(p => !p.length) ? Math.max(item.width, item.depth) : difference(bounds(points.flat()), box) });
+    } else if (table || guessed.has(item.id)) errors.push({ id: item.id, kind: 'furniture', box, error: table ? Math.max(Math.abs(table.x - item.x), Math.abs(table.y - item.y)) : Math.max(item.width, item.depth) });
     else compare('furniture', item.id, box, outline);
   }
   const names = detectRooms(home).map(room => ` / ${room.name} / `);

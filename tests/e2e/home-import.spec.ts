@@ -107,5 +107,5 @@ test('a guessed table size and a split closet can be corrected before the import
   await expect(page.locator('.cad-status')).toContainText('4 rooms', { timeout: 20_000 });
   const furniture = (Object.values(JSON.parse((await raw(page))!).homes[0].elements) as { kind: string; product?: string; name?: string; width: number; depth: number }[]).filter(item => item.kind === 'furniture');
   expect(furniture.filter(item => item.width === 1000 && item.depth === 800)).toHaveLength(1);
-  expect(furniture).toHaveLength(13); // 12 in the sample and the table; the closet is one shape, not two units
+  expect(furniture).toHaveLength(10); // 12 in the sample and the table; the counter, sink and hob are a kitchen, and the closet is one shape
 });

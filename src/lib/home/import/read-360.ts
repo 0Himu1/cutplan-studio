@@ -78,7 +78,7 @@ export function read360(raw: unknown): PlanDraft {
       if (kind !== 'swing' && kind !== 'double' && kind !== 'sliding' && kind !== 'open') return fail(`${id} is an unknown kind of opening.`);
       return { id, box: toBox(b), label: cleanText(item.use), kind, hinge: side(item.hinge, id), swing: side(item.swing, id) };
     }),
-    stairs: stairs.map(({ id, item, raw: b }) => ({ id, box: toBox(b), treads: isNumber(item.treads) ? Math.min(60, Math.max(0, Math.round(item.treads))) : 0 })),
+    stairs: stairs.map(({ id, item, raw: b }) => ({ id, box: toBox(b), treads: isNumber(item.treads) ? Math.min(60, Math.max(0, Math.round(item.treads))) : 0, up: side(item.up, id) })),
     rooms, furniture,
     unmeasured: list('unmeasured').map(item => ({ label: cleanText(item.label) || 'Unnamed area', box: toBox(rawBox(item.box, 'An unmeasured area')) })),
     ...(placed ? { page: placed } : {}),

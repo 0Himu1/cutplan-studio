@@ -7,17 +7,18 @@ import { roundedOutline } from '../furniture/detail-profiles.ts';
 import { furnitureToPlan } from './geometry.ts';
 import type { Furniture } from './model.ts';
 import type { Box, Cylinder, MeshMaterial, Primitive } from './mesh-plan.ts';
+import { fixtureModel, fixtureSymbol } from './fixture-models.ts';
 import { cabinetBoxes, isCabinetProduct, type CabinetBox } from './cabinetry.ts';
 
-type Pose = Pick<Furniture, 'x' | 'y' | 'rotation' | 'elevation'> & { id: string };
+export type Pose = Pick<Furniture, 'x' | 'y' | 'rotation' | 'elevation'> & { id: string };
 const DEG = Math.PI / 180;
 
 /** Box in the item's local frame: centre (lx, ly), size w (across) × d (front-back), z0..z1 above the item's base. */
-function lbox(p: Pose, lx: number, ly: number, w: number, d: number, z0: number, z1: number, material: MeshMaterial): Box {
+export function lbox(p: Pose, lx: number, ly: number, w: number, d: number, z0: number, z1: number, material: MeshMaterial): Box {
   const c = furnitureToPlan(p, lx, ly);
   return { type: 'box', elementId: p.id, center: { x: c.x, y: c.y, z: p.elevation + (z0 + z1) / 2 }, size: { x: Math.max(1, w), y: Math.max(1, d), z: Math.max(1, z1 - z0) }, angle: p.rotation * DEG, material };
 }
-function lcyl(p: Pose, lx: number, ly: number, r: number, z0: number, z1: number, material: MeshMaterial): Cylinder {
+export function lcyl(p: Pose, lx: number, ly: number, r: number, z0: number, z1: number, material: MeshMaterial): Cylinder {
   const c = furnitureToPlan(p, lx, ly);
   return { type: 'cylinder', elementId: p.id, center: { x: c.x, y: c.y, z: p.elevation + (z0 + z1) / 2 }, radius: Math.max(1, r), height: Math.max(1, z1 - z0), material };
 }
@@ -89,7 +90,16 @@ function bedModel(p: Pose, f: Furniture): Primitive[] {
   return out;
 }
 
-function tableModel(p: Pose, f: Furniture, material: MeshMaterial = 'wood'): Primitive[] {
+/** Corners of a triangle table; its square corner is at the front. */
+function triangle(f: Pick<Furniture, 'width' | 'depth' | 'params'>): [number, number][] | null {
+  const w = f.width / 2, d = f.depth / 2, side = f.params.shape === 'triangle-left' ? -1 : f.params.shape === 'triangle-right' ? 1 : 0;
+  return side ? [[side * w, d], [-side * w, d], [side * w, -d]] : null;
+}
+
+export function tableModel(p: Pose, f: Furniture, material: MeshMaterial = 'wood'): Primitive[] {
+  const corners = triangle(f);
+  if (corners) return [{ type: 'prism', elementId: p.id, material, z0: p.elevation + f.height - 35, z1: p.elevation + f.height, polygon: corners.map(([x, y]) => furnitureToPlan(p, x, y)) },
+    ...corners.map(([x, y]) => { const [cx, cy] = [corners.reduce((s, c) => s + c[0], 0) / 3, corners.reduce((s, c) => s + c[1], 0) / 3]; return lbox(p, x + (cx - x) * 0.3, y + (cy - y) * 0.3, 45, 45, 0, f.height - 35, 'wood-dark'); })];
   if (f.params.shape === 'round') return [lcyl(p, 0, 0, Math.min(f.width, f.depth) / 2, f.height - 35, f.height, material), lcyl(p, 0, 0, 60, 0, f.height - 35, 'wood-dark'), lcyl(p, 0, 0, Math.min(f.width, f.depth) / 4, 0, 25, 'wood-dark')];
   return [lbox(p, 0, 0, f.width, f.depth, f.height - 35, f.height, material), ...legs(p, f.width, f.depth, 70, 60, f.height - 35, 'wood-dark')];
 }
@@ -130,7 +140,7 @@ export function furniturePrimitives(f: Furniture): Primitive[] {
     }
     case 'shape': return f.outline ? [{ type: 'prism', elementId: p.id, material: 'wood', z0: p.elevation, z1: p.elevation + f.height, polygon: f.outline.map(([x, y]) => furnitureToPlan(p, x * f.width, y * f.depth)) }] : [lbox(p, 0, 0, f.width, f.depth, 0, f.height, 'wood')];
     case 'floor-mark': return [lbox(p, 0, 0, f.width, f.depth, 0, f.height, f.params.mark === 'void' ? 'screen' : 'column')];
-    default: return [lbox(p, 0, 0, f.width, f.depth, 0, f.height, 'wood')];
+    default: return fixtureModel(p, f) ?? [lbox(p, 0, 0, f.width, f.depth, 0, f.height, 'wood')];
   }
 }
 
@@ -174,7 +184,7 @@ export function planSymbol(f: Pick<Furniture, 'product' | 'width' | 'depth' | 'h
       if (chaise) shapes.push({ kind: 'line', x1: chaise * (inner / 2 - SOFA.chaise), y1: top + mainDepth, x2: chaise * (inner / 2), y2: top + mainDepth, style: 'detail' });
       return shapes;
     }
-    case 'coffee-table': return [f.params.shape === 'round' ? { kind: 'circle', cx: 0, cy: 0, r: Math.min(w, d) / 2, style: 'outline' } : rect(0, 0, w, d, 'outline', 20)];
+    case 'coffee-table': { const corners = triangle(f); if (corners) return [{ kind: 'poly', points: corners, style: 'outline' }]; return [f.params.shape === 'round' ? { kind: 'circle', cx: 0, cy: 0, r: Math.min(w, d) / 2, style: 'outline' } : rect(0, 0, w, d, 'outline', 20)]; }
     case 'dining-table': {
       const table: PlanShape = f.params.shape === 'round' ? { kind: 'circle', cx: 0, cy: 0, r: Math.min(w, d) / 2, style: 'outline' } : rect(0, 0, w, d, 'outline', 10);
       const chairs = chairSpots(f).flatMap(spot => {
@@ -196,6 +206,6 @@ export function planSymbol(f: Pick<Furniture, 'product' | 'width' | 'depth' | 'h
       const treads = Math.max(0, Number(f.params.treads ?? 0)), lines = Array.from({ length: Math.max(0, treads - 1) }, (_, i) => (i + 1) / treads - 0.5);
       return [rect(0, 0, w, d, 'outline'), ...lines.map((t): PlanShape => d >= w ? { kind: 'line', x1: -w / 2, y1: t * d, x2: w / 2, y2: t * d, style: 'detail' } : { kind: 'line', x1: t * w, y1: top, x2: t * w, y2: -top, style: 'detail' })];
     }
-    default: return [rect(0, 0, w, d, 'outline')];
+    default: return fixtureSymbol(f) ?? [rect(0, 0, w, d, 'outline')];
   }
 }

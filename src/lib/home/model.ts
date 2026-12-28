@@ -45,7 +45,7 @@ export type WallAnchor = { wallId: string; side: Side; offset: number; gap: numb
 export interface Furniture extends Base { kind: 'furniture'; product: string; tag: string; x: number; y: number; rotation: number; width: number; depth: number; height: number; elevation: number; params: Record<string, ParamValue>; anchor?: WallAnchor; locked?: boolean;
   /** Cabinetry only: the cabinet-engine input that is manufactured (kept in step with the footprint). */
   cabinet?: FurnitureInput;
-  /** Plain shapes only: corner points as parts of the width and depth (-0.5 to 0.5), when the shape is not a rectangle. */
+  /** Plain shapes and counters only: corner points as parts of the width and depth (-0.5 to 0.5), when the shape is not a rectangle. */
   outline?: [number, number][] }
 
 export type HomeElement = Wall | Door | Window | Column | Beam | Balcony | Furniture;
@@ -176,7 +176,7 @@ function parseElement(id: string, raw: unknown): HomeElement | null {
         if (!parsed || Math.abs(parsed.widthMm - base.width) > 1 || Math.abs(parsed.heightMm - base.height) > 1 || Math.abs(parsed.depthMm - base.depth) > 1) return null;
         cabinet = parsed;
       } else if (raw.cabinet !== undefined) return null;
-      const outline = raw.outline === undefined ? undefined : item.id === 'shape' ? parseOutline(raw.outline) : null;
+      const outline = raw.outline === undefined ? undefined : item.outlined ? parseOutline(raw.outline) : null;
       if (outline === null) return null;
       return { ...base, ...name, ...(outline ? { outline } : {}), ...(anchor ? { anchor } : {}), ...(raw.locked ? { locked: true } : {}), ...(cabinet ? { cabinet } : {}) };
     }

@@ -2,10 +2,11 @@
 
 import { useRouter } from 'next/navigation';
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { outlines } from '@/lib/home/kitchen';
 import { columnOutline, fromWallLocal, furnitureOutline, homeBounds, wallOutline, walls } from '@/lib/home/geometry';
 import { IMPORT_HEIGHTS, buildHome, type BuildOptions, type ImportHeights } from '@/lib/home/import/build-home';
 import { TOLERANCE_MM, checkHome, type ImportReport } from '@/lib/home/import/check-home';
-import { ImportError, type Box, type Note, type PlanDraft } from '@/lib/home/import/plan-draft';
+import { ImportError, type Box, type Note, type PlanDraft, type PlanSide } from '@/lib/home/import/plan-draft';
 import { NO_FIXES, applyFixes, type Fixes } from '@/lib/home/import/read-drawing';
 import { openDwg } from '@/lib/home/import/open-dwg';
 import { loadPdf, type TracePage } from '@/lib/home/import/open-trace';
@@ -89,10 +90,11 @@ function PlanPreview({ draft: source, page, settings, onRescale, onClose }: { dr
   const [fixed, setFixed] = useState({ source, fixes: NO_FIXES }), fixes = fixed.source === source ? fixed.fixes : NO_FIXES, setFixes = (change: (all: Fixes) => Fixes) => setFixed({ source, fixes: change(fixes) });
   const draft = useDeferredValue(useMemo(() => applyFixes(source, fixes), [source, fixes]));
   const [heights, setHeights] = useState<ImportHeights>(IMPORT_HEIGHTS);
+  const [climbs, setClimbs] = useState<Record<string, PlanSide>>({});
   const [plain, setPlain] = useState<string[]>([]);
   const [sizes, setSizes] = useState<NonNullable<BuildOptions['sizes']>>({});
   const [focus, setFocus] = useState<Box | null>(null);
-  const options = useDeferredValue(useMemo<BuildOptions>(() => ({ heights, plain, sizes }), [heights, plain, sizes]));
+  const options = useDeferredValue(useMemo<BuildOptions>(() => ({ heights, plain, sizes, climbs }), [heights, plain, sizes, climbs]));
   const { home, report } = useMemo(() => {
     const built = buildHome(draft, () => crypto.randomUUID(), options);
     return { home: built.home, report: checkHome(draft, built) };
@@ -108,7 +110,8 @@ function PlanPreview({ draft: source, page, settings, onRescale, onClose }: { dr
   };
   // One row per item, so ticking the box changes the row and does not replace it.
   const kept = plain.map((id): Note => ({ id, text: `${nameOf(id)} is one plain shape.` })), changed = [...report.changed.filter(note => !note.id || !plain.includes(note.id)), ...kept];
-  const guessed = report.guessed.filter(note => !note.id || !plain.includes(note.id));
+  const climbing = Object.keys(climbs).map((id): Note => ({ id, text: `Stairs ${id}: you chose which way they climb.` }));
+  const guessed = [...climbing, ...report.guessed].filter(note => !note.id || !plain.includes(note.id));
   const toggle = (id: string, on: boolean) => <label className="flex items-center gap-2 mt-1 min-h-8"><input type="checkbox" checked={on} onChange={event => setPlain(list => event.target.checked ? [...list, id] : list.filter(item => item !== id))} />Use one plain shape instead</label>;
 
   return <>
@@ -124,7 +127,7 @@ function PlanPreview({ draft: source, page, settings, onRescale, onClose }: { dr
         {wrong.length > 0 && <Section title="Wrong or missing" count={wrong.length} alert>{wrong.map(e => row({ id: e.id, box: e.box, text: `${nameOf(e.id)} (${e.kind}): ${e.error.toFixed(0)} mm` }))}</Section>}
         {report.leftOut.length > 0 && <Section title="Left out" count={report.leftOut.length}>{report.leftOut.map((note, i) => row(note, null, `out-${i}`))}</Section>}
         {guessed.length > 0 && <Section title="Guessed" count={guessed.length}>{guessed.map(note => row(note, note.id && draft.furniture.some(f => f.id === note.id) ? <>
-          <TableSize name={nameOf(note.id)} onChange={size => setSizes(all => ({ ...all, [note.id!]: size }))} />{toggle(note.id, false)}</> : note.id && draft.openings.some(o => o.id === note.id) ? <OpeningFix opening={draft.openings.find(o => o.id === note.id)!} onChange={fix => setFixes(all => ({ ...all, openings: { ...all.openings, [note.id!]: fix } }))} /> : null, `guess-${note.id ?? note.text}`))}</Section>}
+          {/^dining_/.test(draft.furniture.find(f => f.id === note.id)?.item ?? '') && <TableSize name={nameOf(note.id)} onChange={size => setSizes(all => ({ ...all, [note.id!]: size }))} />}{toggle(note.id, false)}</> : note.id && draft.openings.some(o => o.id === note.id) ? <OpeningFix opening={draft.openings.find(o => o.id === note.id)!} onChange={fix => setFixes(all => ({ ...all, openings: { ...all.openings, [note.id!]: fix } }))} /> : note.id && /climb/.test(note.text) ? <label className="flex items-center gap-2 mt-1">Climbs towards<select aria-label={`Stairs ${note.id} climb towards`} value={climbs[note.id] ?? ''} onChange={event => { const side = event.target.value as PlanSide; if (side) setClimbs(all => ({ ...all, [note.id!]: side })); }}><option value="">Not known</option><option value="up">Top of the plan</option><option value="down">Bottom of the plan</option><option value="left">Left</option><option value="right">Right</option></select></label> : null, /climb/.test(note.text) ? `climb-${note.id}` : `guess-${note.id ?? ''}${note.text}`))}</Section>}
         {changed.length > 0 && <Section title="Moved or resized" count={changed.length}>{changed.map(note => row(note, note.id ? toggle(note.id, plain.includes(note.id)) : null, note.id ?? note.text))}</Section>}
         <Section title="Assumed, not in the drawing" count={report.assumed.length}>{report.assumed.map((note, i) => row(note, null, `assumed-${i}`))}</Section>
         {settings && <FurnitureFixes items={source.furniture} fixes={fixes.furniture} onChange={furniture => setFixes(all => ({ ...all, furniture }))} onShow={item => { const turned = item.front === 'left' || item.front === 'right', w = (turned ? item.depth : item.width) / 2, d = (turned ? item.width : item.depth) / 2; setFocus({ x0: item.x - w, y0: item.y - d, x1: item.x + w, y1: item.y + d }); }} />}
@@ -216,6 +219,7 @@ function PlanPicture({ home, draft, page, focus, onFocusEnd, onRescale }: { home
       const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => fromWallLocal(home, wall, element.offset + u * element.width / 2, v * wall.thickness / 2));
       return <polygon key={element.id} points={pts(corners)} fill={element.kind === 'window' ? '#7dd3fc' : '#ffffff'} stroke="#0369a1" strokeWidth={line} />;
     })}
+    {home.kitchens?.flatMap(kitchen => outlines(kitchen).map((outline, i) => <polygon key={`${kitchen.id}-${i}`} points={pts(outline)} fill="none" stroke="#2563eb" strokeWidth={line} />))}
     {mark && <rect {...mark} fill="#f59e0b" fillOpacity={0.2} stroke="#d97706" strokeWidth={3 * line} data-testid="import-focus" />}
   </svg>;
   return sketch ? <MeasureTool lines={sketch.lines} line={line} onRescale={onRescale}>{drawing}</MeasureTool> : drawing;

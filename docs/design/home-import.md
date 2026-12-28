@@ -1,6 +1,6 @@
 # Home import: floor plans from PDF, DXF and DWG
 
-Status: Phase 5 (tracing) built. Missing objects are Phase 6. Branch `feature/home-import`.
+Status: Phase 6 (missing objects) built. Better 3D is Phase 7. Branch `feature/home-import`.
 
 **This repository is public.** Only the invented sample flat may appear here. Results for client plans are reported to the owner in chat.
 
@@ -23,6 +23,7 @@ Choose a plan file, check a preview, press Import, and get a new home with the r
 | 4 | Sample flat, DWG | Same as its DXF | 0.61 mm | 2.0 s to the preview |
 | 5 | Sample flat, PDF of lines, traced | 5 walls and 1 crossing | under 1 mm (limit 12.7 mm) | |
 | 5 | Sample flat, picture turned by 2 degrees, traced | 4 walls | 0.8 mm (limit 12.7 mm) | |
+| 6 | Sample flat (import file and DXF) | Furniture 12/12, no plain boxes left; the counter, sink and hob are one kitchen | 0.00 mm, 0.61 mm | - |
 
 Phase 3 and 4 errors compare the plan read from the lines with the exact plan. The limit is still 3.2 mm.
 
@@ -166,6 +167,26 @@ Tested outside the app. Nothing was added to `package.json`. Each reader turns t
 - When one dot of a picture is wider than 1/4 inch, the panel says that 1/2 inch is hard to reach.
 - Undo does not change the picture, and **Download layout** does not include it.
 - HEIC photos must be saved as JPG first.
+
+## Phase 6: missing objects
+
+### What was built
+
+- **New catalog items** (`catalog-fixtures.ts`, `fixture-models.ts`): toilet, squat pan, wash basin, shower tray, shower head, bathtub, bar stool, side table, table or desk, office chair, washing machine, refrigerator, kitchen sink, hob, stairs, void and lift shaft. The coffee table can be a triangle. Every part of a model stays inside the size of its item.
+- **Counters become kitchens** (`import/counters.ts`). Each counter is its own kitchen with one straight run, because a kitchen has one depth and drawn counters often differ. A counter that goes round a column becomes one kitchen for each depth. The sink and hob keep their exact place and size. The app chooses the doors, puts none behind another counter, and adds no wall cabinets.
+- **Counters the kitchen tool cannot hold** (slanted, or too small or deep) are a `counter` with the drawn outline. The report gives the reason.
+- **Built-ins outside the workshop's sizes** are a `built-in`: a picture with doors, drawers or shelves, and no cut list. The report names them.
+- **Stairs** climb the way the drawing says. If it does not say, the way is listed as a guess and can be set in the preview. **Voids** cannot be walked on. A room named LIFT gets a lift shaft of its size.
+- **Warnings:** a chair or stool under a table or desk no longer overlaps it, and does not block the front of the desk. A corner sofa counts as an L, so a table can stand in its corner. Real clashes still warn.
+- **Older homes:** `shape` and `floor-mark` still open unchanged. There is a test for this.
+
+### Limits of Phase 6
+
+- Assumed heights: counters 900 mm, basin counters 850 mm, each stair step 150 mm, lift 2300 mm.
+- A free-standing refrigerator is its own item, not a part of a kitchen.
+- The counters of one kitchen are separate in Kitchen studio.
+- A void is a dark area on the floor. The floor under it is not cut.
+- Meeting tables and the manager desk of the block library have no model and stay plain boxes, which the report names.
 
 ## Open questions for the owner
 
