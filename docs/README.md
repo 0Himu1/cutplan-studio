@@ -1,6 +1,6 @@
 # Project documentation
 
-**Start here:** [Task record](TASKS.md), with the current state, pending tasks and completed work.
+**Start here:** [Task record](TASKS.md), with the current state, pending tasks and completed work. New to the project? Read the [project history](HISTORY.md) first.
 
 **Cabinet interaction research** — [Click-to-build wardrobe study](reference-study/cabinet-reel.md) · [Local replay with frame bookmarks and narration](reference-study/cabinet-reel/replay.html). The click editor based on it has been live since 23 December 2026. [Click editor plan](reference-study/plan-click-editor.md).
 
