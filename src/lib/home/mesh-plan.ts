@@ -3,15 +3,18 @@
  * Plan (x, y) maps to three.js (x, z); `z` here is height above the finished floor.
  */
 import { buildKitchen } from './kitchen-parts.ts';
-import { add, angleOf, balconyOutline, cross, dist, fromWallLocal, norm, perp, pointInPolygon, scale, sub, toWallLocal, wallLength, wallOutline, walls } from './geometry.ts';
-import { childrenOf, isOpening, type Balcony, type Door, type HomeData, type Opening, type Vec, type Wall, type Window } from './model.ts';
+import { add, angleOf, balconyOutline, cross, dist, dot, fromWallLocal, norm, perp, pointInPolygon, scale, signedArea, sub, columnOutline, toWallLocal, wallLength, wallOutline, walls } from './geometry.ts';
+import { childrenOf, isOpening, type Balcony, type Column, type Door, type HomeData, type Opening, type Vec, type Wall, type Window } from './model.ts';
 import type { Room } from './rooms.ts';
+import { roomLamps, roomNear, sideRooms } from './finishes.ts';
 import { furniturePrimitives } from './furniture-models.ts';
 
-export type MeshMaterial = 'wall' | 'wall-cap' | 'floor-wood' | 'floor-tile' | 'floor-stone' | 'slab' | 'door' | 'frame' | 'glass' | 'metal' | 'column' | 'beam' | 'parapet'
+export type MeshMaterial = 'wall' | 'wall-cap' | 'floor-wood' | 'floor-wood-dark' | 'floor-tile' | 'floor-tile-dark' | 'floor-stone' | 'floor-marble' | 'ceiling' | 'lamp' | 'slab' | 'door' | 'frame' | 'glass' | 'metal' | 'column' | 'beam' | 'parapet'
   | 'fabric' | 'cushion' | 'wood' | 'wood-dark' | 'screen' | 'mattress' | 'linen' | 'leaf' | 'pot' | 'rug'
   | 'cab-body' | 'cab-front' | 'cab-back' | 'blush' | 'sage' | 'strip';
-export type Prism = { type: 'prism'; elementId: string; polygon: Vec[]; z0: number; z1: number; material: MeshMaterial; cap?: MeshMaterial };
+/** `room` (index in the room list) gives a part its lamp light. `sides` does the same for each side of a prism, and its wall colour. */
+type InRoom = { room?: number };
+export type Prism = InRoom & { sides?: number[]; type: 'prism'; elementId: string; polygon: Vec[]; z0: number; z1: number; material: MeshMaterial; cap?: MeshMaterial };
 /**
  * How a moving part (door leaf, window sash, sliding panel) reaches its fully open pose from the closed pose it is built in.
  * swing: rotate by `angle` (plan radians, positive = towards increasing atan2 angle) about a vertical axis through `pivot`.
@@ -19,10 +22,10 @@ export type Prism = { type: 'prism'; elementId: string; polygon: Vec[]; z0: numb
  */
 export type Motion = ({ kind: 'swing'; pivot: Vec; angle: number; fold?:Vec } | { kind: 'slide'; offset: Vec }) & {start?:number;end?:number; drawer?:number};
 /** size.x runs along `angle` (radians, plan), size.y across it, size.z vertical. Boxes with `motion` are built closed. */
-export type Box = { type: 'box'; elementId: string; center: { x: number; y: number; z: number }; size: { x: number; y: number; z: number }; angle: number; material: MeshMaterial; motion?: Motion };
-export type Cylinder = { type: 'cylinder'; elementId: string; center: { x: number; y: number; z: number }; radius: number; height: number; material: MeshMaterial };
+export type Box = InRoom & { type: 'box'; elementId: string; center: { x: number; y: number; z: number }; size: { x: number; y: number; z: number }; angle: number; material: MeshMaterial; motion?: Motion };
+export type Cylinder = InRoom & { type: 'cylinder'; elementId: string; center: { x: number; y: number; z: number }; radius: number; height: number; material: MeshMaterial };
 export type Primitive = Prism | Box | Cylinder;
-export interface MeshOptions { drawer?:number; /** Cut-away height (dollhouse); walls, columns and openings above it are trimmed. */ cut?: number; /** Fully open angle for swing doors. */ doorAngleDeg?: number; /** Fully open angle for casement sashes. */ windowAngleDeg?: number }
+export interface MeshOptions { drawer?:number; /** Cut-away height (dollhouse); walls, columns and openings above it are trimmed. */ cut?: number; /** Fully open angle for swing doors. */ doorAngleDeg?: number; /** Fully open angle for casement sashes. */ windowAngleDeg?: number; /** Close the rooms with a ceiling, for views from inside. */ ceiling?: boolean; /** Tell each part which room lights it. */ lit?: boolean }
 
 /** Sutherland–Hodgman clip of a polygon to u ∈ [u0, u1] in a wall's local frame. */
 export function clipToSpan(home: HomeData, wall: Wall, polygon: Vec[], u0: number, u1: number): Vec[] {
@@ -44,13 +47,62 @@ export function clipToSpan(home: HomeData, wall: Wall, polygon: Vec[], u0: numbe
 
 const openingSpan = (opening: Opening) => opening.kind === 'door' ? { bottom: 0, top: opening.height } : { bottom: opening.sill, top: opening.sill + opening.height };
 
-function wallPrimitives(home: HomeData, wall: Wall, top: number): Primitive[] {
+/** Smallest solid footprint worth drawing (mm2). */
+const MIN_FOOTPRINT = 1;
+
+/** Keep the part of a polygon on one side of the line a-b (`side` 1 = left of a to b). */
+function clipHalf(polygon: Vec[], a: Vec, b: Vec, side: 1 | -1): Vec[] {
+  const d = norm(sub(b, a)), at = (p: Vec) => side * cross(d, sub(p, a)), out: Vec[] = [];
+  polygon.forEach((p, i) => {
+    const q = polygon[(i + 1) % polygon.length], sp = at(p), sq = at(q);
+    if (sp >= 0) out.push(p);
+    if ((sp >= 0) !== (sq >= 0)) out.push(add(p, scale(sub(q, p), sp / (sp - sq))));
+  });
+  return out;
+}
+
+const footprint = (polygon: Vec[]) => polygon.length < 3 ? 0 : Math.abs(signedArea(polygon));
+
+/** Column outline with its corners in increasing-angle order; a round one matches the 28 sides drawn in 3D. */
+function columnFootprint(column: Column): Vec[] {
+  if (column.shape !== 'round') return columnOutline(column);
+  return Array.from({ length: 28 }, (_, i) => { const a = i / 28 * 2 * Math.PI; return { x: column.x + Math.cos(a) * column.width / 2, y: column.y + Math.sin(a) * column.width / 2 }; });
+}
+
+/** Take a convex hole out of a polygon. Returns null when they do not overlap. */
+function cutOut(polygon: Vec[], hole: Vec[]): Vec[][] | null {
+  const outside: Vec[][] = [];
+  let rest = polygon;
+  for (let i = 0; i < hole.length; i++) {
+    const a = hole[i], b = hole[(i + 1) % hole.length], piece = clipHalf(rest, a, b, -1);
+    if (footprint(piece) > MIN_FOOTPRINT) outside.push(piece);
+    rest = clipHalf(rest, a, b, 1);
+    if (footprint(rest) <= MIN_FOOTPRINT) return null;
+  }
+  return outside;
+}
+
+/** A wall and a column that fill the same space show stripes, so the column keeps it and the wall gives way. */
+function cutColumns(prisms: Prism[], columns: Column[]): Prism[] {
+  return columns.reduce((list, column) => {
+    const hole = columnFootprint(column);
+    return list.flatMap(prism => {
+      if (prism.z0 >= column.height) return [prism];
+      const pieces = cutOut(prism.polygon, hole);
+      if (!pieces) return [prism];
+      const top = Math.min(prism.z1, column.height);
+      return [...pieces.map(polygon => ({ ...prism, polygon, z1: top })), ...(prism.z1 - top > 1 ? [{ ...prism, z0: top }] : [])];
+    });
+  }, prisms);
+}
+
+function wallPrimitives(home: HomeData, wall: Wall, top: number): Prism[] {
   const outline = wallOutline(home, wall), z0 = wall.baseOffset, z1 = Math.min(z0 + wall.height, top);
   if (z1 <= z0) return [];
   const openings = childrenOf(home, wall.id).filter(isOpening).sort((a, b) => a.offset - b.offset);
-  const prism = (polygon: Vec[], from: number, to: number): Prism[] => polygon.length >= 3 && to - from > 1 ? [{ type: 'prism', elementId: wall.id, polygon, z0: from, z1: to, material: 'wall', cap: 'wall-cap' }] : [];
+  const prism = (polygon: Vec[], from: number, to: number): Prism[] => footprint(polygon) > MIN_FOOTPRINT && to - from > 1 ? [{ type: 'prism', elementId: wall.id, polygon, z0: from, z1: to, material: 'wall', cap: 'wall-cap' }] : [];
   if (!openings.length) return prism(outline, z0, z1);
-  const out: Primitive[] = [];
+  const out: Prism[] = [];
   let cursor = -Infinity;
   openings.forEach((opening, index) => {
     const u0 = opening.offset - opening.width / 2, u1 = opening.offset + opening.width / 2, span = openingSpan(opening);
@@ -70,7 +122,7 @@ const box = (elementId: string, at: Vec, z0: number, z1: number, along: number, 
 function doorPrimitives(home: HomeData, wall: Wall, door: Door, top: number, openDeg: number): Primitive[] {
   const d = norm(sub(home.nodes[wall.endNode], home.nodes[wall.startNode])), angle = angleOf(d), out: Primitive[] = [];
   const height = Math.min(door.height, top), frame = 40;
-  if (height <= 0) return out;
+  if (height <= 0 || door.subtype === 'open') return out;
   // Jambs and head.
   for (const u of [door.offset - door.width / 2 + frame / 2, door.offset + door.width / 2 - frame / 2]) out.push(box(door.id, fromWallLocal(home, wall, u, 0), 0, height, frame, wall.thickness + 10, angle, 'frame'));
   if (door.height <= top) out.push(box(door.id, fromWallLocal(home, wall, door.offset, 0), door.height - frame, door.height, door.width, wall.thickness + 10, angle, 'frame'));
@@ -164,9 +216,10 @@ export function meshPlan(home: HomeData, rooms: Room[], options: MeshOptions = {
   const top = options.cut ?? Infinity, openDeg = options.doorAngleDeg ?? 90, windowDeg = options.windowAngleDeg ?? 70, out: Primitive[] = [];
   for (const kitchen of home.kitchens??[]) out.push(...buildKitchen(kitchen,options.drawer).parts);
   for (const room of rooms) out.push({ type: 'prism', elementId: `room:${room.key}`, polygon: room.inner, z0: -20, z1: 0, material: `floor-${room.floor}` as MeshMaterial });
+  const columns = Object.values(home.elements).filter((element): element is Column => element.kind === 'column');
   for (const wall of walls(home)) {
     if (wallLength(home, wall) < 1) continue;
-    out.push(...wallPrimitives(home, wall, top));
+    out.push(...cutColumns(wallPrimitives(home, wall, top), columns));
     for (const child of childrenOf(home, wall.id)) {
       if (child.kind === 'door') out.push(...doorPrimitives(home, wall, child, top, openDeg));
       else if (child.kind === 'window') out.push(...windowPrimitives(home, wall, child, top, rooms, windowDeg));
@@ -186,5 +239,38 @@ export function meshPlan(home: HomeData, rooms: Room[], options: MeshOptions = {
       if (length >= 1) out.push(box(element.id, scale(add(element.start, element.end), 0.5), element.bottomElevation, element.bottomElevation + element.depth, length, element.width, angleOf(sub(element.end, element.start)), 'beam'));
     }
   }
-  return out;
+  return inRooms(out, home, rooms, options);
+}
+
+const LAMP = { radius: 170, height: 45 };
+
+/** The inside edges of an opening run across the wall and face no room; they follow the room on the longest side of the piece. */
+function withReveals({ polygon, sides }: { polygon: Vec[]; sides: number[] }, home: HomeData, wall: Wall) {
+  const along = norm(sub(home.nodes[wall.endNode], home.nodes[wall.startNode])), edge = (i: number) => sub(polygon[(i + 1) % polygon.length], polygon[i]);
+  const beside = sides.reduce((best, room, i) => room >= 0 && (best < 0 || Math.hypot(edge(i).x, edge(i).y) > Math.hypot(edge(best).x, edge(best).y)) ? i : best, -1);
+  return { polygon, sides: beside < 0 ? sides : sides.map((room, i) => room < 0 && Math.abs(dot(norm(edge(i)), along)) < 0.02 ? sides[beside] : room) };
+}
+
+/** Ceiling, lamps, and which room each face belongs to. A home without room colours, seen from outside, stays as it is. */
+function inRooms(parts: Primitive[], home: HomeData, rooms: Room[], { ceiling, lit }: MeshOptions): Primitive[] {
+  const painted = rooms.some(room => room.wall || room.wallFinish), faces = rooms.map(room => room.inner);
+  let out = parts;
+  // From inside, a cut top would show as a dark edge over each opening.
+  if (ceiling) out = out.map(p => { if (p.type !== 'prism' || p.cap !== 'wall-cap') return p; const { cap: _dark, ...rest } = p; void _dark; return rest; });
+  if (painted || lit) out = out.map((part): Primitive => {
+    if (part.type === 'prism' && part.material === 'wall') return { ...part, ...withReveals(sideRooms(part.polygon, faces), home, home.elements[part.elementId] as Wall) };
+    if (part.type === 'prism') { const room = rooms.findIndex(r => part.elementId === `room:${r.key}`); return room >= 0 ? { ...part, room } : part; }
+    const column = home.elements[part.elementId];
+    if (part.type === 'box' && column?.kind === 'column') {
+      return { type: 'prism', elementId: part.elementId, z0: 0, z1: part.size.z, material: 'column', ...sideRooms(columnOutline(column), faces) };
+    }
+    const room = roomNear(part.center, (part.type === 'box' ? Math.min(part.size.x, part.size.y) / 2 : part.radius) + 160, faces);
+    return room >= 0 ? { ...part, room } : part;
+  });
+  if (!ceiling) return out;
+  const height = home.level.height;
+  return [...out, ...rooms.flatMap((room, index): Primitive[] => [
+    { type: 'prism', elementId: `room:${room.key}`, polygon: room.inner, z0: height, z1: height + 20, material: 'ceiling', ...(lit ? { room: index } : {}) },
+    ...(room.light === 'off' ? [] : roomLamps(room.inner).map((at): Primitive => ({ type: 'cylinder', elementId: `room:${room.key}`, center: { ...at, z: height - LAMP.height / 2 }, radius: LAMP.radius, height: LAMP.height, material: 'lamp' }))),
+  ])];
 }

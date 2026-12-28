@@ -12,6 +12,8 @@ import {applianceObject,attachHardware,glassPartObject,grommetObjects,hardwareMa
 export type ExportMaterial={id:string;name:string;color:string;textureUrl?:string;metal?:boolean;opacity?:number;emissive?:string;roughness?:number};
 export type ExportPart={
  id:string;name:string;role:Panel['role']|'hardware';
+ /** Names of the groups that hold this part, outermost first. */
+ groups?:string[];
  /** Column-major 4x4 local-to-model transform (THREE.Matrix4.elements order). */
  matrix:number[];
  positions:number[];normals:number[];uvs:number[];
@@ -104,7 +106,7 @@ function fittingParts(input:FurnitureInput,catalog:MaterialCatalog,calculation:R
  return parts;
 }
 
-function partFrom(geometry:THREE.BufferGeometry,head:Pick<ExportPart,'id'|'name'|'role'|'matrix'>,slots:number[]):ExportPart{
+export function partFrom(geometry:THREE.BufferGeometry,head:Pick<ExportPart,'id'|'name'|'role'|'matrix'|'groups'>,slots:number[]):ExportPart{
  const position=geometry.getAttribute('position'),normal=geometry.getAttribute('normal'),uv=geometry.getAttribute('uv'),source=geometry.getIndex();
  const positions:number[]=[],normals:number[]=[],uvs:number[]=[];
  for(let i=0;i<position.count;i++){positions.push(position.getX(i),position.getY(i),position.getZ(i));normals.push(normal.getX(i),normal.getY(i),normal.getZ(i));uvs.push(uv?uv.getX(i):0,uv?uv.getY(i):0);}
@@ -157,13 +159,51 @@ export function toCollada(model:ExportModel,textureFiles:Record<string,string>={
  });
  out.push('</library_geometries>');
  out.push(`<library_visual_scenes><visual_scene id="scene" name="${xml(model.name)}"><node id="model" name="${xml(model.name)}" type="NODE">`);
+ let open:string[]=[];
+ const enter=(groups:string[])=>{
+  let same=0;while(same<open.length&&open[same]===groups[same])same++;
+  out.push('</node>'.repeat(open.length-same));
+  groups.slice(same).forEach(group=>out.push(`<node id="group-${++groupCount}" name="${xml(group)}" type="NODE">`));open=groups;
+ };
+ let groupCount=0;
  model.parts.forEach((part,i)=>{
+  enter(part.groups??[]);
   const m=part.matrix,rowMajor=[0,4,8,12,1,5,9,13,2,6,10,14,3,7,11,15].map(k=>num(m[k]));
   const bindings=part.triangles.map(({material})=>`<instance_material symbol="slot-${material}" target="#${model.materials[material].id}"><bind_vertex_input semantic="UVSET0" input_semantic="TEXCOORD" input_set="0"/></instance_material>`).join('');
   out.push(`<node id="part-${i}" name="${xml(part.name)}" type="NODE"><matrix sid="transform">${rowMajor.join(' ')}</matrix><instance_geometry url="#geometry-${i}"><bind_material><technique_common>${bindings}</technique_common></bind_material></instance_geometry></node>`);
  });
+ enter([]);
  out.push('</node></visual_scene></library_visual_scenes><scene><instance_visual_scene url="#scene"/></scene></COLLADA>');
  return out.join('\n');
+}
+
+/** The model as three.js objects in metres, grouped and named like the Collada file. */
+export function toScene(model:ExportModel,image:(url:string)=>unknown=()=>undefined):{root:THREE.Group;dispose:()=>void}{
+ const maps=new Map<string,THREE.Texture>();
+ const materials=model.materials.map(source=>{
+  const picture=source.textureUrl?image(source.textureUrl):undefined;
+  // A picture already has the colour of its finish, so the material under it is white.
+  const material=new THREE.MeshStandardMaterial({name:source.name,color:picture?'#ffffff':source.color,emissive:source.emissive??0,roughness:source.roughness??(source.metal?.25:.64),metalness:source.metal?.85:0,...(source.opacity!==undefined&&source.opacity<1?{transparent:true,depthWrite:false,opacity:source.opacity}:{})});
+  if(source.textureUrl&&picture){let map=maps.get(source.textureUrl);if(!map){map=new THREE.Texture(picture as HTMLImageElement);map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.needsUpdate=true;maps.set(source.textureUrl,map);}material.map=map;}
+  return material;
+ });
+ // glTF is metres; the model is millimetres.
+ const root=new THREE.Group(),holders=new Map<string,THREE.Group>();root.name=model.name;root.scale.setScalar(.001);
+ const holder=(groups:string[]):THREE.Group=>{
+  if(!groups.length)return root;
+  const key=JSON.stringify(groups);let group=holders.get(key);
+  if(!group){group=new THREE.Group();group.name=groups[groups.length-1];holders.set(key,group);holder(groups.slice(0,-1)).add(group);}
+  return group;
+ };
+ for(const part of model.parts){
+  const geometry=new THREE.BufferGeometry(),indices:number[]=[],used:THREE.Material[]=[];
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(part.positions,3));geometry.setAttribute('normal',new THREE.Float32BufferAttribute(part.normals,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(part.uvs,2));
+  part.triangles.forEach((triangles,i)=>{geometry.addGroup(indices.length,triangles.indices.length,i);indices.push(...triangles.indices);used.push(materials[triangles.material]);});
+  geometry.setIndex(indices);
+  const mesh=new THREE.Mesh(geometry,used);mesh.name=part.name;mesh.matrixAutoUpdate=false;mesh.matrix.fromArray(part.matrix);mesh.matrix.decompose(mesh.position,mesh.quaternion,mesh.scale);mesh.matrixAutoUpdate=true;
+  holder(part.groups??[]).add(mesh);
+ }
+ return {root,dispose:()=>{root.traverse(object=>{if(object instanceof THREE.Mesh)object.geometry.dispose();});materials.forEach(material=>material.dispose());maps.forEach(map=>map.dispose());}};
 }
 
 /** Safe base file name for downloads: letters, digits, dash and underscore only. */

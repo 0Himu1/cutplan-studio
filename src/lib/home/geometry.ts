@@ -6,7 +6,7 @@ import { outlines } from './kitchen.ts';
 import { childrenOf, isHosted, isOpening, type Balcony, type BeamEnd, type Furniture, type HomeData, type HomeElement, type Hosted, type Vec, type Wall, type WallAnchor } from './model.ts';
 
 export const EPS = 1e-6;
-/** Minimum clear wall left at each end of a hosted element (mm). */
+/** Clear wall left at each end when a hosted element has to be pushed back onto its wall (mm). */
 export const END_MARGIN = 50;
 
 // ---------- vector helpers ----------
@@ -128,21 +128,26 @@ function competes(a: Hosted, b: Hosted) {
 
 /**
  * Nearest valid centre offset for a hosted element of `width` on `wallId`, or null if it cannot fit.
- * Keeps END_MARGIN at both wall ends and never overlaps competing siblings.
+ * A position that already fits is kept, up to the very end of the wall. Otherwise the nearest place with
+ * END_MARGIN at both ends is used, or any place that fits. Never overlaps competing siblings.
  */
 export function fitHosted(home: HomeData, wallId: string, desired: number, width: number, probe: Pick<Hosted, 'kind'> & Partial<Pick<Balcony, 'side'>>, excludeId?: string, gap = 0): number | null {
   const wall = home.elements[wallId];
   if (!wall || wall.kind !== 'wall') return null;
-  const total = wallLength(home, wall), lo = width / 2 + END_MARGIN, hi = total - width / 2 - END_MARGIN;
-  if (lo > hi + EPS) return null;
+  const total = wallLength(home, wall);
+  if (width > total + EPS) return null;
   const sample = { ...probe, side: probe.side ?? 'left' } as Hosted;
   const others = childrenOf(home, wallId).filter(other => other.id !== excludeId && competes(sample, other))
     .map(other => [other.offset - hostedWidth(other) / 2, other.offset + hostedWidth(other) / 2] as const);
-  const clear = (c: number) => c >= lo - EPS && c <= hi + EPS && others.every(([s, e]) => c + width / 2 <= s - gap + EPS || c - width / 2 >= e + gap - EPS);
-  const candidates = [Math.max(lo, Math.min(hi, desired)), ...others.flatMap(([s, e]) => [s - gap - width / 2, e + gap + width / 2])];
-  let best: number | null = null;
-  for (const c of candidates) if (clear(c) && (best === null || Math.abs(c - desired) < Math.abs(best - desired))) best = c;
-  return best;
+  const fits = (c: number, margin: number) => c - width / 2 >= margin - EPS && c + width / 2 <= total - margin + EPS && others.every(([s, e]) => c + width / 2 <= s - gap + EPS || c - width / 2 >= e + gap - EPS);
+  if (fits(desired, 0)) return desired;
+  for (const margin of [END_MARGIN, 0]) {
+    const clamped = Math.max(width / 2 + margin, Math.min(total - width / 2 - margin, desired));
+    let best: number | null = null;
+    for (const c of [clamped, ...others.flatMap(([s, e]) => [s - gap - width / 2, e + gap + width / 2])]) if (fits(c, margin) && (best === null || Math.abs(c - desired) < Math.abs(best - desired))) best = c;
+    if (best !== null) return best;
+  }
+  return null;
 }
 
 /** Re-clamp every hosted element after walls change length; elements that no longer fit are removed. */
@@ -266,10 +271,14 @@ export function deleteElements(home: HomeData, ids: string[]): HomeData {
   for (const element of Object.values(home.elements)) if (isHosted(element) && doomed.has(element.parentId)) doomed.add(element.id);
   const elements = Object.fromEntries(Object.entries(home.elements).filter(([id]) => !doomed.has(id)));
   const used = new Set(Object.values(elements).flatMap(element => element.kind === 'wall' ? [element.startNode, element.endNode] : []));
+  // Joins at a wall end that has gone are dropped; the others keep their nodes.
+  const before = new Set(walls(home).flatMap(wall => [wall.startNode, wall.endNode]));
+  const joins = home.joins?.filter(([a, b]) => [a, b].every(id => used.has(id) || !before.has(id)));
+  for (const [a, b] of joins ?? []) { used.add(a); used.add(b); }
   const nodes = Object.fromEntries(Object.entries(home.nodes).filter(([id]) => used.has(id)));
   // Furniture attached to a removed wall stays where it is, unattached.
   for (const [id, item] of Object.entries(elements)) if (item.kind === 'furniture' && item.anchor && doomed.has(item.anchor.wallId)) { const { anchor: _gone, ...rest } = item; void _gone; elements[id] = rest; }
-  return syncBeams({ ...home, nodes, elements });
+  return syncBeams({ ...home, nodes, elements, ...(joins ? { joins } : {}) });
 }
 
 /** Plan-space position of a hosted element's centre, on the wall centreline. */

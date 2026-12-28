@@ -330,7 +330,7 @@ export function buildKitchen(k: Kitchen, drawer = 0) {
             b.cutW + ' × ' + b.cutD + ' at ' + mm(cx) + ', ' + mm(cy) + (k.slab ? ' · site review' : ''),
           );
         }
-        if (pw + 2 * Math.abs(b.cutX) > w || pd + 2 * Math.abs(b.cutY) > d)
+        if (pw + 2 * Math.abs(b.cutX) > w + 0.001 || pd + 2 * Math.abs(b.cutY) > d + 0.001)
           issue('Product extends outside the bay.');
         const ax = x + (w - pw) / 2 + b.cutX,
           ay = (d - pd) / 2 + b.cutY;

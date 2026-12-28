@@ -3,6 +3,7 @@
  * All lengths are millimetres; plan coordinates use +x right and +y down (screen-aligned).
  * Stored only in browser localStorage until the schema is finalised (no Supabase table yet).
  */
+import { isColour, validViews } from './views.ts';
 import { validKitchen, type Kitchen } from './kitchen.ts';
 import { catalogItem, validParams } from './catalog.ts';
 import { furnitureInput, type FurnitureInput } from '../furniture/families.ts';
@@ -14,11 +15,14 @@ export const MAX_HOME_BYTES = 4_000_000;
 
 export type Vec = { x: number; y: number };
 export type WallRole = 'exterior' | 'interior' | 'partition';
-export type DoorType = 'swing' | 'double-swing' | 'sliding';
+/** `open` is a plain opening: no frame, leaf or swing. */
+export type DoorType = 'swing' | 'double-swing' | 'sliding' | 'open';
 export type WindowType = 'casement' | 'sliding' | 'fixed' | 'vent';
 export type ColumnShape = 'rect' | 'round';
 export type RailingType = 'glass' | 'metal' | 'parapet';
-export type FloorFinish = 'wood' | 'tile' | 'stone';
+export type FloorFinish = 'wood' | 'wood-dark' | 'tile' | 'tile-dark' | 'stone' | 'marble';
+export type WallFinish = 'tile' | 'wood' | 'stone';
+export type RoomLight = 'warm' | 'neutral' | 'cool' | 'off';
 export type Side = 'left' | 'right';
 
 interface Base { id: string; name?: string }
@@ -43,13 +47,20 @@ export type WallAnchor = { wallId: string; side: Side; offset: number; gap: numb
  */
 export interface Furniture extends Base { kind: 'furniture'; product: string; tag: string; x: number; y: number; rotation: number; width: number; depth: number; height: number; elevation: number; params: Record<string, ParamValue>; anchor?: WallAnchor; locked?: boolean;
   /** Cabinetry only: the cabinet-engine input that is manufactured (kept in step with the footprint). */
-  cabinet?: FurnitureInput }
+  cabinet?: FurnitureInput;
+  /** Plain shapes and counters only: corner points as parts of the width and depth (-0.5 to 0.5), when the shape is not a rectangle. */
+  outline?: [number, number][] }
 
 export type HomeElement = Wall | Door | Window | Column | Beam | Balcony | Furniture;
 export type ElementKind = HomeElement['kind'];
 export type Opening = Door | Window;
 export type Hosted = Door | Window | Balcony;
-export type RoomMeta = { name: string; floor?: FloorFinish };
+/** `wall` is a colour (#rrggbb) for the wall faces in this room; without it they keep the theme colour. */
+export type RoomMeta = { name: string; floor?: FloorFinish; wall?: string; wallFinish?: WallFinish; light?: RoomLight };
+/** A saved 3D camera: `at` and `to` are [x, height, y] in mm. */
+export type SavedView = { id: string; name: string; mode: 'orbit' | 'walk'; at: [number, number, number]; to: [number, number, number] };
+
+export type RoomJoin = [string, string, number?];
 
 export interface HomeData {
   kitchens?: Kitchen[];
@@ -57,13 +68,19 @@ export interface HomeData {
   nodes: Record<string, Vec>;
   elements: Record<string, HomeElement>;
   roomMeta: Record<string, RoomMeta>;
+  /**
+   * Extra lines for finding rooms, between wall ends that touch without sharing a node (a step, a change of thickness,
+   * a column). [node, node, thickness of the column it follows]. Their nodes need not belong to a wall.
+   */
+  joins?: RoomJoin[];
+  views?: SavedView[];
 }
 export interface HomeProject extends HomeData { id: string; name: string; createdAt: string; updatedAt: string; version: number }
 export interface HomeEnvelope { schemaVersion: 1; homes: HomeProject[] }
 export type HomeState = { status: 'loading' | 'ready' | 'unavailable' | 'corrupt' | 'newer-version'; homes: HomeProject[] };
 
 export const WALL_DEFAULTS: Record<WallRole, { thickness: number }> = { exterior: { thickness: 200 }, interior: { thickness: 115 }, partition: { thickness: 75 } };
-export const DOOR_DEFAULTS: Record<DoorType, { width: number; height: number }> = { swing: { width: 900, height: 2100 }, 'double-swing': { width: 1200, height: 2100 }, sliding: { width: 1800, height: 2100 } };
+export const DOOR_DEFAULTS: Record<DoorType, { width: number; height: number }> = { swing: { width: 900, height: 2100 }, 'double-swing': { width: 1200, height: 2100 }, sliding: { width: 1800, height: 2100 }, open: { width: 900, height: 2100 } };
 export const WINDOW_DEFAULTS: Record<WindowType, { width: number; height: number; sill: number }> = {
   casement: { width: 1200, height: 1200, sill: 900 }, sliding: { width: 1500, height: 1200, sill: 900 }, fixed: { width: 1000, height: 1500, sill: 600 }, vent: { width: 600, height: 400, sill: 1800 }
 };
@@ -74,10 +91,10 @@ export const LEVEL_DEFAULT = { height: 2800, slabThickness: 150 };
 
 export const KIND_LABELS: Record<ElementKind, string> = { wall: 'Wall', door: 'Door', window: 'Window', column: 'Column', beam: 'Beam', balcony: 'Balcony', furniture: 'Furniture' };
 export const WALL_LABELS: Record<WallRole, string> = { exterior: 'Exterior wall', interior: 'Interior wall', partition: 'Partition' };
-export const DOOR_LABELS: Record<DoorType, string> = { swing: 'Swing door', 'double-swing': 'Double swing door', sliding: 'Sliding door' };
+export const DOOR_LABELS: Record<DoorType, string> = { swing: 'Swing door', 'double-swing': 'Double swing door', sliding: 'Sliding door', open: 'Opening without a door' };
 export const WINDOW_LABELS: Record<WindowType, string> = { casement: 'Casement window', sliding: 'Sliding window', fixed: 'Fixed window', vent: 'Vent' };
 export const RAILING_LABELS: Record<RailingType, string> = { glass: 'Glass rail', metal: 'Metal rail', parapet: 'Parapet' };
-export const FLOOR_LABELS: Record<FloorFinish, string> = { wood: 'Wood', tile: 'Tile', stone: 'Stone' };
+export const FLOOR_LABELS: Record<FloorFinish, string> = { wood: 'Wood', 'wood-dark': 'Dark wood', tile: 'Tile', 'tile-dark': 'Dark tile', stone: 'Stone', marble: 'Marble' };
 
 export const emptyHome = (): HomeData => ({ level: { ...LEVEL_DEFAULT }, nodes: {}, elements: {}, roomMeta: {} });
 export const isHosted = (element: HomeElement): element is Hosted => element.kind === 'door' || element.kind === 'window' || element.kind === 'balcony';
@@ -122,13 +139,19 @@ function all<T extends Rec>(fields: { [K in keyof T]: T[K] | null }): T | null {
   return Object.values(fields).some(value => value === null) ? null : fields as T;
 }
 
+function parseOutline(raw: unknown): [number, number][] | null {
+  if (!Array.isArray(raw) || raw.length < 3 || raw.length > 60) return null;
+  const points = raw.map(p => Array.isArray(p) && p.length === 2 && p.every(v => num(v, -0.501, 0.501) !== null) ? [p[0], p[1]] as [number, number] : null);
+  return points.some(p => p === null) ? null : points as [number, number][];
+}
+
 function parseElement(id: string, raw: unknown): HomeElement | null {
   if (!isRecord(raw) || raw.id !== id) return null;
   const name = optionalName(raw.name);
   if (!name) return null;
   switch (raw.kind) {
     case 'wall': { const wall = all<Omit<Wall, 'name'>>({ id, kind: 'wall', startNode: typeof raw.startNode === 'string' ? raw.startNode : null, endNode: typeof raw.endNode === 'string' ? raw.endNode : null, thickness: len(raw.thickness, 20, 2000), height: len(raw.height, 100, 20_000), baseOffset: num(raw.baseOffset, 0, 10_000), role: oneOf(raw.role, ['exterior', 'interior', 'partition'] as const) }); return wall && wall.startNode !== wall.endNode ? { ...wall, ...name } : null; }
-    case 'door': { const door = all<Omit<Door, 'name'>>({ id, kind: 'door', parentId: typeof raw.parentId === 'string' ? raw.parentId : null, offset: num(raw.offset, 0, 1_000_000), width: len(raw.width, 300, 6000), height: len(raw.height, 300, 6000), depth: len(raw.depth, 10, 500), subtype: oneOf(raw.subtype, ['swing', 'double-swing', 'sliding'] as const), hinge: oneOf(raw.hinge, ['left', 'right'] as const), swing: oneOf(raw.swing, ['left', 'right'] as const) }); return door && { ...door, ...name }; }
+    case 'door': { const door = all<Omit<Door, 'name'>>({ id, kind: 'door', parentId: typeof raw.parentId === 'string' ? raw.parentId : null, offset: num(raw.offset, 0, 1_000_000), width: len(raw.width, 300, 6000), height: len(raw.height, 300, 6000), depth: len(raw.depth, 10, 500), subtype: oneOf(raw.subtype, ['swing', 'double-swing', 'sliding', 'open'] as const), hinge: oneOf(raw.hinge, ['left', 'right'] as const), swing: oneOf(raw.swing, ['left', 'right'] as const) }); return door && { ...door, ...name }; }
     case 'window': { const window = all<Omit<Window, 'name'>>({ id, kind: 'window', parentId: typeof raw.parentId === 'string' ? raw.parentId : null, offset: num(raw.offset, 0, 1_000_000), width: len(raw.width, 150, 10_000), height: len(raw.height, 100, 6000), depth: len(raw.depth, 10, 500), sill: num(raw.sill, 0, 6000), subtype: oneOf(raw.subtype, ['casement', 'sliding', 'fixed', 'vent'] as const) }); return window && { ...window, ...name }; }
     case 'column': { const column = all<Omit<Column, 'name'>>({ id, kind: 'column', x: coord(raw.x), y: coord(raw.y), rotation: num(raw.rotation, -360, 360), width: len(raw.width, 50, 5000), depth: len(raw.depth, 50, 5000), height: len(raw.height, 100, 20_000), shape: oneOf(raw.shape, ['rect', 'round'] as const) }); return column && { ...column, ...name }; }
     case 'beam': {
@@ -160,7 +183,9 @@ function parseElement(id: string, raw: unknown): HomeElement | null {
         if (!parsed || Math.abs(parsed.widthMm - base.width) > 1 || Math.abs(parsed.heightMm - base.height) > 1 || Math.abs(parsed.depthMm - base.depth) > 1) return null;
         cabinet = parsed;
       } else if (raw.cabinet !== undefined) return null;
-      return { ...base, ...name, ...(anchor ? { anchor } : {}), ...(raw.locked ? { locked: true } : {}), ...(cabinet ? { cabinet } : {}) };
+      const outline = raw.outline === undefined ? undefined : item.outlined ? parseOutline(raw.outline) : null;
+      if (outline === null) return null;
+      return { ...base, ...name, ...(outline ? { outline } : {}), ...(anchor ? { anchor } : {}), ...(raw.locked ? { locked: true } : {}), ...(cabinet ? { cabinet } : {}) };
     }
     default: return null;
   }
@@ -196,13 +221,22 @@ export function homeData(raw: unknown): HomeData | null {
   const roomMeta: Record<string, RoomMeta> = {};
   for (const [key, value] of Object.entries(raw.roomMeta)) {
     if (key.length > 4000 || !isRecord(value) || typeof value.name !== 'string' || !value.name.trim() || value.name.length > 80) return null;
-    const floor = value.floor === undefined ? undefined : oneOf(value.floor, ['wood', 'tile', 'stone'] as const);
-    if (floor === null) return null;
-    roomMeta[key] = floor ? { name: value.name, floor } : { name: value.name };
+    const floor = value.floor === undefined ? undefined : oneOf(value.floor, Object.keys(FLOOR_LABELS) as FloorFinish[]);
+    const wallFinish = value.wallFinish === undefined ? undefined : oneOf(value.wallFinish, ['tile', 'wood', 'stone'] as const), light = value.light === undefined ? undefined : oneOf(value.light, ['warm', 'neutral', 'cool', 'off'] as const);
+    if (floor === null || wallFinish === null || light === null || value.wall !== undefined && !isColour(value.wall)) return null;
+    roomMeta[key] = { name: value.name, ...(floor ? { floor } : {}), ...(value.wall !== undefined ? { wall: value.wall as string } : {}), ...(wallFinish ? { wallFinish } : {}), ...(light ? { light } : {}) };
+  }
+  let joins: RoomJoin[] | undefined;
+  if (raw.joins !== undefined) {
+    if (!Array.isArray(raw.joins) || raw.joins.length > MAX_ELEMENTS || !raw.joins.every(j => Array.isArray(j) && (j.length === 2 || j.length === 3 && num(j[2], 1, 5000) !== null) && typeof j[0] === 'string' && typeof j[1] === 'string')) return null;
+    // A join only helps to find rooms, so one whose wall has gone is dropped instead of refusing the home.
+    joins = (raw.joins as RoomJoin[]).filter(([a, b]) => a !== b && Object.hasOwn(nodes, a) && Object.hasOwn(nodes, b)).map(([a, b, t]) => t === undefined ? [a, b] : [a, b, t]);
   }
   const kitchens=raw.kitchens;
   if(kitchens!==undefined&&(!Array.isArray(kitchens)||kitchens.length>12||!kitchens.every(validKitchen)||new Set(kitchens.map(k=>k.id)).size!==kitchens.length))return null;
-  return { level: { height, slabThickness }, nodes, elements, roomMeta, ...(kitchens?{kitchens}:{}) };
+  if (raw.views !== undefined && !validViews(raw.views)) return null;
+  const views = raw.views?.map(({ id, name, mode, at, to }): SavedView => ({ id, name, mode, at, to }));
+  return { level: { height, slabThickness }, nodes, elements, roomMeta, ...(joins?.length?{joins}:{}), ...(kitchens?{kitchens}:{}), ...(views?.length ? { views } : {}) };
 }
 
 function homeProject(raw: unknown): HomeProject | null {

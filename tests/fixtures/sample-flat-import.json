@@ -1,0 +1,644 @@
+{
+ "format": "360-plan",
+ "version": 1,
+ "units": "in",
+ "yAxis": "up",
+ "name": "Sample Flat (invented)",
+ "source": "sample-flat.plan.json",
+ "heights": null,
+ "walls": [
+  {
+   "id": "WL1",
+   "box": [
+    12.0,
+    0.0,
+    60.0,
+    5.0
+   ]
+  },
+  {
+   "id": "WL2",
+   "box": [
+    120.0,
+    0.0,
+    200.0,
+    5.0
+   ]
+  },
+  {
+   "id": "WL3",
+   "box": [
+    242.0,
+    0.0,
+    348.0,
+    5.0
+   ]
+  },
+  {
+   "id": "WL4",
+   "box": [
+    12.0,
+    245.0,
+    40.0,
+    250.0
+   ]
+  },
+  {
+   "id": "WL5",
+   "box": [
+    90.0,
+    245.0,
+    155.0,
+    250.0
+   ]
+  },
+  {
+   "id": "WL6",
+   "box": [
+    175.0,
+    245.0,
+    250.0,
+    250.0
+   ]
+  },
+  {
+   "id": "WL7",
+   "box": [
+    310.0,
+    245.0,
+    348.0,
+    250.0
+   ]
+  },
+  {
+   "id": "WL8",
+   "box": [
+    0.0,
+    12.0,
+    5.0,
+    238.0
+   ]
+  },
+  {
+   "id": "WL9",
+   "box": [
+    355.0,
+    12.0,
+    360.0,
+    25.0
+   ]
+  },
+  {
+   "id": "WL10",
+   "box": [
+    355.0,
+    85.0,
+    360.0,
+    238.0
+   ]
+  },
+  {
+   "id": "WL11",
+   "box": [
+    5.0,
+    100.0,
+    45.0,
+    105.0
+   ]
+  },
+  {
+   "id": "WL12",
+   "box": [
+    85.0,
+    100.0,
+    150.0,
+    105.0
+   ]
+  },
+  {
+   "id": "WL13",
+   "box": [
+    180.0,
+    100.0,
+    200.0,
+    105.0
+   ]
+  },
+  {
+   "id": "WL14",
+   "box": [
+    215.0,
+    100.0,
+    300.0,
+    105.0
+   ]
+  },
+  {
+   "id": "WL15",
+   "box": [
+    336.0,
+    100.0,
+    355.0,
+    105.0
+   ]
+  },
+  {
+   "id": "WL16",
+   "box": [
+    130.0,
+    105.0,
+    135.0,
+    245.0
+   ]
+  },
+  {
+   "id": "WL17",
+   "box": [
+    205.0,
+    110.0,
+    215.0,
+    245.0
+   ]
+  }
+ ],
+ "columns": [
+  {
+   "id": "C1",
+   "box": [
+    0.0,
+    0.0,
+    12.0,
+    12.0
+   ]
+  },
+  {
+   "id": "C2",
+   "box": [
+    348.0,
+    0.0,
+    360.0,
+    12.0
+   ]
+  },
+  {
+   "id": "C3",
+   "box": [
+    0.0,
+    238.0,
+    12.0,
+    250.0
+   ]
+  },
+  {
+   "id": "C4",
+   "box": [
+    348.0,
+    238.0,
+    360.0,
+    250.0
+   ]
+  },
+  {
+   "id": "C5",
+   "box": [
+    200.0,
+    95.0,
+    215.0,
+    110.0
+   ]
+  }
+ ],
+ "windows": [
+  {
+   "id": "W1",
+   "box": [
+    60.0,
+    0.0,
+    120.0,
+    5.0
+   ]
+  },
+  {
+   "id": "W2",
+   "box": [
+    40.0,
+    245.0,
+    90.0,
+    250.0
+   ]
+  },
+  {
+   "id": "W3",
+   "box": [
+    155.0,
+    245.0,
+    175.0,
+    250.0
+   ]
+  },
+  {
+   "id": "W4",
+   "box": [
+    250.0,
+    245.0,
+    310.0,
+    250.0
+   ]
+  }
+ ],
+ "parapets": [],
+ "openings": [
+  {
+   "id": "D1",
+   "box": [
+    200.0,
+    0.0,
+    242.0,
+    5.0
+   ],
+   "use": "Main entry",
+   "kind": "swing",
+   "hinge": "right",
+   "swing": "up"
+  },
+  {
+   "id": "D2",
+   "box": [
+    45.0,
+    100.0,
+    85.0,
+    105.0
+   ],
+   "use": "Kitchen, no door",
+   "kind": "open",
+   "hinge": null,
+   "swing": null
+  },
+  {
+   "id": "D3",
+   "box": [
+    150.0,
+    100.0,
+    180.0,
+    105.0
+   ],
+   "use": "Bath",
+   "kind": "swing",
+   "hinge": "left",
+   "swing": "up"
+  },
+  {
+   "id": "D4",
+   "box": [
+    300.0,
+    100.0,
+    336.0,
+    105.0
+   ],
+   "use": "Bed",
+   "kind": "swing",
+   "hinge": "right",
+   "swing": "up"
+  },
+  {
+   "id": "D5",
+   "box": [
+    355.0,
+    25.0,
+    360.0,
+    85.0
+   ],
+   "use": "Verandah (sliding)",
+   "kind": "sliding",
+   "hinge": null,
+   "swing": null
+  }
+ ],
+ "rooms": [
+  {
+   "name": "KITCHEN",
+   "open": false,
+   "boxes": [
+    [
+     5.0,
+     105.0,
+     130.0,
+     245.0
+    ]
+   ]
+  },
+  {
+   "name": "BATH",
+   "open": false,
+   "boxes": [
+    [
+     135.0,
+     105.0,
+     205.0,
+     245.0
+    ]
+   ]
+  },
+  {
+   "name": "BED",
+   "open": false,
+   "boxes": [
+    [
+     215.0,
+     105.0,
+     355.0,
+     245.0
+    ]
+   ]
+  },
+  {
+   "name": "LIVING",
+   "open": false,
+   "boxes": [
+    [
+     5.0,
+     5.0,
+     355.0,
+     95.0
+    ]
+   ]
+  }
+ ],
+ "beams": [
+  {
+   "id": "B1",
+   "box": [
+    12.0,
+    97.0,
+    348.0,
+    107.0
+   ]
+  }
+ ],
+ "voids": [],
+ "stairs": [],
+ "counters": [],
+ "unmeasured": [],
+ "furniture": [
+  {
+   "id": "F1",
+   "item": "bed_queen",
+   "builtIn": false,
+   "name": "Bed 5'-0\" x 7'-0\"",
+   "group": "Bed",
+   "front": "down",
+   "mirror": false,
+   "bounds": [
+    270.0,
+    161.0,
+    330.0,
+    245.0
+   ],
+   "center": [
+    300.0,
+    203.0
+   ],
+   "width": 60,
+   "depth": 84
+  },
+  {
+   "id": "F2",
+   "item": "side_table",
+   "builtIn": false,
+   "name": "Side table",
+   "group": "Bed",
+   "front": "down",
+   "mirror": false,
+   "bounds": [
+    252.0,
+    229.0,
+    270.0,
+    245.0
+   ],
+   "center": [
+    261.0,
+    237.0
+   ],
+   "width": 18,
+   "depth": 16
+  },
+  {
+   "id": "F3",
+   "item": null,
+   "builtIn": true,
+   "name": "Closet",
+   "group": "Built-in",
+   "front": "right",
+   "mirror": false,
+   "bounds": [
+    215.0,
+    120.0,
+    237.0,
+    197.0
+   ],
+   "center": [
+    226.0,
+    158.5
+   ],
+   "width": 77.0,
+   "depth": 22.0
+  },
+  {
+   "id": "F4",
+   "item": "wc",
+   "builtIn": false,
+   "name": "Toilet (commode)",
+   "group": "Bath",
+   "front": "down",
+   "mirror": false,
+   "bounds": [
+    176.1,
+    217.0,
+    193.9,
+    245.0
+   ],
+   "center": [
+    185.0,
+    231.0
+   ],
+   "width": 17.8,
+   "depth": 28.0
+  },
+  {
+   "id": "F5",
+   "item": "basin",
+   "builtIn": false,
+   "name": "Wash basin",
+   "group": "Bath",
+   "front": "right",
+   "mirror": false,
+   "bounds": [
+    135.0,
+    179.7,
+    151.2,
+    200.3
+   ],
+   "center": [
+    143.1,
+    190.0
+   ],
+   "width": 20.6,
+   "depth": 16.2
+  },
+  {
+   "id": "F6",
+   "item": "shower_head",
+   "builtIn": false,
+   "name": "Shower head",
+   "group": "Bath",
+   "front": "right",
+   "mirror": false,
+   "bounds": [
+    135.0,
+    221.8,
+    144.0,
+    228.2
+   ],
+   "center": [
+    139.5,
+    225.0
+   ],
+   "width": 6.4,
+   "depth": 9
+  },
+  {
+   "id": "F7",
+   "item": null,
+   "builtIn": true,
+   "name": "Counter",
+   "group": "Built-in",
+   "front": "down",
+   "mirror": false,
+   "bounds": [
+    12.0,
+    221.0,
+    130.0,
+    245.0
+   ],
+   "center": [
+    71.0,
+    233.0
+   ],
+   "width": 118.0,
+   "depth": 24.0
+  },
+  {
+   "id": "F8",
+   "item": "sink_1_bowl",
+   "builtIn": false,
+   "name": "Sink, 1 bowl and drain board",
+   "group": "Kitchen",
+   "front": "down",
+   "mirror": false,
+   "bounds": [
+    47.7,
+    222.8,
+    82.3,
+    243.0
+   ],
+   "center": [
+    65.0,
+    232.9
+   ],
+   "width": 34.6,
+   "depth": 20.2
+  },
+  {
+   "id": "F9",
+   "item": "hob_2",
+   "builtIn": false,
+   "name": "Hob, 2 burners",
+   "group": "Kitchen",
+   "front": "down",
+   "mirror": false,
+   "bounds": [
+    93.0,
+    229.5,
+    123.0,
+    243.0
+   ],
+   "center": [
+    108.0,
+    236.25
+   ],
+   "width": 30.0,
+   "depth": 13.5
+  },
+  {
+   "id": "F10",
+   "item": "fridge",
+   "builtIn": false,
+   "name": "Fridge, 2 doors",
+   "group": "Kitchen",
+   "front": "left",
+   "mirror": false,
+   "bounds": [
+    100.5,
+    120.0,
+    130.0,
+    150.0
+   ],
+   "center": [
+    115.25,
+    135.0
+   ],
+   "width": 30,
+   "depth": 29.5
+  },
+  {
+   "id": "F11",
+   "item": "sofa_3",
+   "builtIn": false,
+   "name": "Sofa, 3 seats",
+   "group": "Living",
+   "front": "up",
+   "mirror": false,
+   "bounds": [
+    50.65,
+    5.0,
+    129.35,
+    36.5
+   ],
+   "center": [
+    90.0,
+    20.75
+   ],
+   "width": 78.7,
+   "depth": 31.5
+  },
+  {
+   "id": "F12",
+   "item": "tv",
+   "builtIn": false,
+   "name": "TV, about 55 inch",
+   "group": "Living",
+   "front": "down",
+   "mirror": false,
+   "bounds": [
+    106.0,
+    95.0,
+    154.0,
+    100.0
+   ],
+   "center": [
+    130.0,
+    97.5
+   ],
+   "width": 48,
+   "depth": 5
+  }
+ ],
+ "page": {
+  "index": 0,
+  "pointsPerUnit": 1.5,
+  "origin": [
+   60.0,
+   60.0
+  ]
+ }
+}

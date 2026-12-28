@@ -4,6 +4,7 @@
  * Pure; mm.
  */
 import { catalogItem } from './catalog.ts';
+import { SOFA, sofaLayout } from './furniture-models.ts';
 import { cross, dist, dot, fromWallLocal, furnitureOutline, furnitureToPlan, norm, sub, wallClearances, wallOutline, walls } from './geometry.ts';
 import type { Door, Furniture, HomeData, Vec } from './model.ts';
 
@@ -38,13 +39,24 @@ const solid = (f: Furniture) => catalogItem(f.product)?.solid !== false;
 /** Vertical extents overlap (a wall TV above a cabinet does not clash with it). */
 const stacked = (a: Furniture, b: Furniture) => a.elevation >= b.elevation + b.height || b.elevation >= a.elevation + a.height;
 
+/** Seats that belong under a table or desk, and what they go under. */
+const SEATS = ['chair', 'office-chair', 'bar-stool'], TOPS = ['dining-table', 'table', 'counter', 'cabinet:study-unit', 'cabinet:study-bridge', 'cabinet:dressing-unit'];
+const tucked = (a: Furniture, b: Furniture) => SEATS.includes(a.product) && TOPS.includes(b.product) || SEATS.includes(b.product) && TOPS.includes(a.product);
+/** The floor an item really covers, as convex parts. A corner sofa is an L, so a table can stand in its corner. */
+function covers(f: Furniture): Vec[][] {
+  const { chaise, mainDepth } = f.product === 'sofa' ? sofaLayout(f) : { chaise: 0, mainDepth: 0 };
+  if (!chaise) return [furnitureOutline(f)];
+  const w = f.width / 2, d = f.depth / 2, inner = chaise * (w - SOFA.arm - SOFA.chaise), box = (x0: number, y0: number, x1: number, y1: number) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => furnitureToPlan(f, x, y));
+  return [box(-w, -d, w, -d + mainDepth), box(Math.min(inner, chaise * w), -d + mainDepth, Math.max(inner, chaise * w), d)];
+}
+
 /** Clear space on one side of an item, up to walls and other furniture. */
 export function freeSpace(home: HomeData, f: Furniture, side: Side): number {
   const toWall = wallClearances(home, f)[side];
   let best = toWall.distance;
   for (const other of Object.values(home.elements)) {
-    if (other.kind !== 'furniture' || other.id === f.id || !solid(other) || stacked(f, other)) continue;
-    best = Math.min(best, rayToPolygon(toWall.from, toWall.dir, furnitureOutline(other)));
+    if (other.kind !== 'furniture' || other.id === f.id || !solid(other) || stacked(f, other) || tucked(f, other)) continue;
+    for (const part of covers(other)) best = Math.min(best, rayToPolygon(toWall.from, toWall.dir, part));
   }
   return best;
 }
@@ -52,7 +64,7 @@ export function freeSpace(home: HomeData, f: Furniture, side: Side): number {
 /** Quarter-circle footprint of a swing door leaf, approximated by its bounding square on the swing side. */
 function doorSwing(home: HomeData, door: Door): Vec[] | null {
   const wall = home.elements[door.parentId];
-  if (wall?.kind !== 'wall' || door.subtype === 'sliding') return null;
+  if (wall?.kind !== 'wall' || door.subtype === 'sliding' || door.subtype === 'open') return null;
   const s = door.swing === 'left' ? 1 : -1, face = s * wall.thickness / 2, reach = door.subtype === 'double-swing' ? door.width / 2 : door.width;
   const u0 = door.offset - door.width / 2, u1 = door.offset + door.width / 2;
   return [fromWallLocal(home, wall, u0, face), fromWallLocal(home, wall, u1, face), fromWallLocal(home, wall, u1, face + s * reach), fromWallLocal(home, wall, u0, face + s * reach)];
@@ -70,7 +82,7 @@ export function layoutWarnings(home: HomeData): LayoutWarning[] {
     if (!solid(f)) return;
     const outline = furnitureOutline(f), item = catalogItem(f.product);
     // 1. Overlaps with other furniture at the same height.
-    for (const other of items.slice(i + 1)) if (solid(other) && !stacked(f, other) && polygonsOverlap(outline, furnitureOutline(other), 5))
+    for (const other of items.slice(i + 1)) if (solid(other) && !stacked(f, other) && !tucked(f, other) && covers(f).some(a => covers(other).some(b => polygonsOverlap(a, b, 5))))
       out.push({ id: f.id, message: `${label(f)} overlaps ${label(other)}.` }, { id: other.id, message: `${label(other)} overlaps ${label(f)}.` });
     // 2. Into a wall (more than a 5 mm touch).
     if (wallShapes.some(shape => polygonsOverlap(outline, shape, 5))) out.push({ id: f.id, message: `${label(f)} runs into a wall.` });

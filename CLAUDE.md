@@ -7,9 +7,10 @@ Furniture configurator for flat-pack ordering in Dhaka. A customer designs a cab
 ## Read first
 
 1. **[docs/TASKS.md](docs/TASKS.md)**: current state, pending tasks, completed work and rules that must stay true. Read it before starting any task.
-2. [docs/reference-study/tracker.md](docs/reference-study/tracker.md): decisions and results behind the click editor and templates. It is long, so search it instead of reading all of it.
-3. [DESIGN.md](DESIGN.md) before changing how anything looks, and [PRODUCT.md](PRODUCT.md) for the product's purpose.
-4. [docs/README.md](docs/README.md) for older history. Its "latest" labels are out of date.
+2. [docs/HISTORY.md](docs/HISTORY.md): everything that happened, in date order, with what is left. Read it once if you are new to the project.
+3. [docs/reference-study/tracker.md](docs/reference-study/tracker.md): decisions and results behind the click editor and templates. It is long, so search it instead of reading all of it.
+4. [DESIGN.md](DESIGN.md) before changing how anything looks, and [PRODUCT.md](PRODUCT.md) for the product's purpose.
+5. [docs/README.md](docs/README.md) for older history. Its "latest" labels are out of date.
 
 ## Keep the record current
 
@@ -45,7 +46,7 @@ Before touching a database, confirm it is CutPlan's. The owner's Supabase accoun
 | Browser tests (installed Chrome) | `npm run test:e2e`, or `npx playwright test <name>` for one file |
 
 - `npm run build` can stop with `SecurityFatalError` until Next.js is upgraded (T-03). Run it again.
-- 26 browser tests are known failures (T-05). A failure outside that list is new.
+- 27 browser tests are known failures (T-05). A failure outside that list is new.
 - `npm run check:docs` fails on a checkout without the reference videos (T-08).
 - Tests need Node.js 24 or newer. They import TypeScript files directly.
 

@@ -209,3 +209,35 @@ test('elevation: faces, mirrored view x, free spans and Fill this wall', async (
   assert.ok(Math.abs(faceGeometry({ ...filled.home, elements: { ...filled.home.elements, [first.id]: moved } }, top).items.find(i => i.id === first.id).x0 - 2000) < 1);
   assert.equal(moved.elevation, 0);
 });
+
+test('no overlap warning for a chair under a table or a table in the corner of a sofa; real clashes still warn', async () => {
+  const { layoutWarnings } = await import('../../src/lib/home/clearances.ts');
+  const make = (product, id, x, y, more = {}) => ({ ...newFurniture(emptyHome(), catalogItem(product), id, { x, y }), ...more }), overlaps = (...list) => layoutWarnings(list.reduce(add, emptyHome())).filter(w => /overlaps/.test(w.message)).length;
+  const desk = make('cabinet:study-unit', 'desk', 0, 0), table = make('table', 'table', 0, 0), dining = make('dining-table', 'dining', 0, 0);
+  for (const top of [desk, table, dining]) for (const seat of ['chair', 'office-chair', 'bar-stool']) assert.equal(overlaps(top, make(seat, 'seat', 0, top.depth / 2 + 50, { rotation: 180 })), 0, `${seat} at ${top.product}`);
+  assert.equal(layoutWarnings(add(add(emptyHome(), desk), make('chair', 'c', 0, desk.depth / 2 + 100))).filter(w => w.id === 'desk').length, 0, 'the chair of a desk does not block it');
+  assert.equal(overlaps(make('chair', 'a', 0, 0), make('chair', 'b', 100, 0)), 2);
+  for (const [shape, side] of [['l-right', -1], ['l-left', 1]]) {
+    const sofa = make('sofa', 'sofa', 0, 0, { width: 2800, depth: 2200, params: { seats: 3, shape } });
+    assert.equal(overlaps(sofa, make('coffee-table', 'ct', side * 700, 600)), 0, shape); assert.equal(overlaps(sofa, make('coffee-table', 'ct', -side * 900, 600)), 2, 'on the chaise');
+  }
+});
+
+test('new objects are in the catalog, can be saved, and stay inside their own size', () => {
+  for (const id of ['wc', 'squat-pan', 'basin', 'shower', 'shower-head', 'bathtub', 'bar-stool', 'side-table', 'table', 'office-chair', 'washing-machine', 'fridge', 'sink', 'hob', 'stairs', 'void', 'lift', 'counter', 'built-in']) {
+    const item = catalogItem(id); assert.ok(item, id);
+    for (const size of [{}, { width: item.limits.width.min, depth: item.limits.depth.min }, { width: item.limits.width.max, depth: item.limits.depth.max }]) {
+      const f = { ...newFurniture(emptyHome(), item, 'f1', { x: 0, y: 0 }), ...size }; assert.ok(homeData(add(emptyHome(), f)), id);
+      for (const p of furniturePrimitives(f)) {
+        const [x, y] = p.type === 'prism' ? [Math.max(...p.polygon.map(q => Math.abs(q.x))), Math.max(...p.polygon.map(q => Math.abs(q.y)))] : p.type === 'cylinder' ? [Math.abs(p.center.x) + p.radius, Math.abs(p.center.y) + p.radius] : [Math.abs(p.center.x) + p.size.x / 2, Math.abs(p.center.y) + p.size.y / 2];
+        const [z0, z1] = p.type === 'prism' ? [p.z0, p.z1] : [p.center.z - (p.height ?? p.size.z) / 2, p.center.z + (p.height ?? p.size.z) / 2];
+        assert.ok(x <= f.width / 2 + 0.01 && y <= f.depth / 2 + 0.01, `${id} is wider than ${f.width} x ${f.depth}`); assert.ok(z0 >= f.elevation - 0.01 && z1 <= f.elevation + f.height + 0.01, `${id} height ${z0} to ${z1}`);
+      }
+    }
+  }
+});
+
+test('a home saved with the old floor marks and plain shapes still opens unchanged', () => {
+  const old = { ...emptyHome(), elements: { a: { id: 'a', kind: 'furniture', name: 'Stairs', product: 'floor-mark', tag: 'IM-1', x: 0, y: 0, rotation: 0, width: 1210, depth: 1562, height: 10, elevation: 0, params: { mark: 'stairs', treads: 7 } }, b: { id: 'b', kind: 'furniture', name: 'Counter', product: 'shape', tag: 'IM-2', x: 0, y: 0, rotation: 0, width: 600, depth: 600, height: 870, elevation: 0, params: {}, outline: [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5]] } } };
+  assert.deepEqual(homeData(structuredClone(old)), old);
+});

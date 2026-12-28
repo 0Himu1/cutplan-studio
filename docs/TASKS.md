@@ -1,6 +1,6 @@
 # Task record
 
-One place for any AI agent or developer to see what is pending, what was done and why. Last updated: **25 December 2026**.
+One place for any AI agent or developer to see what is pending, what was done and why. Last updated: **28 December 2026**.
 
 ## How to use this file
 
@@ -12,7 +12,7 @@ One place for any AI agent or developer to see what is pending, what was done an
 
 Statuses: `open`, `in progress`, `blocked`, `needs owner` (only the owner can do or decide it).
 
-This file is a summary. Design decisions and per-phase detail stay in the [reference tracker](reference-study/tracker.md). Older history is in the [documentation index](README.md).
+This file is a summary. Design decisions and per-phase detail stay in the [reference tracker](reference-study/tracker.md). The whole story in date order is in the [project history](HISTORY.md). Older documents are in the [documentation index](README.md).
 
 **The GitHub repository is public.** Never write credentials, customer details or private data here.
 
@@ -20,15 +20,16 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 
 | Item | State |
 | --- | --- |
-| Production branch | `main` at `d74aee1`, the merge of [pull request 3](https://github.com/0Himu1/cutplan-studio/pull/3) on 23 December 2026 |
+| Production branch | `main` at `45ba742`, the merge of [pull request 4](https://github.com/0Himu1/cutplan-studio/pull/4) on 26 December 2026 |
+| Work not on `main` | `feature/home-import` (T-13): all phases built, pushed on 28 December 2026, no pull request yet |
 | Live site | [cutplan-studio.vercel.app](https://cutplan-studio.vercel.app). Merging into `main` deploys it. A new cabinet opened there without page errors on 23 December. |
 | Live material library | **Broken.** `/api/catalog` returned 503 on 23 and 25 December. See T-01. |
 | Hosted database | **Unreachable.** The address of the CutPlan Studio Supabase project does not exist in public DNS (checked 25 December). See T-01. |
 | Pending migration | `202612230001_cabinet_design_options.sql` is written and tested locally, **not applied**. See T-02. |
 | Local environment | `.env.local` on the main development machine holds placeholder Supabase values, so sign-in, cloud projects and the catalog cannot work there. Guest drafts do. |
 | Next.js | 16.4.2, which has published security advisories. See T-03. |
-| Unit tests | 320 of 320 pass (23 December 2026) |
-| Browser tests | 111 of 137 pass. The 26 failures are older than the click editor and are listed under T-05. |
+| Unit tests | 419 of 419 pass on `feature/ui-consistency`, 414 of 414 on `feature/home-import` (28 December 2026) |
+| Browser tests | 148 of 175 pass in the full run of 28 December 2026 on `feature/ui-consistency` (`f8994cc`), 15 minutes with 2 workers. The 27 failures are exactly the T-05 list. |
 | Launch and manufacturing | Not approved. See the [current handoff](delivery/HANDOFF.md). |
 
 ## Pending tasks
@@ -41,7 +42,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | T-02 | Apply the cabinet options migration | High | blocked | T-01 |
 | T-03 | Upgrade Next.js to fix security advisories | High | needs owner | Owner's approval |
 | T-04 | Check sign-in and cloud saving on the live site | High | blocked | T-01, T-02 |
-| T-05 | Repair or retire the 26 failing browser tests | Medium | open | – |
+| T-05 | Repair or retire the 27 failing browser tests | Medium | open | – |
 | T-06 | Run the auth, Google and style contract suites | Medium | open | – |
 | T-07 | Try the click editor on a real phone and tablet | Medium | needs owner | – |
 | T-08 | Make `check:docs` work without the reference videos | Low | open | – |
@@ -49,6 +50,10 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | T-10 | Clear the handle buttons from the cabinet on 820 px tablets | Low | open | – |
 | T-11 | Decide whether other furniture gets the click editor | Later | needs owner | – |
 | T-12 | Continue the reference study's remaining work | Later | open | – |
+| T-13 | Import floor plans from PDF, DXF and DWG | High | needs owner | Full browser run and build, then the owner's OK for a pull request and merge |
+| T-14 | Keep the owner's local folders out of `npm run lint` | Low | open | – |
+| T-15 | Select a part in 3D when it was picked in 2D or the cut list | Medium | open | – |
+| T-16 | Make buttons, fields and colours consistent | Medium | in progress | Phase 1 of 6 done. Owner's OK after each phase |
 
 ### T-01 Restore the hosted Supabase project
 
@@ -86,16 +91,17 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 - **Steps:** sign in, save a template and a design with a shoe rack, contents and a moved section cut, reload, compare the cut list, then open an older saved design.
 - **Done when:** all of them save and reopen unchanged. The owner must do the Google sign-in.
 
-### T-05 Repair or retire the 26 failing browser tests
+### T-05 Repair or retire the 27 failing browser tests
 
-These failed before the click editor. Compare every full run with this list: **a failure that is not here is new.**
+The first 26 failed before the click editor. The last one was found on 27 December 2026. Compare every full run with this list: **a failure that is not here is new.**
 
 | Cause | Tests |
 | --- | --- |
 | Looks for the removed `Enable compartments` button (12) | `board-defaults` (1), `config-hints` (2), `corner-notch` (1), `door-frames` (1), `drawing-dimensions` (1), `form-alignment` (1), `section-reorder` (4), `top-down-sections` (1) |
 | Expects the old project form: a type picker, or `Create draft` before a type is chosen (8) | `guest-drafts`: the four "can be selected" tests, invalid names, write failure, future schema, populated projects |
 | Expects old page content: a `New project` link (1) | `foundation`: workspace routes |
-| **Cause not investigated. Could be a real fault** (5) | `design-stock` (2, no stock fit warning found), `cabinet-review` (2, expected part size and alert missing), `materials-workspace` (1, `Construction thicknesses` not visible) |
+| **Cause not investigated. Could be a real fault** (5) | `design-stock` (2, no stock fit warning found), `cabinet-review` (2, expected part size and alert missing), `materials-workspace` `materials-workspace` (1, `Construction thicknesses` not visible) |
+| Focus is lost in the development server. Cause found, not repaired (1) | `canvas-workspace`: Escape does not return keyboard focus to `Advanced`. React's development check starts `EditorDialog`'s effect twice. The first cleanup sends focus to `Advanced` while it is still disabled, and the second start then remembers the dialog's own Close button as the place to return to. A production build does not start effects twice, so it is probably not affected; that was not checked. |
 
 - **Steps:** investigate the last group first. Then update the others to the current screens, reusing `tests/e2e/cabinet-form.ts`.
 - `tests/google-contract/cabinet-editor.spec.ts` uses the same removed button.
@@ -130,6 +136,64 @@ These failed before the click editor. Compare every full run with this list: **a
 
 - See **Left to do** in the [reference tracker](reference-study/tracker.md): partial matches, open patterns, apartment controls, CAD work and architect workflow research.
 
+### T-13 Import floor plans
+
+- **Goal:** choose a plan file, check a preview and get a correct, editable home in 2D and 3D. Plan, findings and results are in [home-import.md](design/home-import.md).
+- **Branch:** `feature/home-import`. Phase 0 (baseline and plan, `711057b`), Phase 1 (home model, `158916b`), Phase 2 (exact import, `0570256`) and Phase 3 (layered PDF and DXF, `a6ac964`) are finished. Phase 4 (DWG) is finished with `acad-ts` (MIT), chosen by the owner. Phase 5 (tracing) is finished. Phase 6 (missing objects) is finished. Phase 7 (better 3D) is finished. Phase 8 (export of the whole home) is finished; the owner imported the sample flat into SketchUp on 28 December 2026.
+- **Left to do:** a full browser run and a build after the merge `3dd9524` (the owner will test on another computer). Then a pull request with the owner's OK. The owner allowed the furniture block list in `furniture-library.ts` to be public.
+- **Rule:** no client plan, name or picture in this repository. Only the invented sample flat may be a test fixture.
+- **Baseline, 27 December 2026:** unit tests 320 of 320; typecheck passes; lint passes for `src`, `tests` and `scripts`; the build passed on the second run (T-03); browser tests 110 of 137.
+- **Phase 1, 27 December 2026:** unit tests 336 of 336; types, lint and build pass; browser tests 111 of 138, with the same 27 failures as the baseline.
+- **Phase 2, 27 December 2026:** the sample imports with every element found and a largest error of 0.00 mm. Unit tests 358 of 358; types and lint pass; the build passed on the second run. Full browser run: 109 of 142, with 6 timeouts outside the known list (`canvas-workspace` 1, `casework-families` 3, `docked-editor` 1, `door-finishes` 1). All 6 passed when run again on their own. The import tests pass, 5 of 5; the fifth was added after the full run.
+- **Phase 3, 28 December 2026:** the sample's DXF, sheet PDF and import PDF (attachment ignored) give the same home as the exact data; largest error 2.03 mm. Unit tests 371 of 371; types and lint pass; the build passed on the second run. Full browser run: 119 of 147, with one timeout outside the known list (`door-finishes`, see the table above). All 9 import tests pass, 5 for Phase 2 and 4 for Phase 3.
+- **Phase 8, 28 December 2026:** the whole home is written as `.dae` (zip with pictures) or `.glb`, with real sizes, groups, names and materials. The files are read back and compared: same part count, wall size within 0.01 mm. Unit tests 414 of 414; types and lint pass; the build passed on the second run. Full browser run: 127 of 156 (see the table above). Browser runs beside another heavy program fail on timing; check that the CPU is free first.
+- **Phase 7, 28 December 2026:** ceiling, wall colours, finishes, room lights, saved views and Save picture. Unit tests 409 of 409; types and lint pass; the build passed on the second run. Two full browser runs were slow (23 and 25 minutes, 14 before) and had 9 and 8 failures outside the known list, a different set each time except one `inch-suta` test. The first 9 then passed 3 of 3. The 8 are in `assembly-launch`, `canvas-workspace`, `casework-families`, `docked-editor`, `door-finishes` and `inch-suta`; they pass on most runs but not all. In the same repeated test of four of these files the old code failed 1 of 54 and the new code 3 of 54, with the same mean time. `docked-editor` looks for a closing state that lasts a moment. They were made steady on the same day; see [Steady browser tests](#steady-browser-tests-28-december-2026).
+- **Phase 6, 28 December 2026:** bathroom items, stools, tables, appliances, stairs, voids and lift shafts have models. Imported counters, sinks and hobs become kitchens. Unit tests 401 of 401; types and lint pass; the build passed on the second run. Full browser run: 126 of 153, only the known failures.
+- **Phase 5, 28 December 2026:** pictures and PDFs without layers can be traced at real size. Crossing walls are cut and joined, and wall lengths can be typed. Unit tests 394 of 394; types and lint pass; the build passed on the second run. Full browser run: 124 of 152 (see the table above). All 14 import and tracing tests pass.
+- **Phase 4, 28 December 2026:** the sample's DWG gives the same home as its DXF. Unit tests 376 of 376; types and lint pass; the build passed on the second run. Full browser run: 121 of 149, with one failure outside the known list (see the table above). All 11 import tests pass.
+- **Page reloads for ever in development (`HMR hash mismatch`):** the Next.js cache in `.next/dev` is stale. Stop the server, delete `.next/dev` and start again. A restart alone does not help.
+- **New dependency:** `@node-projects/acad-ts` 3.11.0 (MIT), loaded only when a DWG is imported.
+- **New dependency:** `pdfjs-dist` 6.5.438 (Apache-2.0), loaded only when a PDF is imported.
+- **Accuracy check:** `node scripts/check-home-import.mjs <file>`.
+- **Running the browser suite:** keep 2 workers. With 4, the development PC reached full load and working tests timed out.
+
+### T-14 Lint reads local folders
+
+- `npm run lint` fails with 22 warnings, all in the untracked `exports/` folder. `npx eslint src tests scripts --max-warnings 0` passes.
+- **Fix:** ignore the owner's local folders in the ESLint settings.
+
+### T-15 A part picked outside the 3D view is not selected in it
+
+- **Fault:** in a cabinet, open 2D, choose a part under More, **Panels and cut list**, then go back to 3D. The part is not selected and its edit strip does not open. The same happens when a part is picked before the click editor has loaded. Picked while 3D is open, it works.
+- **Cause:** `CabinetStudio` compares the picked panel with the one it saw last (`followed`), and starts with the current panel as already seen. A panel picked before it opens is never followed.
+- **Done when:** the part is selected on return to 3D, and a browser test covers it.
+
+### T-16 Make buttons, fields and colours consistent
+
+Audit of 28 December 2026: 21 screens in light and dark at 1440 px, 16 at phone size, measured in Chrome. No code changed. The staff catalog was read in code only, because it needs a sign-in.
+
+- **Faults:** the drawing sheet's **Save PDF** loses its fill on hover, so its text cannot be read (`.cad-dialog button:hover` in `globals.css` wins over `.primary`). The catalog's main button uses `--accent-button-hover`, which does not exist. `--text` (`kitchen.css`) and `--surface` (`production/review.tsx`) do not exist either. On a phone, the Kitchen studio tabs are cut off (16 px box, 25 px content).
+- **Main buttons:** three colours (indigo; green in Kitchen studio; red in the drawing sheet), five heights (32, 36, 40, 44, 48 px), four weights. `DESIGN.md` says indigo, 40 px, 7 px corners, 12 px text at weight 550.
+- **Selected state:** solid indigo in Home and other furniture, black (white in dark theme) in the cabinet editor, pale indigo in Kitchen studio and Advanced.
+- **Fields:** 28, 32, 34, 40, 44 and 46 px high.
+- **Touch:** with touch on, all 31 controls of Kitchen studio are under 44 px. The view tabs of Home and other furniture are 32 px high.
+- **In code:** no shared button component. The same class text is copied between files, and there are about 20 font sizes and 15 corner sizes.
+
+**Owner's decisions (28 December 2026):** indigo is the main colour everywhere. The cabinet drawing area stays cream. Size lines become dark grey, also on the A3 sheet and PDF. The selected part and the space for a new part become indigo. Red means only errors and deletion. The rules are in `DESIGN.md`, "Shared controls".
+
+Work is on the local branch `feature/ui-consistency`, cut from `feature/home-import`. The work stops after each phase for the owner's OK.
+
+| Phase | Work | Status |
+| --- | --- | --- |
+| 1 | Repair the faults; shared values, button, field and tab styles; contrast test | done |
+| 2 | Normal pages and windows: projects, sign-in, account, import, catalog, orders, staff | open |
+| 3 | Kitchen studio | open |
+| 4 | Home and other furniture | open |
+| 5 | Cabinet editor and drawing sheet, 3D and PDF colours | open |
+| 6 | Leftover sizes, full audit, full browser run and build, records | open |
+
+**Phase 1 result:** Save PDF is the shared indigo button and keeps its text on hover. The three missing colour names are repaired, and also `bg-canvas`, a missing class that left the import windows' fields without a fill. The Kitchen studio tabs are whole on a phone. Of 42 pictures at 1440 px, only the drawing sheet and the import preview changed. The browser tests of the changed screens pass. The catalog hover was checked in code only.
+
 ## Completed work
 
 ### The click editor (22–23 December 2026)
@@ -159,6 +223,23 @@ These failed before the click editor. Compare every full run with this list: **a
 **Acceptance:** the reel's wardrobe is built from an empty cabinet with clicks and typed sizes, without Advanced, then saved, reloaded and downloaded as a one-page PDF. `tests/e2e/cabinet-everywhere.spec.ts` checks its 52 boards.
 
 **Not finished in this work:** the hosted migration (T-02), a real device test (T-07) and the contract suites (T-06).
+
+### Steady browser tests (28 December 2026)
+
+Nine tests in six files passed on most runs but not all. Only test code changed.
+
+| Test | Cause | Repair |
+| --- | --- | --- |
+| `docked-editor`, docking | `data-closing` lasts 260 ms and could end between two looks | Every value is recorded from before the click |
+| `casework-families`, explode | Read the progress once after the click and expected it to be unfinished | Every value is recorded; at least one must be between 0 and 1 |
+| `casework-families`, all four | A page had 5 seconds to open, and two families ran in one test | Waits for the editor itself; one test for each family |
+| `assembly-launch`, cabinet | The right-click landed on the click editor's Units list, which keeps its own menu. It passed only when the click came before the editor loaded | Right-clicks empty canvas once the editor is ready |
+| `door-finishes`, picker | Picked a door before the click editor loaded, which shows the fault in T-15. Also needed most of its 30 seconds | Waits for the editor; five shorter tests |
+| `inch-suta`, global unit; `canvas-workspace`, screen sizes | Too many steps for 30 seconds | One test for each subject or screen size |
+
+- **For new tests:** open pages with `newDraft`, `savedProject`, `plainCabinet` or `reopen` from `tests/e2e/cabinet-form.ts`. They return when the editor takes clicks. Use `record` for a state that lasts a moment and `facing` after a change of view. The time limits are unchanged.
+- **Seen or worked out:** the failures of `canvas-workspace`, `door-finishes`, `assembly-launch` and the `casework-families` toolbar test were reproduced. The others did not fail here in two runs, so their causes come from the code and from their run times.
+- **Result:** the six files ran five times with 2 workers (`--repeat-each=5`): 44 of 45 tests passed all five times, over two runs. The other one is the `Advanced` focus test listed under T-05, which failed all five times. The slowest pass took 24 of the 30 seconds (`inch-suta`, two open tabs); the rest took under 20. The 21 other files that use the same helpers ran once: 30 of 45 passed, and the 15 failures are all in the T-05 list. Types and lint pass.
 
 ## Where the click editor lives
 
@@ -197,3 +278,18 @@ These failed before the click editor. Compare every full run with this list: **a
 | 23 December 2026 | Migration approved, then postponed: the hosted project was unreachable and the connected account belonged to another app. No database was changed. |
 | 23 December 2026 | Pull request 3 merged at the owner's request. The live editor opens; the live material library returns 503. |
 | 25 December 2026 | This record and `CLAUDE.md` added. The database address still does not resolve. |
+| 27 December 2026 | Floor plan import (T-13) started: baseline recorded and Phases 1 and 2 planned. No feature code changed. |
+| 27 December 2026 | T-13 Phase 1: openings without a door, openings at wall ends, columns that join walls, no stripes at columns, storey panel. |
+| 27 December 2026 | T-13 Phase 2: import from PDF attachment, 360-plan JSON and layout file, with preview, report and accuracy check. |
+| 28 December 2026 | T-13 Phase 3: import from layered DXF and PDF drawings, with layer, unit and scale settings and corrections in the preview. |
+| 28 December 2026 | T-13 Phase 4 started: three DWG readers tested outside the app. The licence choice is with the owner. No app code changed. |
+| 28 December 2026 | T-13 Phase 4: DWG import with `acad-ts` (MIT) in a worker. Objects that cannot be read are listed, also for DXF. |
+| 28 December 2026 | T-13 Phase 5: trace a scan, photo or unknown PDF behind the plan; cut and join crossing walls; type a wall length. |
+| 28 December 2026 | T-13 Phase 6: models for the missing objects, counters imported as kitchens, no false overlap warnings for chairs and corner sofas. |
+| 28 December 2026 | T-13 Phase 7: ceiling, room colours and finishes, room lights, saved views, Save picture; shadows drawn only on change. |
+| 28 December 2026 | Nine unsteady browser tests made steady (see Completed work). Fault T-15 found; cause of the `Advanced` focus failure in T-05 found. No app code changed. |
+| 28 December 2026 | T-13 Phase 8: export of the whole home for SketchUp (`.dae`) and as `.glb`. The owner imported the sample into SketchUp. |
+| 28 December 2026 | Steadied tests merged into `feature/home-import` (`3dd9524`); unit tests, types and lint pass, browser suite left for another computer. [Project history](HISTORY.md) written from Git, the documents and all session records. |
+| 28 December 2026 | `feature/home-import` pushed with the owner's approval, for testing on another computer. |
+| 28 December 2026 | Checked the look of all main screens for consistency. Results and faults are in T-16. No code changed. |
+| 28 December 2026 | T-16 Phase 1: faults repaired, shared control styles and a contrast test added. With the owner's approval, [pull request 5](https://github.com/0Himu1/cutplan-studio/pull/5) brings the home import, tracing, looks, export and this phase into `main`. |

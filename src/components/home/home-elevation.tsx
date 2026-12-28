@@ -100,8 +100,8 @@ export function HomeElevation({ home, face, faces, selectedId, unit, onFace, onS
       {/* Openings */}
       {g.openings.map(o => <g key={o.id} pointerEvents="none">
         <rect x={o.x0} y={-o.z1} width={o.x1 - o.x0} height={o.z1 - o.z0} fill={o.kind === 'window' ? 'var(--home-cab-glass)' : 'var(--bg-surface)'} stroke="var(--home-wall)" strokeWidth={1.2 * px} opacity={o.kind === 'window' ? 0.6 : 1} />
-        {o.kind === 'door' ? <path d={`M ${o.x0} ${-o.z1} L ${o.x1} ${-o.z1 / 2} L ${o.x0} 0`} fill="none" stroke="var(--home-wall)" strokeWidth={px} strokeDasharray={`${6 * px} ${4 * px}`} /> : <line x1={(o.x0 + o.x1) / 2} y1={-o.z1} x2={(o.x0 + o.x1) / 2} y2={-o.z0} stroke="var(--home-wall)" strokeWidth={px} />}
-        <text x={(o.x0 + o.x1) / 2} y={-o.z1 - 14 * px} {...label(10)} fill="var(--text-muted)">{o.kind === 'door' ? 'Door' : 'Window'}</text>
+        {o.subtype === 'open' ? null : o.kind === 'door' ? <path d={`M ${o.x0} ${-o.z1} L ${o.x1} ${-o.z1 / 2} L ${o.x0} 0`} fill="none" stroke="var(--home-wall)" strokeWidth={px} strokeDasharray={`${6 * px} ${4 * px}`} /> : <line x1={(o.x0 + o.x1) / 2} y1={-o.z1} x2={(o.x0 + o.x1) / 2} y2={-o.z0} stroke="var(--home-wall)" strokeWidth={px} />}
+        <text x={(o.x0 + o.x1) / 2} y={-o.z1 - 14 * px} {...label(10)} fill="var(--text-muted)">{o.kind === 'window' ? 'Window' : o.subtype === 'open' ? 'Opening' : 'Door'}</text>
       </g>)}
       <KitchenWall home={home} g={g}/>
       {/* Items on this face */}

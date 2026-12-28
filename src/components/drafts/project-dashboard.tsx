@@ -9,6 +9,7 @@ import { StorageNotice } from './storage-notice';
 import { ProjectActions } from './project-actions';
 import { AccountProjects } from '@/components/projects/account-projects';
 import { HomeProjects } from '@/components/home/home-cards';
+import { HomeImport } from '@/components/home/home-import';
 
 export function NewProjectLink() {
 	const { status } = useGuestDrafts();
@@ -143,7 +144,10 @@ export function ProjectsWorkspace() {
 					<h1>Your projects</h1>
 					<p>Home layouts, furniture items and signed-in account copies.</p>
 				</div>
-				<NewProjectLink />
+				<div className="flex flex-wrap gap-[10px]">
+					<HomeImport />
+					<NewProjectLink />
+				</div>
 			</section>
 			<HomeProjects />
 			<AccountProjects />

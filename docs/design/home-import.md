@@ -1,0 +1,257 @@
+# Home import: floor plans from PDF, DXF and DWG
+
+Status: all phases built. The owner imported the exported sample into SketchUp on 28 December 2026. Branch `feature/home-import`.
+
+**This repository is public.** Only the invented sample flat may appear here. Results for client plans are reported to the owner in chat.
+
+## Goal
+
+Choose a plan file, check a preview, press Import, and get a new home with the right walls, columns, openings, rooms and furniture. Every face is within 3.2 mm (1/8 inch) of the source. Everything moved, resized, guessed or left out is listed before the import.
+
+`file -> reader -> PlanDraft -> build home -> check -> preview and report -> Import`
+
+## Results
+
+| Phase | File | Found / expected | Largest error | Time |
+| --- | --- | --- | --- | --- |
+| 0 | – | No import yet | – | – |
+| 1 | – | No import yet: the home model only | – | – |
+| 2 | Sample flat (PDF attachment) | Walls 17/17, columns 5/5, windows 4/4, openings 5/5, beam 1/1, rooms 4/4, furniture 12/12 | 0.00 mm | 1.5 s to the preview |
+| 3 | Sample flat, DXF layers | All of the same elements, hinges, swings and names | 0.61 mm | - |
+| 3 | Sample flat, plotted sheet PDF | All of the same elements, hinges, swings and names | 2.03 mm (furniture), 1.02 mm (walls) | 2.2 s to the preview |
+| 3 | Sample flat, import PDF with its attachment ignored | All found; built-in furniture has no names in this drawing | 0.00 mm | - |
+| 4 | Sample flat, DWG | Same as its DXF | 0.61 mm | 2.0 s to the preview |
+| 5 | Sample flat, PDF of lines, traced | 5 walls and 1 crossing | under 1 mm (limit 12.7 mm) | |
+| 5 | Sample flat, picture turned by 2 degrees, traced | 4 walls | 0.8 mm (limit 12.7 mm) | |
+| 6 | Sample flat (import file and DXF) | Furniture 12/12, no plain boxes left; the counter, sink and hob are one kitchen | 0.00 mm, 0.61 mm | - |
+
+Phase 3 and 4 errors compare the plan read from the lines with the exact plan. The limit is still 3.2 mm.
+
+## Findings before Phase 1
+
+- **Saved homes can be locked out by a large import.** `store.ts` writes without checking `MAX_HOME_BYTES`, but reading refuses anything above it, and then every home shows as unreadable. Phase 2 must check the size before writing.
+- **An older version of the app cannot read new fields.** The strict parser refuses the whole list if one home has an unknown door type. Data is left untouched, but homes stay hidden until the newer version runs again. This matters when switching branches on the same address.
+- **Stripes in 3D** come from walls and columns that share the same faces (`mesh-plan.ts`).
+- **Storey height** exists in `home-inspector.tsx` only for an empty selection, and the panel is closed then. New columns use the storey height already; new walls use the Wall tool's own height.
+- **A wall end is a node on the centre line.** An opening that reaches a crossing wall's face therefore stops half a wall thickness before the node. Only thin partitions, columns and changes of thickness need the full length.
+- **Sizes outside the catalog** are normal: closets shallower than any wardrobe, counters longer than any unit, and counters that are not rectangles.
+
+## Phase 1 plan: the home model
+
+Each point starts with a failing test. A saved home in today's format is added as a fixture first, and must load to the same data.
+
+1. **Opening without a door.** New door type `open`: no frame, leaf or swing. Update the parser, labels, plan symbol, 3D, the swing check, the inspector and the Door tool. Walk already passes through doors.
+2. **Openings at wall ends.** Validity needs 0 mm at an end. Placing by hand still prefers 50 mm, so the tools feel the same.
+3. **Columns join walls.** In `rooms.ts`, wall ends that stop inside or against a column are linked for room finding only. Nothing is saved, and room keys still use wall ids, so saved names stay. Clear area ignores the column. An old home whose room was open at a column will now show that room.
+4. **No stripes.** Cut the column's area out of the wall solids in `mesh-plan.ts`. The test checks that no wall solid overlaps a column.
+5. **Storey height and slab thickness** get a button that opens the panel. The wall tool starts from the storey height. Existing walls and columns do not change by themselves.
+
+**Gate:** unit tests for each point, the old home unchanged, and a hand-made room with a corner column seen closed and clean in 3D.
+
+### What was built
+
+- **Opening without a door:** door type `open`. It has no 3D parts and no swing check. In the plan it is a gap with dashed lines.
+- **Openings at wall ends:** `fitHosted` keeps any position that fits, up to the very end. Only an opening that must be pushed back onto its wall gets 50 mm.
+- **Columns join walls:** `src/lib/home/column-joins.ts` builds a temporary wall graph for room finding. A loose wall end within 10 mm of a column joins the other walls there: at a corner, in line, with a step, or against a wall that runs through. Nothing is saved.
+- **No stripes:** `mesh-plan.ts` cuts the column out of the wall solids. A wall stays solid above a shorter column.
+- **Storey panel:** a button on the plan's right rail. The Wall tool follows the storey height. Existing walls and columns keep their own height.
+- **Old homes:** `tests/fixtures/home-saved-2026-12.json` was made before the change. It must load the same and give the same rooms and 3D.
+- **Not covered:** a beam that shares a face with a wall or column can still show stripes when the cut-away is off. Check this with the sample in Phase 2.
+
+## Phase 2 plan: exact import
+
+New pure files in `src/lib/home/import/`, screens in `src/components/home/`.
+
+1. **`plan-draft.ts`**: the neutral shape, in mm, y down, with a source for each item.
+2. **`read-360.ts`**: strict check of the 360-plan JSON. Refuses a newer version, wrong units, bad numbers and too many items.
+3. **`read-layout.ts`**: the app's own Download layout file, checked by `homeData`.
+4. **`read-pdf.ts`**: `pdfjs-dist` (Apache-2.0) in a worker, loaded only on import. Reads the attachment and draws the page for the preview.
+5. **`build-home.ts`**: runs, centre lines, crossings, openings, columns, rooms, furniture. A run is split wherever the thickness or the centre line changes, so each piece keeps its real faces.
+6. **`check-home.ts`**: works out the real faces from the finished home and compares every element with the draft.
+7. **Furniture.** Use a catalog item only when the real size is inside its limits. Split a wide closet into equal units when each unit fits. Otherwise place a plain named box of the real size.
+8. **Plain shapes** for stairs, voids and counters: one new element with a name, an outline and a height. A parapet becomes a low wall. Unmeasured areas are listed, not built.
+9. **Room names.** One closed space can hold several names. They are stored as optional labels with a position.
+10. **Store.** `importHome` writes the finished home in one step, after checking size and count. Cancel writes nothing.
+11. **Screen.** Import button and drag and drop on Projects, then preview, lists and Import.
+
+**Accuracy check:** `scripts/check-home-import.mjs <file>` prints counts, the largest error and the five worst elements. It takes the path as an argument, so client files stay outside the repository.
+
+**Gate:** the sample and both private plans have 100% of walls, columns, windows and openings, a largest error of 3.2 mm or less, and every furniture item present.
+
+### What was built
+
+- **Files that open:** a PDF with a `360-plan.json` attachment, a 360-plan JSON file, and the app's own layout file. Any other file gets a message that says what to do. Nothing is uploaded.
+- **Walls and rooms:** clean corners and T-joints share a node. Elsewhere (a step, a change of thickness, a column) the wall keeps its real end, and the new optional `joins` field closes the room. Joins are used for room finding only. A room's area stops at the column faces.
+- **The check** measures the finished home, not the reader's numbers. `TOLERANCE_MM` is 3.2.
+- **Furniture:** a catalog model is used only at the exact size. A wide closet becomes equal units, which is reported. Everything else is a named plain shape of the right size.
+- **Dining sets:** the table inside the furniture library's 6 and 8 seat blocks is known (72 × 36 and 84 × 42 inches), so it is listed as assumed. Any other set gets a standard table and is listed as guessed.
+- **Floors:** an open space that holds a living room and a kitchen gets a wood floor, not tiles.
+- **Store:** a list of homes that would be too large to read again is refused before writing.
+- **Preview:** the drawing with the new home on top, counts, the largest error, and the lists. A guessed table size, a split closet and the heights can be changed before Import.
+
+### Known limits
+
+- Stairs and voids are flat marks. Toilets, basins and counters are plain boxes with typical heights. See Phase 6.
+- Layout warnings appear for a sink in a counter or a chair under a table. See Phase 6.
+- Moving or deleting a column in an imported home leaves its room line in place.
+- A branch without Phase 2 cannot read a home that was imported here. The data stays untouched.
+
+## Phase 3: layered PDF and DXF
+
+`file -> read-dxf / pdf-drawing -> Drawing -> scale and layer roles -> readLayers -> PlanDraft`, then the same build, check and preview as Phase 2.
+
+- **DXF:** our own small reader for text DXF (`read-dxf.ts`), so there is no new dependency. It reads lines, arcs, polylines, text and nested blocks, and skips hidden layers and paper space. The unit comes from the file. Without one, the user chooses it or measures a known distance.
+- **PDF:** the page's lines and text with their layers (`pdf-drawing.ts`). The scale is accepted only when written dimensions agree with the lines beside them (`drawing-scale.ts`). Otherwise the user must say. With several pages, the page with the most wall lines is used, and the report says so.
+- **Layers:** the company's names are certain. Similar names are proposed. Unknown names are listed, and the user can change the use of any layer (`layer-roles.ts`).
+- **Legend:** only the group with the most wall area is built. The rest is reported as left out.
+- **Walls** come from closed outlines, cut into straight boxes (`outlines.ts`). Slanted and curved walls are not built and are reported.
+- **Doors:** hinge and swing come from the arc. A bare rectangle is read as a sliding door, listed as guessed, and can be changed in the preview.
+- **Furniture:** DXF blocks by name. In a PDF, by size and line pattern from the company's furniture library (`furniture-library.ts`, made by `scripts/make-furniture-library.mjs`). Name and front can be corrected, or an item left out.
+- **The check:** a wrong face is measured by its own depth (`wrongSize`). Before, two thin slivers that met in a corner counted by their length. The limit did not change, and a test proves that a real error is still caught.
+- **Measuring:** `node scripts/check-home-import.mjs <drawing> --exact=<exact plan.json>` compares a drawing with the exact plan.
+
+### Limits of Phase 3
+
+- A plotted PDF rounds its lines by up to about 2 mm. The report says so. A DXF is better when there is one.
+- In a PDF, the front of a symmetric item (a dining table, a square table) and a mirrored item can be the wrong way round. The report says when names and fronts are guessed from plain boxes.
+- The sample's sheet PDF and DXF have the company's title block, so they are not in this repository. The tests write their own DXF (`tests/helpers/sample-dxf.mjs`) and read the import PDF with its attachment ignored.
+- Binary DXF and PDFs without layers are refused with a message that says what to do.
+
+## Phase 4: DWG reader test (28 December 2026)
+
+Tested outside the app. Nothing was added to `package.json`. Each reader turns the DWG into DXF text, which our own `read-dxf.ts` then reads, so there is still one import path.
+
+| Reader | Licence | Sample DWG against sample DXF | Sample time | A 5 MB DWG |
+| --- | --- | --- | --- | --- |
+| `@node-projects/acad-ts` 3.11.0 | MIT | Same (0.00 mm, same names, hinges and swings) | 0.3 s | about 11 s |
+| `dwg-to-dxf` 0.1.2 | MPL-2.0 | Same | 0.2 s | about 2 to 3 s |
+| `@mlightcad/libredwg-web` 0.10.1 | GPL-3.0 | Same | 0.15 s | about 2 to 3 s |
+
+- All three refuse an empty, cut short or damaged DWG without a crash.
+- **GPL-3.0:** code sent to a visitor's browser is generally treated as distributed, so the app itself could have to be offered under the GPL. This is not legal advice.
+- **MPL-2.0:** only changes to the library's own files must be shared. The notice and a link to its source must stay.
+- **MIT:** keep the copyright notice.
+- **Recommended:** `acad-ts`: the simplest licence, readable TypeScript and recent releases. It is slow on large files, so it must run in a worker. `dwg-to-dxf` is faster, but it is a ready-made binary from one person, two months old.
+- **Chosen by the owner on 28 December 2026:** `@node-projects/acad-ts` 3.11.0 (MIT), pinned. Its notice is in `public/licenses/`.
+
+### What was built
+
+- **`read-dwg.ts`** turns the DWG into DXF text with the library and gives it to `read-dxf.ts`. One path checks and reads every CAD file.
+- **`dwg-worker.ts` and `open-dwg.ts`** run this away from the page. The library (1.3 MB) loads only when a DWG is chosen. The worker stops at the end, on Cancel, or after 2 minutes.
+- **Nothing is lost silently.** Objects that the library or our reader cannot read, and parts linked from another drawing file, are listed under Left out. This also covers DXF.
+- **Tests** make a DWG of the invented flat in six formats (2000 to 2018), so no DWG file is in this repository.
+
+### Limits of Phase 4
+
+- A 5 to 7 MB drawing takes about 10 to 17 seconds. The page can still be used.
+- Two drawings made by others were tried in the preview. One has walls drawn as loose lines, not closed outlines, so the import says that no walls could be read. More of these are to be expected; they can be traced (Phase 5). Phase 5 (tracing) is for these.
+- DWG formats older than 2000 are not tested.
+
+## Phase 5: trace a scan, a photo or an unknown PDF
+
+### What was built
+
+- **What opens for tracing:** JPG, PNG and WebP pictures, and PDFs without layers. A layered PDF, DXF or DWG whose walls cannot be read has the button **Trace it instead**. Walls are never guessed.
+- **A new project** is made with an empty plan and the picture behind it. In an open home, **Trace a picture** on the right rail adds, changes or removes one.
+- **Size** comes from two points and a typed distance, from the sizes written in the drawing, from the scale list (PDF) or from the unit in the file. A second distance is then compared, with 1/2 inch as the limit. Without a size, the panel and the canvas both warn.
+- **Snapping to lines** (`trace.ts`). The app keeps a wall by its middle line, but drawings show its two faces. The Wall tool therefore finds the middle between two parallel faces 50 to 500 mm apart, the corner of two such lines, and the wall thickness. The line runs on 650 mm past its faces, because corner columns are often wider than the wall. Other tools snap to corners and lines.
+- **No rounding while tracing.** The 10 mm and 50 mm grid is off while a picture is shown, because it would change the sizes in the drawing.
+- **Typed length:** type a number while drawing a wall or beam, then press Enter. The direction is that of the pointer.
+- **Crossing walls** (`draw-wall.ts`) are cut and joined, with or without a picture. Rooms keep their names. If a door, window or balcony would be moved or lost, nothing changes and a message says why.
+- **Storage** (`trace-store.ts`): IndexedDB `cutplan.trace.v1`, one picture for each home, at most 5000 pixels on its long side. It is drawn again first, so hidden data such as the place of a photo is not kept. Deleting a home deletes its picture. The home data has no new field.
+- **CAD drawings with several plans** are cut at empty bands of 3 m. The parts are listed as pages, and the number of objects not shown is given.
+
+### Limits of Phase 5
+
+- A photo taken at an angle has no single scale. The second distance shows this, but the app does not correct it.
+- When one dot of a picture is wider than 1/4 inch, the panel says that 1/2 inch is hard to reach.
+- Undo does not change the picture, and **Download layout** does not include it.
+- HEIC photos must be saved as JPG first.
+
+## Phase 6: missing objects
+
+### What was built
+
+- **New catalog items** (`catalog-fixtures.ts`, `fixture-models.ts`): toilet, squat pan, wash basin, shower tray, shower head, bathtub, bar stool, side table, table or desk, office chair, washing machine, refrigerator, kitchen sink, hob, stairs, void and lift shaft. The coffee table can be a triangle. Every part of a model stays inside the size of its item.
+- **Counters become kitchens** (`import/counters.ts`). Each counter is its own kitchen with one straight run, because a kitchen has one depth and drawn counters often differ. A counter that goes round a column becomes one kitchen for each depth. The sink and hob keep their exact place and size. The app chooses the doors, puts none behind another counter, and adds no wall cabinets.
+- **Counters the kitchen tool cannot hold** (slanted, or too small or deep) are a `counter` with the drawn outline. The report gives the reason.
+- **Built-ins outside the workshop's sizes** are a `built-in`: a picture with doors, drawers or shelves, and no cut list. The report names them.
+- **Stairs** climb the way the drawing says. If it does not say, the way is listed as a guess and can be set in the preview. **Voids** cannot be walked on. A room named LIFT gets a lift shaft of its size.
+- **Warnings:** a chair or stool under a table or desk no longer overlaps it, and does not block the front of the desk. A corner sofa counts as an L, so a table can stand in its corner. Real clashes still warn.
+- **Older homes:** `shape` and `floor-mark` still open unchanged. There is a test for this.
+
+### Limits of Phase 6
+
+- Assumed heights: counters 900 mm, basin counters 850 mm, each stair step 150 mm, lift 2300 mm.
+- A free-standing refrigerator is its own item, not a part of a kitchen.
+- The counters of one kitchen are separate in Kitchen studio.
+- A void is a dark area on the floor. The floor under it is not cut.
+- Meeting tables and the manager desk of the block library have no model and stay plain boxes, which the report names.
+
+## Phase 7: better 3D
+
+### What was built
+
+- **Room looks** (`finishes.ts`, stored in `roomMeta`): six floors (wood, dark wood, tile, dark tile, stone, marble), four wall finishes (paint, tile, wood panel, stone), a wall colour, and a ceiling light (warm, neutral, cool or none). All fields are optional, so older homes open unchanged.
+- **Wall faces know their room.** One wall can have a different colour on each side, also where it passes several rooms. Columns do the same. The inside edges of an opening follow the room beside it.
+- **Patterns** (`home-textures.ts`) are drawn by the app at real size: 600 mm floor tiles, 300 mm wall tiles, 150 mm boards. No picture files are loaded.
+- **Ceiling** in Walk, with a switch. The 3D view from above stays open.
+- **Room lights** light only their own room. Each face carries the lamps of its room, so light does not pass through walls and no shadow is calculated for lamps. Daylight goes down when they are on.
+- **Saved views** (`views.ts`, stored in `views`, 24 at most) keep the camera of 3D or Walk. Editing the home no longer moves the camera, unless the size of the home changes.
+- **Save picture** gives a PNG at least 2560 pixels wide. It stays on the computer.
+
+### Speed
+
+Intel Iris Xe, 1440 x 900, middle value of each run, old and new code measured one after the other. "Large" is a local flat with about 1100 parts.
+
+| | Sample before | Sample after | Large before | Large after |
+| --- | --- | --- | --- | --- |
+| One 3D frame | 12.4 ms | 9.8 ms | 21.8 ms | 15.6 ms |
+| One Walk frame | 11.4 ms | 8.4 ms | 14.4 ms | 7.0 ms |
+| Open 3D | 0.33 s | 0.46 s | 0.78 s | 0.92 s |
+| Open Walk | 0.34 s | 0.40 s | 0.69 s | 0.88 s |
+
+Frames cost less because shadows are drawn again only when something moves or changes. With room lights on, a 3D frame of the large flat took 25.9 ms in one run that was not compared side by side.
+
+### Limits of Phase 7
+
+- Furniture gives no shadow under room lights.
+- A space that walls do not close is not a room, so it has no ceiling, colour or lamp.
+- A chosen colour is matched by eye to normal daylight. Light and shade still change it.
+- Lamp places are chosen by the app and cannot be moved.
+- Colours and finishes are for the picture only. They are not in a cut list or a price.
+
+## Phase 8: export the whole home
+
+**Export 3D model** in the header writes the home for SketchUp (`.dae`) or as `.glb`. It works in every view and nothing leaves the computer.
+
+- `export-model.ts` turns the home into the neutral model of the cabinet exporter. The same writers then make both files, so cabinets and homes cannot drift apart. `ExportPart.groups` is new and optional; a cabinet file has none and is written as before.
+- **Real size.** Lengths are mm in the `.dae` file and metres in the `.glb` file. The outer corner of the home is at the zero point.
+- **Groups:** Floors, Walls, Columns and beams, Doors and windows, Balconies, Furniture, Kitchens and Ceilings. Each wall, door or item is one group with the name shown in the app. A second part with the same name gets a number.
+- **Cabinets** are exported from their boards, with handles, hinges and chosen finishes, not from the simple boxes of the 3D view.
+- **Materials** keep name and colour. Tile, wood, stone and marble are drawn as PNG pictures at real size, so the `.dae` file comes in a zip with its pictures.
+- Doors, windows and drawers are closed. Walls have full height and no dark cut tops. Ceilings are added only when **Include ceilings** is on.
+- `looks.ts` (palettes and finishes) and `prism-geometry.ts` moved out of the 3D view, so the view and the files use one source.
+
+### Accuracy
+
+The files are read back by `tests/read-3d-files.ts`, which shares no code with the writers.
+
+| Sample flat | Result |
+| --- | --- |
+| Parts in the file and in the home | 348 and 348 |
+| Outer wall size, 9144 x 6350 x 2800 mm | error below 0.01 mm |
+| Same part in `.dae` and `.glb` | same names and materials, places within 0.01 mm |
+| Opened with the three.js loaders | both open: 348 parts, 23 materials, floor pictures shown |
+
+### Limits of Phase 8
+
+- SketchUp reads the `.dae` file only through **File > Import**. **File > Open** says that it is not a SketchUp model.
+- Room lamps are not exported as lights. Saved views are not exported.
+- Every item has its own geometry, so ten equal chairs are ten groups and not one SketchUp component.
+
+## Open questions for the owner
+
+1. **The sample's Living area does not agree with its walls.** The room box ends at 95 inches, which is the column's face. The wall face is at 100 inches. Between the walls the area is 230.9 sft, not 218.8 sft (5.5% more). The other three rooms agree. Until answered, no test uses the Living number.
+2. **Heights** are not in the files. Without an answer the import uses the app's defaults and lists them as assumed.
+3. **Dining tables:** answered for the library's own blocks. Other sets still need their table size.
