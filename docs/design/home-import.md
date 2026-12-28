@@ -1,6 +1,6 @@
 # Home import: floor plans from PDF, DXF and DWG
 
-Status: all phases built. Phase 8 (export of the whole home) waits for the owner's check in SketchUp. Branch `feature/home-import`.
+Status: all phases built. The owner imported the exported sample into SketchUp on 28 December 2026. Branch `feature/home-import`.
 
 **This repository is public.** Only the invented sample flat may appear here. Results for client plans are reported to the owner in chat.
 
@@ -246,7 +246,7 @@ The files are read back by `tests/read-3d-files.ts`, which shares no code with t
 
 ### Limits of Phase 8
 
-- Not opened in SketchUp here. The owner checks that.
+- SketchUp reads the `.dae` file only through **File > Import**. **File > Open** says that it is not a SketchUp model.
 - Room lamps are not exported as lights. Saved views are not exported.
 - Every item has its own geometry, so ten equal chairs are ten groups and not one SketchUp component.
 

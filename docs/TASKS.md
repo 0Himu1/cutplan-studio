@@ -136,7 +136,7 @@ The first 26 failed before the click editor. The last one was found on 27 Decemb
 ### T-13 Import floor plans
 
 - **Goal:** choose a plan file, check a preview and get a correct, editable home in 2D and 3D. Plan, findings and results are in [home-import.md](design/home-import.md).
-- **Branch:** `feature/home-import`. Phase 0 (baseline and plan, `711057b`), Phase 1 (home model, `158916b`), Phase 2 (exact import, `0570256`) and Phase 3 (layered PDF and DXF, `a6ac964`) are finished. Phase 4 (DWG) is finished with `acad-ts` (MIT), chosen by the owner. Phase 5 (tracing) is finished. Phase 6 (missing objects) is finished. Phase 7 (better 3D) is finished. Phase 8 (export of the whole home) is built; the owner still has to open the file in SketchUp.
+- **Branch:** `feature/home-import`. Phase 0 (baseline and plan, `711057b`), Phase 1 (home model, `158916b`), Phase 2 (exact import, `0570256`) and Phase 3 (layered PDF and DXF, `a6ac964`) are finished. Phase 4 (DWG) is finished with `acad-ts` (MIT), chosen by the owner. Phase 5 (tracing) is finished. Phase 6 (missing objects) is finished. Phase 7 (better 3D) is finished. Phase 8 (export of the whole home) is finished; the owner imported the sample flat into SketchUp on 28 December 2026.
 - **Rule:** no client plan, name or picture in this repository. Only the invented sample flat may be a test fixture.
 - **Baseline, 27 December 2026:** unit tests 320 of 320; typecheck passes; lint passes for `src`, `tests` and `scripts`; the build passed on the second run (T-03); browser tests 110 of 137.
 - **Phase 1, 27 December 2026:** unit tests 336 of 336; types, lint and build pass; browser tests 111 of 138, with the same 27 failures as the baseline.
@@ -234,4 +234,4 @@ The first 26 failed before the click editor. The last one was found on 27 Decemb
 | 28 December 2026 | T-13 Phase 5: trace a scan, photo or unknown PDF behind the plan; cut and join crossing walls; type a wall length. |
 | 28 December 2026 | T-13 Phase 6: models for the missing objects, counters imported as kitchens, no false overlap warnings for chairs and corner sofas. |
 | 28 December 2026 | T-13 Phase 7: ceiling, room colours and finishes, room lights, saved views, Save picture; shadows drawn only on change. |
-| 28 December 2026 | T-13 Phase 8: export of the whole home for SketchUp (`.dae`) and as `.glb`. Not yet opened in SketchUp. |
+| 28 December 2026 | T-13 Phase 8: export of the whole home for SketchUp (`.dae`) and as `.glb`. The owner imported the sample into SketchUp. |
