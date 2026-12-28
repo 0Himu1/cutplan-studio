@@ -27,8 +27,8 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | Pending migration | `202612230001_cabinet_design_options.sql` is written and tested locally, **not applied**. See T-02. |
 | Local environment | `.env.local` on the main development machine holds placeholder Supabase values, so sign-in, cloud projects and the catalog cannot work there. Guest drafts do. |
 | Next.js | 16.4.2, which has published security advisories. See T-03. |
-| Unit tests | 358 of 358 pass on `feature/home-import` (27 December 2026) |
-| Browser tests | 109 of 142 passed in the full run on `feature/home-import` (27 December 2026). 27 failures are listed under T-05. The other 6 were timeouts and passed when run again on their own. |
+| Unit tests | 371 of 371 pass on `feature/home-import` (28 December 2026) |
+| Browser tests | 119 of 147 passed in the full run on `feature/home-import` (28 December 2026). 27 failures are listed under T-05. The other, `door-finishes`, is a timeout: it needs 23 to 27 of its 30 seconds. It failed 2 of 3 times beside other tests and passed 5 of 5 alone. |
 | Launch and manufacturing | Not approved. See the [current handoff](delivery/HANDOFF.md). |
 
 ## Pending tasks
@@ -136,11 +136,12 @@ The first 26 failed before the click editor. The last one was found on 27 Decemb
 ### T-13 Import floor plans
 
 - **Goal:** choose a plan file, check a preview and get a correct, editable home in 2D and 3D. Plan, findings and results are in [home-import.md](design/home-import.md).
-- **Branch:** `feature/home-import`. Phase 0 (baseline and plan, `711057b`), Phase 1 (home model, `158916b`) and Phase 2 (exact import) are finished. Phase 3 (layered PDF and DXF) waits for the owner's OK.
+- **Branch:** `feature/home-import`. Phase 0 (baseline and plan, `711057b`), Phase 1 (home model, `158916b`), Phase 2 (exact import, `0570256`) and Phase 3 (layered PDF and DXF) are finished. Phase 4 (DWG) waits for the owner's OK.
 - **Rule:** no client plan, name or picture in this repository. Only the invented sample flat may be a test fixture.
 - **Baseline, 27 December 2026:** unit tests 320 of 320; typecheck passes; lint passes for `src`, `tests` and `scripts`; the build passed on the second run (T-03); browser tests 110 of 137.
 - **Phase 1, 27 December 2026:** unit tests 336 of 336; types, lint and build pass; browser tests 111 of 138, with the same 27 failures as the baseline.
 - **Phase 2, 27 December 2026:** the sample imports with every element found and a largest error of 0.00 mm. Unit tests 358 of 358; types and lint pass; the build passed on the second run. Full browser run: 109 of 142, with 6 timeouts outside the known list (`canvas-workspace` 1, `casework-families` 3, `docked-editor` 1, `door-finishes` 1). All 6 passed when run again on their own. The import tests pass, 5 of 5; the fifth was added after the full run.
+- **Phase 3, 28 December 2026:** the sample's DXF, sheet PDF and import PDF (attachment ignored) give the same home as the exact data; largest error 2.03 mm. Unit tests 371 of 371; types and lint pass; the build passed on the second run. Full browser run: 119 of 147, with one timeout outside the known list (`door-finishes`, see the table above). All 9 import tests pass, 5 for Phase 2 and 4 for Phase 3.
 - **New dependency:** `pdfjs-dist` 6.5.438 (Apache-2.0), loaded only when a PDF is imported.
 - **Accuracy check:** `node scripts/check-home-import.mjs <file>`.
 - **Running the browser suite:** keep 2 workers. With 4, the development PC reached full load and working tests timed out.
@@ -220,3 +221,4 @@ The first 26 failed before the click editor. The last one was found on 27 Decemb
 | 27 December 2026 | Floor plan import (T-13) started: baseline recorded and Phases 1 and 2 planned. No feature code changed. |
 | 27 December 2026 | T-13 Phase 1: openings without a door, openings at wall ends, columns that join walls, no stripes at columns, storey panel. |
 | 27 December 2026 | T-13 Phase 2: import from PDF attachment, 360-plan JSON and layout file, with preview, report and accuracy check. |
+| 28 December 2026 | T-13 Phase 3: import from layered DXF and PDF drawings, with layer, unit and scale settings and corrections in the preview. |

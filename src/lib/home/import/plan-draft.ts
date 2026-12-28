@@ -1,4 +1,5 @@
 /** The neutral plan every reader fills in: real faces in mm, x right and y down. Pure. */
+import type { Vec } from '../model.ts';
 export type Box = { x0: number; y0: number; x1: number; y1: number };
 export type PlanSide = 'left' | 'right' | 'up' | 'down';
 export type DraftPart = { id: string; box: Box };
@@ -7,7 +8,7 @@ export type DraftFurniture = { id: string; item: string | null; builtIn: boolean
 export type DraftStairs = DraftPart & { treads: number };
 export type DraftRoom = { name: string; open: boolean; boxes: Box[] };
 /** Where the drawing sits on the PDF page, in PDF points from the bottom-left corner; plan units are inches, y up. */
-export type DraftPage = { index: number; pointsPerUnit: number; origin: [number, number] };
+export type DraftPage = { index: number; pointsPerUnit: number; origin: [number, number]; /** Degrees the plan is turned on the page. */ angle?: number };
 export interface PlanDraft {
   name: string;
   /** Plan height above the source's y = 0, in mm: y = height - sourceY. */
@@ -16,6 +17,10 @@ export interface PlanDraft {
   beams: DraftPart[]; voids: DraftPart[]; stairs: DraftStairs[]; rooms: DraftRoom[]; furniture: DraftFurniture[];
   unmeasured: { label: string; box: Box }[];
   page?: DraftPage;
+  /** What a reader guessed or could not use. */
+  notes?: { guessed: Note[]; leftOut: Note[] };
+  /** The source drawing for the preview, when there is no exact page picture. */
+  sketch?: { lines: Vec[][]; texts: { text: string; x: number; y: number; height: number }[] };
 }
 export type Note = { id?: string; text: string; box?: Box };
 

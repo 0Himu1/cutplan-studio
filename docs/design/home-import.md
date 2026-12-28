@@ -1,6 +1,6 @@
 # Home import: floor plans from PDF, DXF and DWG
 
-Status: Phase 2 (exact import) built. Layered PDF and DXF start in Phase 3. Branch `feature/home-import`.
+Status: Phase 3 (layered PDF and DXF) built. DWG is Phase 4. Branch `feature/home-import`.
 
 **This repository is public.** Only the invented sample flat may appear here. Results for client plans are reported to the owner in chat.
 
@@ -17,6 +17,11 @@ Choose a plan file, check a preview, press Import, and get a new home with the r
 | 0 | – | No import yet | – | – |
 | 1 | – | No import yet: the home model only | – | – |
 | 2 | Sample flat (PDF attachment) | Walls 17/17, columns 5/5, windows 4/4, openings 5/5, beam 1/1, rooms 4/4, furniture 12/12 | 0.00 mm | 1.5 s to the preview |
+| 3 | Sample flat, DXF layers | All of the same elements, hinges, swings and names | 0.61 mm | - |
+| 3 | Sample flat, plotted sheet PDF | All of the same elements, hinges, swings and names | 2.03 mm (furniture), 1.02 mm (walls) | 2.2 s to the preview |
+| 3 | Sample flat, import PDF with its attachment ignored | All found; built-in furniture has no names in this drawing | 0.00 mm | - |
+
+Phase 3 errors compare the plan read from the lines with the exact plan. The limit is still 3.2 mm.
 
 ## Findings before Phase 1
 
@@ -86,6 +91,27 @@ New pure files in `src/lib/home/import/`, screens in `src/components/home/`.
 - Layout warnings appear for a sink in a counter or a chair under a table. See Phase 6.
 - Moving or deleting a column in an imported home leaves its room line in place.
 - A branch without Phase 2 cannot read a home that was imported here. The data stays untouched.
+
+## Phase 3: layered PDF and DXF
+
+`file -> read-dxf / pdf-drawing -> Drawing -> scale and layer roles -> readLayers -> PlanDraft`, then the same build, check and preview as Phase 2.
+
+- **DXF:** our own small reader for text DXF (`read-dxf.ts`), so there is no new dependency. It reads lines, arcs, polylines, text and nested blocks, and skips hidden layers and paper space. The unit comes from the file. Without one, the user chooses it or measures a known distance.
+- **PDF:** the page's lines and text with their layers (`pdf-drawing.ts`). The scale is accepted only when written dimensions agree with the lines beside them (`drawing-scale.ts`). Otherwise the user must say. With several pages, the page with the most wall lines is used, and the report says so.
+- **Layers:** the company's names are certain. Similar names are proposed. Unknown names are listed, and the user can change the use of any layer (`layer-roles.ts`).
+- **Legend:** only the group with the most wall area is built. The rest is reported as left out.
+- **Walls** come from closed outlines, cut into straight boxes (`outlines.ts`). Slanted and curved walls are not built and are reported.
+- **Doors:** hinge and swing come from the arc. A bare rectangle is read as a sliding door, listed as guessed, and can be changed in the preview.
+- **Furniture:** DXF blocks by name. In a PDF, by size and line pattern from the company's furniture library (`furniture-library.ts`, made by `scripts/make-furniture-library.mjs`). Name and front can be corrected, or an item left out.
+- **The check:** a wrong face is measured by its own depth (`wrongSize`). Before, two thin slivers that met in a corner counted by their length. The limit did not change, and a test proves that a real error is still caught.
+- **Measuring:** `node scripts/check-home-import.mjs <drawing> --exact=<exact plan.json>` compares a drawing with the exact plan.
+
+### Limits of Phase 3
+
+- A plotted PDF rounds its lines by up to about 2 mm. The report says so. A DXF is better when there is one.
+- In a PDF, the front of a symmetric item (a dining table, a square table) and a mirrored item can be the wrong way round. The report says when names and fronts are guessed from plain boxes.
+- The sample's sheet PDF and DXF have the company's title block, so they are not in this repository. The tests write their own DXF (`tests/helpers/sample-dxf.mjs`) and read the import PDF with its attachment ignored.
+- Binary DXF, DWG and PDFs without layers are refused with a message that says what to do.
 
 ## Open questions for the owner
 

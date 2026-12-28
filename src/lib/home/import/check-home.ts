@@ -17,6 +17,21 @@ export type ImportReport = Notes & { counts: Record<'walls' | 'columns' | 'windo
 const bounds = (points: Vec[]): Box => ({ x0: Math.min(...points.map(p => p.x)), y0: Math.min(...points.map(p => p.y)), x1: Math.max(...points.map(p => p.x)), y1: Math.max(...points.map(p => p.y)) });
 const difference = (a: Box, b: Box) => Math.max(Math.abs(a.x0 - b.x0), Math.abs(a.y0 - b.y0), Math.abs(a.x1 - b.x1), Math.abs(a.y1 - b.y1));
 
+/**
+ * How far a face is off at one wrong cell: the short side of the largest wrong rectangle that starts there.
+ * Two thin slivers that meet in a corner stay thin; they do not count by their length.
+ */
+export function wrongSize(wrong: (i: number, j: number) => boolean, xs: number[], ys: number[], i: number, j: number): number {
+  let best = 0, end = Infinity;
+  for (let row = j; wrong(i, row); row++) {
+    let to = i; while (to + 1 < end && wrong(to + 1, row)) to++;
+    end = to + 1;
+    best = Math.max(best, Math.min(xs[end] - xs[i], ys[row + 1] - ys[j]));
+    if (xs[end] - xs[i] <= best) break;
+  }
+  return best;
+}
+
 /** Every place where solid wall is missing or extra, as a grid of cells between all face lines. */
 function solidErrors(draft: PlanDraft, { home }: BuiltHome): ItemError[] {
   const source = [...draft.walls.map(w => ({ ...w, kind: 'wall' })), ...draft.parapets.map(w => ({ ...w, kind: 'parapet' }))], holes = [...draft.windows, ...draft.openings];
@@ -43,9 +58,7 @@ function solidErrors(draft: PlanDraft, { home }: BuiltHome): ItemError[] {
   const wrong = (i: number, j: number) => i >= 0 && j >= 0 && i < nx && j < ny && wanted[j * nx + i] !== solid[j * nx + i];
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     if (!wrong(i, j)) continue;
-    let a = i, b = i, c = j, d = j;
-    while (wrong(a - 1, j)) a--; while (wrong(b + 1, j)) b++; while (wrong(i, c - 1)) c--; while (wrong(i, d + 1)) d++;
-    const error = Math.min(xs[b + 1] - xs[a], ys[d + 1] - ys[c]), cell = { x0: xs[i], y0: ys[j], x1: xs[i + 1], y1: ys[j + 1] };
+    const error = wrongSize(wrong, xs, ys, i, j), cell = { x0: xs[i], y0: ys[j], x1: xs[i + 1], y1: ys[j + 1] };
     const touching = source.filter(({ box }) => box.x0 <= cell.x1 + 0.01 && box.x1 >= cell.x0 - 0.01 && box.y0 <= cell.y1 + 0.01 && box.y1 >= cell.y0 - 0.01);
     for (const part of touching) { const entry = errors.get(part.id)!; entry.error = Math.max(entry.error, error); }
     if (!touching.length && error > (errors.get('extra')?.error ?? 0)) errors.set('extra', { id: 'extra', kind: 'extra wall', error, box: cell });

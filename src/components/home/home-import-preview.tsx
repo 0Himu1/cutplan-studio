@@ -6,11 +6,13 @@ import { columnOutline, fromWallLocal, furnitureOutline, homeBounds, wallOutline
 import { IMPORT_HEIGHTS, buildHome, type BuildOptions, type ImportHeights } from '@/lib/home/import/build-home';
 import { TOLERANCE_MM, checkHome, type ImportReport } from '@/lib/home/import/check-home';
 import { ImportError, type Box, type Note, type PlanDraft } from '@/lib/home/import/plan-draft';
+import { NO_FIXES, applyFixes, type Fixes } from '@/lib/home/import/read-drawing';
 import { MAX_FILE_BYTES, readPlanFile, type ReadResult } from '@/lib/home/import/read-file';
 import type { PdfPage } from '@/lib/home/import/read-pdf';
 import { isOpening, type HomeData, type Vec } from '@/lib/home/model';
 import { detectRooms } from '@/lib/home/rooms';
 import { createHome } from '@/lib/home/store';
+import { DrawingSetup, FurnitureFixes, MeasureTool, OpeningFix } from './home-import-drawing';
 
 async function loadPdf() {
   const pdfjs = await import('pdfjs-dist');
@@ -60,6 +62,7 @@ export function ImportPreview({ file, onClose }: { file: File; onClose: () => vo
       {!result && !error && <p role="status" className="text-[length:13px] mt-6">Reading the plan…</p>}
       {error && <><p role="alert" className="text-danger-ink text-[length:13px] mt-6">{error}</p><div className="flex justify-end mt-6"><button type="button" className={secondary} onClick={onClose}>Close</button></div></>}
       {result?.kind === 'plan' && <PlanPreview draft={result.draft} page={result.page} onClose={onClose} />}
+      {result?.kind === 'drawing' && <DrawingSetup file={result.file} onClose={onClose}>{(draft, settings, onRescale) => <PlanPreview draft={draft} settings={settings} onRescale={onRescale} onClose={onClose} />}</DrawingSetup>}
       {result?.kind === 'layout' && <LayoutPreview name={result.name} home={result.home} onClose={onClose} />}
     </div>
   </dialog>;
@@ -73,7 +76,10 @@ function LayoutPreview({ name, home, onClose }: { name: string; home: HomeData; 
   </>;
 }
 
-function PlanPreview({ draft, page, onClose }: { draft: PlanDraft; page?: PdfPage; onClose: () => void }) {
+function PlanPreview({ draft: source, page, settings, onRescale, onClose }: { draft: PlanDraft; page?: PdfPage; settings?: ReactNode; onRescale?: (factor: number) => void; onClose: () => void }) {
+  // Corrections belong to one reading of the drawing: a new scale or other layers start again.
+  const [fixed, setFixed] = useState({ source, fixes: NO_FIXES }), fixes = fixed.source === source ? fixed.fixes : NO_FIXES, setFixes = (change: (all: Fixes) => Fixes) => setFixed({ source, fixes: change(fixes) });
+  const draft = useDeferredValue(useMemo(() => applyFixes(source, fixes), [source, fixes]));
   const [heights, setHeights] = useState<ImportHeights>(IMPORT_HEIGHTS);
   const [plain, setPlain] = useState<string[]>([]);
   const [sizes, setSizes] = useState<NonNullable<BuildOptions['sizes']>>({});
@@ -99,8 +105,9 @@ function PlanPreview({ draft, page, onClose }: { draft: PlanDraft; page?: PdfPag
 
   return <>
     <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)] gap-6 mt-4 [@media(width<=900px)]:grid-cols-[minmax(0,1fr)]">
-      <div className="self-start [@media(width>900px)]:sticky [@media(width>900px)]:top-4"><PlanPicture home={home} draft={draft} page={page} focus={focus} onFocusEnd={() => setFocus(null)} /><p className="text-[length:12px] text-muted mt-2">Blue shows what will be built, on top of the drawing. Choose a line in the report to see its place.</p></div>
+      <div className="self-start [@media(width>900px)]:sticky [@media(width>900px)]:top-4"><PlanPicture home={home} draft={draft} page={page} focus={focus} onFocusEnd={() => setFocus(null)} onRescale={onRescale} /><p className="text-[length:12px] text-muted mt-2">Blue shows what will be built, on top of the drawing. Choose a line in the report to see its place.</p></div>
       <div className="text-[length:13px] flex flex-col gap-5" aria-label="Import report" role="region">
+        {settings}
         <div>
           <table className="w-full tabular-nums"><thead><tr className="text-left text-[length:12px] text-muted"><th className="font-[500] pb-1">In the plan</th><th className="font-[500] pb-1 text-right">Found</th><th className="font-[500] pb-1 text-right">Built</th></tr></thead>
             <tbody>{(Object.keys(LABELS) as (keyof ImportReport['counts'])[]).filter(kind => report.counts[kind].found).map(kind => { const { found, built } = report.counts[kind]; return <tr key={kind}><td className="py-[2px]">{LABELS[kind]}</td><td className="text-right">{found}</td><td className={`text-right ${built < found ? 'text-danger-ink font-[600]' : ''}`}>{built}</td></tr>; })}</tbody></table>
@@ -109,9 +116,10 @@ function PlanPreview({ draft, page, onClose }: { draft: PlanDraft; page?: PdfPag
         {wrong.length > 0 && <Section title="Wrong or missing" count={wrong.length} alert>{wrong.map(e => row({ id: e.id, box: e.box, text: `${nameOf(e.id)} (${e.kind}): ${e.error.toFixed(0)} mm` }))}</Section>}
         {report.leftOut.length > 0 && <Section title="Left out" count={report.leftOut.length}>{report.leftOut.map((note, i) => row(note, null, `out-${i}`))}</Section>}
         {guessed.length > 0 && <Section title="Guessed" count={guessed.length}>{guessed.map(note => row(note, note.id && draft.furniture.some(f => f.id === note.id) ? <>
-          <TableSize name={nameOf(note.id)} onChange={size => setSizes(all => ({ ...all, [note.id!]: size }))} />{toggle(note.id, false)}</> : null))}</Section>}
+          <TableSize name={nameOf(note.id)} onChange={size => setSizes(all => ({ ...all, [note.id!]: size }))} />{toggle(note.id, false)}</> : note.id && draft.openings.some(o => o.id === note.id) ? <OpeningFix opening={draft.openings.find(o => o.id === note.id)!} onChange={fix => setFixes(all => ({ ...all, openings: { ...all.openings, [note.id!]: fix } }))} /> : null, `guess-${note.id ?? note.text}`))}</Section>}
         {changed.length > 0 && <Section title="Moved or resized" count={changed.length}>{changed.map(note => row(note, note.id ? toggle(note.id, plain.includes(note.id)) : null, note.id ?? note.text))}</Section>}
         <Section title="Assumed, not in the drawing" count={report.assumed.length}>{report.assumed.map((note, i) => row(note, null, `assumed-${i}`))}</Section>
+        {settings && <FurnitureFixes items={source.furniture} fixes={fixes.furniture} onChange={furniture => setFixes(all => ({ ...all, furniture }))} onShow={item => { const turned = item.front === 'left' || item.front === 'right', w = (turned ? item.depth : item.width) / 2, d = (turned ? item.width : item.depth) / 2; setFocus({ x0: item.x - w, y0: item.y - d, x1: item.x + w, y1: item.y + d }); }} />}
         <fieldset><legend className="font-[550] mb-2">Heights (mm)</legend><div className="grid grid-cols-2 gap-3">
           {HEIGHT_FIELDS.map(({ key, label, min, max }) => <label key={key} className="text-[length:12px] text-muted">{label}<NumberInput value={heights[key]} min={min} max={max} onChange={value => setHeights(all => ({ ...all, [key]: value }))} /></label>)}
         </div></fieldset>
@@ -158,7 +166,7 @@ function ImportActions({ name: suggested, home, warn, onClose }: { name: string;
 const pts = (points: Vec[]) => points.map(p => `${p.x},${p.y}`).join(' ');
 
 /** The source drawing (when there is a page) with the new home on top. */
-function PlanPicture({ home, draft, page, focus, onFocusEnd }: { home: HomeData; draft?: PlanDraft; page?: PdfPage; focus?: Box | null; onFocusEnd?: () => void }) {
+function PlanPicture({ home, draft, page, focus, onFocusEnd, onRescale }: { home: HomeData; draft?: PlanDraft; page?: PdfPage; focus?: Box | null; onFocusEnd?: () => void; onRescale?: (factor: number) => void }) {
   const [picture, setPicture] = useState('');
   const rooms = useMemo(() => detectRooms(home), [home]);
   useEffect(() => {
@@ -173,9 +181,12 @@ function PlanPicture({ home, draft, page, focus, onFocusEnd }: { home: HomeData;
   const view = { x: bounds.min.x - pad, y: bounds.min.y - pad, w: bounds.max.x - bounds.min.x + 2 * pad, h: bounds.max.y - bounds.min.y + 2 * pad };
   const line = Math.max(view.w, view.h) / 700, place = draft?.page, mm = place ? 25.4 / place.pointsPerUnit : 0;
   const mark = focus && { x: focus.x0 - 8 * line, y: focus.y0 - 8 * line, width: focus.x1 - focus.x0 + 16 * line, height: focus.y1 - focus.y0 + 16 * line };
-  return <svg role="img" aria-label="Preview of the imported plan" viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} className="w-full max-h-[62dvh] mt-2 bg-white rounded-[8px] [border:1px_solid_var(--border)]" onClick={onFocusEnd}>
+  const sketch = draft?.sketch, lines = useMemo(() => sketch?.lines.map(points => `M${points.map(p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L')}`).join('') ?? '', [sketch]);
+  const drawing = <svg role="img" aria-label="Preview of the imported plan" viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} className="w-full max-h-[62dvh] mt-2 bg-white rounded-[8px] [border:1px_solid_var(--border)]" onClick={onFocusEnd}>
     {picture && place && page && draft && <image href={picture} x={-place.origin[0] * mm} y={draft.height - (page.height - place.origin[1]) * mm} width={page.width * mm} height={page.height * mm} preserveAspectRatio="none" />}
-    {!picture && rooms.map(room => <text key={room.key} x={room.label.x} y={room.label.y} fontSize={14 * line} textAnchor="middle" fill="#334155">{room.name}</text>)}
+    {sketch && <path d={lines} fill="none" stroke="#94a3b8" strokeWidth={line} />}
+    {sketch?.texts.map((t, i) => <text key={i} x={t.x} y={t.y + t.height / 2} fontSize={t.height * 1.3} textAnchor="middle" fill="#0f172a">{t.text}</text>)}
+    {!picture && !sketch && rooms.map(room => <text key={room.key} x={room.label.x} y={room.label.y} fontSize={14 * line} textAnchor="middle" fill="#334155">{room.name}</text>)}
     {walls(home).map(wall => <polygon key={wall.id} points={pts(wallOutline(home, wall))} fill="#2563eb" fillOpacity={0.45} />)}
     {Object.values(home.elements).map(element => {
       if (element.kind === 'column') return <polygon key={element.id} points={pts(columnOutline(element))} fill="#1e3a8a" fillOpacity={0.6} />;
@@ -188,4 +199,5 @@ function PlanPicture({ home, draft, page, focus, onFocusEnd }: { home: HomeData;
     })}
     {mark && <rect {...mark} fill="#f59e0b" fillOpacity={0.2} stroke="#d97706" strokeWidth={3 * line} data-testid="import-focus" />}
   </svg>;
+  return sketch ? <MeasureTool lines={sketch.lines} line={line} onRescale={onRescale}>{drawing}</MeasureTool> : drawing;
 }

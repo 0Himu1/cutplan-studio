@@ -15,7 +15,7 @@ export type BuiltHome = { home: HomeData; /** Draft id to the elements made for 
 
 export function buildHome(draft: PlanDraft, newId: () => string, options: BuildOptions = {}): BuiltHome {
   const heights = { ...IMPORT_HEIGHTS, ...options.heights };
-  const notes: Notes = { assumed: [], guessed: [], changed: [], leftOut: [] }, made: Record<string, string[]> = {};
+  const notes: Notes = { assumed: [], guessed: [...draft.notes?.guessed ?? []], changed: [], leftOut: [...draft.notes?.leftOut ?? []] }, made: Record<string, string[]> = {};
   const elements: Record<string, HomeElement> = {}, nodes: HomeData['nodes'] = {}, names = new Map<string, string>();
   const put = (source: string | null, element: HomeElement) => { elements[element.id] = element; if (source) (made[source] ??= []).push(element.id); };
   const leave = (part: DraftPart, text: string) => { notes.leftOut.push({ id: part.id, box: part.box, text }); };
