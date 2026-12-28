@@ -8,18 +8,17 @@ import { TOLERANCE_MM, checkHome, type ImportReport } from '@/lib/home/import/ch
 import { ImportError, type Box, type Note, type PlanDraft } from '@/lib/home/import/plan-draft';
 import { NO_FIXES, applyFixes, type Fixes } from '@/lib/home/import/read-drawing';
 import { openDwg } from '@/lib/home/import/open-dwg';
+import { loadPdf, type TracePage } from '@/lib/home/import/open-trace';
+import { traceDrawing } from '@/lib/home/import/trace-file';
 import { MAX_FILE_BYTES, readPlanFile, type ReadResult } from '@/lib/home/import/read-file';
 import type { PdfPage } from '@/lib/home/import/read-pdf';
-import { isOpening, type HomeData, type Vec } from '@/lib/home/model';
+import { emptyHome, isOpening, type HomeData, type HomeProject, type Vec } from '@/lib/home/model';
 import { detectRooms } from '@/lib/home/rooms';
-import { createHome } from '@/lib/home/store';
+import { createHome, deleteHome } from '@/lib/home/store';
+import { saveTrace } from '@/lib/home/trace-store';
+import { TraceSetup } from './home-trace-setup';
+import { firstPlace } from './use-trace';
 import { DrawingSetup, FurnitureFixes, MeasureTool, OpeningFix } from './home-import-drawing';
-
-async function loadPdf() {
-  const pdfjs = await import('pdfjs-dist');
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL('pdfjs-dist/build/pdf.worker.min.mjs', import.meta.url).toString();
-  return pdfjs;
-}
 
 const button = 'button inline-flex items-center justify-center min-h-10 gap-2 rounded-[7px] pt-[10px] pr-4 pb-[10px] pl-4 text-[length:12px] font-[550] whitespace-nowrap [&:disabled]:opacity-[.75]';
 const primary = `${button} primary [border:0] bg-accent-button text-white [&:hover:not(:disabled)]:bg-button-hover [&:disabled]:bg-elevated [&:disabled]:text-muted`;
@@ -34,6 +33,7 @@ export function ImportPreview({ file, onClose }: { file: File; onClose: () => vo
   const dialog = useRef<HTMLDialogElement>(null);
   const [result, setResult] = useState<ReadResult | null>(null);
   const [error, setError] = useState('');
+  const [traceOnly, setTraceOnly] = useState(false);
 
   useEffect(() => {
     const element = dialog.current, trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -43,19 +43,20 @@ export function ImportPreview({ file, onClose }: { file: File; onClose: () => vo
 
   useEffect(() => {
     const control = new AbortController();
-    let cancelled = false, page: PdfPage | undefined;
+    let cancelled = false, page: { close: () => void } | undefined;
     (async () => {
       try {
         if (file.size > MAX_FILE_BYTES) throw new ImportError('This file is too large to import.');
-        const read = await readPlanFile(file.name, new Uint8Array(await file.arrayBuffer()), loadPdf, { openDwg: bytes => openDwg(bytes, control.signal) });
+        const read = await readPlanFile(file.name, new Uint8Array(await file.arrayBuffer()), loadPdf, { openDwg: bytes => openDwg(bytes, control.signal), trace: traceOnly });
         if (read.kind === 'plan') page = read.page;
+        if (read.kind === 'trace' && read.file.kind === 'sheets') page = read.file;
         if (cancelled) page?.close(); else setResult(read);
       } catch (problem) {
         if (!cancelled) setError(problem instanceof ImportError ? problem.message : 'This file could not be opened.');
       }
     })();
     return () => { cancelled = true; control.abort(); page?.close(); };
-  }, [file]);
+  }, [file, traceOnly]);
 
   return <dialog ref={dialog} aria-labelledby="import-title" onCancel={event => { event.preventDefault(); onClose(); }} className="m-auto p-0 bg-surface text-ink [border:1px_solid_var(--border)] rounded-[12px] w-[min(1240px,calc(100vw_-_24px))] max-w-none max-h-[calc(100dvh_-_24px)] overflow-auto [&::backdrop]:bg-black/50">
     <div className="p-6 [@media(width<=540px)]:p-4">
@@ -65,7 +66,11 @@ export function ImportPreview({ file, onClose }: { file: File; onClose: () => vo
       {!result && !error && <div className="flex justify-end mt-6"><button type="button" className={secondary} onClick={onClose}>Cancel</button></div>}
       {error && <><p role="alert" className="text-danger-ink text-[length:13px] mt-6">{error}</p><div className="flex justify-end mt-6"><button type="button" className={secondary} onClick={onClose}>Close</button></div></>}
       {result?.kind === 'plan' && <PlanPreview draft={result.draft} page={result.page} onClose={onClose} />}
-      {result?.kind === 'drawing' && <DrawingSetup file={result.file} onClose={onClose}>{(draft, settings, onRescale) => <PlanPreview draft={draft} settings={settings} onRescale={onRescale} onClose={onClose} />}</DrawingSetup>}
+      {result?.kind === 'drawing' && <DrawingSetup file={result.file} onClose={onClose} onTrace={(scale, own) => {
+        if (result.file.source === 'pdf') { setResult(null); setTraceOnly(true); return; }
+        setResult({ kind: 'trace', name: result.file.name, file: traceDrawing(result.file.drawing, scale ? { mm: scale, scale: own ? 'list' : 'file', text: own ? 'set by you.' : 'given in the file.' } : null, result.file.source) });
+      }}>{(draft, settings, onRescale) => <PlanPreview draft={draft} settings={settings} onRescale={onRescale} onClose={onClose} />}</DrawingSetup>}
+      {result?.kind === 'trace' && <TraceSetup file={result.file} name={result.name}>{page => <TraceActions key={result.name} name={result.name} page={page} onClose={onClose} />}</TraceSetup>}
       {result?.kind === 'layout' && <LayoutPreview name={result.name} home={result.home} onClose={onClose} />}
     </div>
   </dialog>;
@@ -150,18 +155,29 @@ function TableSize({ name, onChange }: { name: string; onChange: (size: { width:
   </span>;
 }
 
-function ImportActions({ name: suggested, home, warn, onClose }: { name: string; home: HomeData; warn?: boolean; onClose: () => void }) {
+const EMPTY = emptyHome();
+/** Makes a new, empty home with the picture behind it. Without the picture there is nothing to keep, so the home goes too. */
+function TraceActions({ name, page, onClose }: { name: string; page: TracePage | null; onClose: () => void }) {
+  return <ImportActions name={name} home={EMPTY} action="Create and trace" ready={page !== null} onClose={onClose} after={async home => {
+    try { await saveTrace(home.id, { picture: page!.picture, place: firstPlace(page!) }); return null; }
+    catch { await deleteHome(home.id, home.version); return 'The picture could not be saved in this browser. Allow site storage or free some space, then try again.'; }
+  }} />;
+}
+
+function ImportActions({ name: suggested, home, warn, action = 'Import', ready = true, after, onClose }: { name: string; home: HomeData; warn?: boolean; action?: string; ready?: boolean; /** Runs once the home exists. Returns what went wrong. */ after?: (home: HomeProject) => Promise<string | null>; onClose: () => void }) {
   const router = useRouter();
   const [name, setName] = useState(suggested), [pending, setPending] = useState(false), [error, setError] = useState('');
   const submit = async () => {
     setPending(true); setError('');
     const result = await createHome(name, home);
     if (!result.ok) { setError(result.error); setPending(false); return; }
+    const problem = await after?.(result.home!);
+    if (problem) { setError(problem); setPending(false); return; }
     router.push(`/projects/home/${result.home!.id}`);
   };
   return <form className="flex items-end justify-between flex-wrap gap-3 mt-6 sticky bottom-0 py-4 bg-surface [border-top:1px_solid_var(--border)]" onSubmit={event => { event.preventDefault(); void submit(); }}>
     <label className="text-[length:12px] text-muted flex-1 min-w-[220px] max-w-[420px]">Project name<input className={`${field} mt-1`} value={name} maxLength={120} onChange={event => setName(event.target.value)} /></label>
-    <div className="flex gap-[10px]"><button type="button" className={secondary} disabled={pending} onClick={onClose}>Cancel</button><button type="submit" className={primary} disabled={pending}>{pending ? 'Importing…' : warn ? 'Import with errors' : 'Import'}</button></div>
+    <div className="flex gap-[10px]"><button type="button" className={secondary} disabled={pending} onClick={onClose}>Cancel</button><button type="submit" className={primary} disabled={pending || !ready}>{pending ? 'Importing…' : warn ? 'Import with errors' : action}</button></div>
     {error && <p role="alert" className="basis-full text-danger-ink text-[length:13px]">{error}</p>}
   </form>;
 }

@@ -382,6 +382,15 @@ main { flex: 1; min-width: 0; }
 :root {--home-furniture-ink:#3b4150;--home-furniture-fill:#ffffffd9;--home-furniture-soft:#eef0f4;}
 .dark {--home-furniture-ink:#c9cbe0;--home-furniture-fill:#1b1d2be6;--home-furniture-soft:#252840;}
 .home-distance-edit {position:absolute;z-index:5;transform:translate(-50%,-120%);padding:6px 8px;border:1px solid var(--cad-control-border);border-radius:8px;background:var(--bg-base);box-shadow:0 6px 18px var(--cad-shadow-hover);font-size:11px;color:var(--text-muted);}
+.home-notice {position:absolute;left:50%;top:112px;transform:translateX(-50%);z-index:3;padding:7px 12px;border:1px solid var(--cad-warning-border);border-radius:8px;background:var(--bg-base);color:var(--cad-warning-ink);font-size:12px;max-width:calc(100% - 150px);}
+:root {--home-trace:#c2410c;}
+.home-trace .cad-dialog-actions {justify-content:flex-start;flex-wrap:wrap;margin:8px 0;}
+.home-trace .cad-dialog-actions button[aria-pressed=true] {background:var(--accent-soft);color:var(--accent-text);border-color:var(--accent);}
+.cad-dialog .home-trace-row {display:flex;align-items:center;gap:8px;min-height:32px;font-size:12px;}
+.cad-dialog .home-trace-row input {margin:0;min-height:0;}
+.cad-dialog .home-trace-row input[type=checkbox] {width:16px;height:16px;}
+.cad-dialog .home-trace-row input[type=range] {flex:1;padding:0;}
+.home-trace .home-trace-length {align-items:end;}
 .home-distance-edit label {display:flex;flex-direction:column;gap:4px;}
 .home-distance-edit input {width:110px;min-height:30px;border:1px solid var(--accent);border-radius:6px;background:var(--bg-surface);color:var(--text-primary);padding:0 8px;font-size:12px;}
 .home-catalog {position:absolute;left:66px;top:78px;bottom:64px;z-index:4;width:min(320px,calc(100% - 90px));display:flex;flex-direction:column;border:1px solid var(--cad-control-border);border-radius:10px;background:var(--bg-base);box-shadow:0 8px 24px var(--cad-shadow-hover);overflow:hidden;}

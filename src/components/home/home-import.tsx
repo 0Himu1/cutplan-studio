@@ -32,7 +32,7 @@ export function HomeImport() {
 
   return <>
     <button type="button" className="button inline-flex items-center justify-center min-h-10 gap-2 rounded-[7px] pt-[10px] pr-4 pb-[10px] pl-4 text-[length:12px] font-[550] whitespace-nowrap [transition:background-color_150ms,_color_150ms] [@media(width<=760px)]:min-h-11 [&:disabled]:opacity-[.75] secondary bg-surface text-ink [border:1px_solid_var(--border)] [&:hover]:bg-elevated" onClick={() => input.current?.click()}><FileUp size={17} aria-hidden="true" />Import floor plan</button>
-    <input ref={input} type="file" accept=".pdf,.json,.dxf,.dwg" className="sr-only" tabIndex={-1} aria-label="Floor plan file" onChange={event => { const chosen = event.target.files?.[0]; event.target.value = ''; if (chosen) setFile(chosen); }} />
+    <input ref={input} type="file" accept=".pdf,.json,.dxf,.dwg,.jpg,.jpeg,.png,.webp" className="sr-only" tabIndex={-1} aria-label="Floor plan file" onChange={event => { const chosen = event.target.files?.[0]; event.target.value = ''; if (chosen) setFile(chosen); }} />
     {dragging && <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none [border:3px_dashed_var(--accent)] bg-accent-soft text-ink text-[length:18px] font-[550]">Drop the floor plan to import it</div>}
     {file && <ImportPreview file={file} onClose={() => setFile(null)} />}
   </>;

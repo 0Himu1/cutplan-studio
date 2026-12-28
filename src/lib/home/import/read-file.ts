@@ -7,20 +7,23 @@ import { readDxf } from './read-dxf.ts';
 import { isLayout, readLayout } from './read-layout.ts';
 import { parseJson, readPdfPlan, type Pdfjs, type PdfPage } from './read-pdf.ts';
 import { ImportError, cleanText, type PlanDraft } from './plan-draft.ts';
+import { readPicture, type TraceFile } from './trace-file.ts';
 import type { HomeData } from '../model.ts';
 
 export const MAX_FILE_BYTES = 50_000_000, MAX_JSON_BYTES = 5_000_000;
-export type ReadResult = { kind: 'plan'; draft: PlanDraft; page?: PdfPage } | { kind: 'layout'; name: string; home: HomeData } | { kind: 'drawing'; file: DrawingFile };
+const PICTURES = new Set(['jpg', 'jpeg', 'png', 'webp', 'heic', 'heif']);
+export type ReadResult = { kind: 'plan'; draft: PlanDraft; page?: PdfPage } | { kind: 'layout'; name: string; home: HomeData } | { kind: 'drawing'; file: DrawingFile } | { kind: 'trace'; name: string; file: TraceFile };
 
-export async function readPlanFile(name: string, bytes: Uint8Array, loadPdf: () => Promise<Pdfjs>, options: { /** Tests read our own PDF without its exact data. */ useAttachment?: boolean; openDwg?: OpenDwg } = {}): Promise<ReadResult> {
+export async function readPlanFile(name: string, bytes: Uint8Array, loadPdf: () => Promise<Pdfjs>, options: { /** Tests read our own PDF without its exact data. */ useAttachment?: boolean; openDwg?: OpenDwg; /** Open a PDF for tracing, whatever is in it. */ trace?: boolean } = {}): Promise<ReadResult> {
   const plain = cleanText(name.replace(/\.[a-z0-9]+$/i, ''), 120) || 'Imported home';
   const type = /\.([a-z0-9]+)$/i.exec(name)?.[1].toLowerCase() ?? '';
-  if (type !== 'pdf' && type !== 'json' && type !== 'dxf' && type !== 'dwg') throw new ImportError('Choose a PDF, DWG, DXF or JSON plan file.');
+  if (type !== 'pdf' && type !== 'json' && type !== 'dxf' && type !== 'dwg' && !PICTURES.has(type)) throw new ImportError('Choose a PDF, DWG, DXF or JSON plan file, or a JPG, PNG or WebP picture.');
   if (!bytes.length) throw new ImportError('This file is empty.');
   if (bytes.length > (type === 'json' ? MAX_JSON_BYTES : MAX_FILE_BYTES)) throw new ImportError('This file is too large to import.');
+  if (PICTURES.has(type)) return { kind: 'trace', name: plain, file: readPicture(bytes) };
   if (type === 'pdf') {
     if (!new TextDecoder('latin1').decode(bytes.subarray(0, 1024)).includes('%PDF-')) throw new ImportError('This is not a PDF file, even though its name says so.');
-    return readPdfPlan(await loadPdf(), bytes, plain, options.useAttachment);
+    return readPdfPlan(await loadPdf(), bytes, plain, options);
   }
   if (type === 'dxf' || type === 'dwg') {
     if (type === 'dwg' && !options.openDwg) throw new ImportError(`DWG files cannot be opened here. ${DWG_HELP}`);

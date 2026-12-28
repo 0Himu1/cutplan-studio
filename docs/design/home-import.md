@@ -1,6 +1,6 @@
 # Home import: floor plans from PDF, DXF and DWG
 
-Status: Phase 4 (DWG) built. Tracing a scan or photo is Phase 5. Branch `feature/home-import`.
+Status: Phase 5 (tracing) built. Missing objects are Phase 6. Branch `feature/home-import`.
 
 **This repository is public.** Only the invented sample flat may appear here. Results for client plans are reported to the owner in chat.
 
@@ -21,6 +21,8 @@ Choose a plan file, check a preview, press Import, and get a new home with the r
 | 3 | Sample flat, plotted sheet PDF | All of the same elements, hinges, swings and names | 2.03 mm (furniture), 1.02 mm (walls) | 2.2 s to the preview |
 | 3 | Sample flat, import PDF with its attachment ignored | All found; built-in furniture has no names in this drawing | 0.00 mm | - |
 | 4 | Sample flat, DWG | Same as its DXF | 0.61 mm | 2.0 s to the preview |
+| 5 | Sample flat, PDF of lines, traced | 5 walls and 1 crossing | under 1 mm (limit 12.7 mm) | |
+| 5 | Sample flat, picture turned by 2 degrees, traced | 4 walls | 0.8 mm (limit 12.7 mm) | |
 
 Phase 3 and 4 errors compare the plan read from the lines with the exact plan. The limit is still 3.2 mm.
 
@@ -141,8 +143,29 @@ Tested outside the app. Nothing was added to `package.json`. Each reader turns t
 ### Limits of Phase 4
 
 - A 5 to 7 MB drawing takes about 10 to 17 seconds. The page can still be used.
-- Two drawings made by others were tried in the preview. One has walls drawn as loose lines, not closed outlines, so the import says that no walls could be read. More of these are to be expected. Phase 5 (tracing) is for these.
+- Two drawings made by others were tried in the preview. One has walls drawn as loose lines, not closed outlines, so the import says that no walls could be read. More of these are to be expected; they can be traced (Phase 5). Phase 5 (tracing) is for these.
 - DWG formats older than 2000 are not tested.
+
+## Phase 5: trace a scan, a photo or an unknown PDF
+
+### What was built
+
+- **What opens for tracing:** JPG, PNG and WebP pictures, and PDFs without layers. A layered PDF, DXF or DWG whose walls cannot be read has the button **Trace it instead**. Walls are never guessed.
+- **A new project** is made with an empty plan and the picture behind it. In an open home, **Trace a picture** on the right rail adds, changes or removes one.
+- **Size** comes from two points and a typed distance, from the sizes written in the drawing, from the scale list (PDF) or from the unit in the file. A second distance is then compared, with 1/2 inch as the limit. Without a size, the panel and the canvas both warn.
+- **Snapping to lines** (`trace.ts`). The app keeps a wall by its middle line, but drawings show its two faces. The Wall tool therefore finds the middle between two parallel faces 50 to 500 mm apart, the corner of two such lines, and the wall thickness. The line runs on 650 mm past its faces, because corner columns are often wider than the wall. Other tools snap to corners and lines.
+- **No rounding while tracing.** The 10 mm and 50 mm grid is off while a picture is shown, because it would change the sizes in the drawing.
+- **Typed length:** type a number while drawing a wall or beam, then press Enter. The direction is that of the pointer.
+- **Crossing walls** (`draw-wall.ts`) are cut and joined, with or without a picture. Rooms keep their names. If a door, window or balcony would be moved or lost, nothing changes and a message says why.
+- **Storage** (`trace-store.ts`): IndexedDB `cutplan.trace.v1`, one picture for each home, at most 5000 pixels on its long side. It is drawn again first, so hidden data such as the place of a photo is not kept. Deleting a home deletes its picture. The home data has no new field.
+- **CAD drawings with several plans** are cut at empty bands of 3 m. The parts are listed as pages, and the number of objects not shown is given.
+
+### Limits of Phase 5
+
+- A photo taken at an angle has no single scale. The second distance shows this, but the app does not correct it.
+- When one dot of a picture is wider than 1/4 inch, the panel says that 1/2 inch is hard to reach.
+- Undo does not change the picture, and **Download layout** does not include it.
+- HEIC photos must be saved as JPG first.
 
 ## Open questions for the owner
 

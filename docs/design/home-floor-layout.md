@@ -14,7 +14,7 @@ This increment delivers step 1. Existing single-furniture drafts are kept unchan
 
 ## What a home contains
 
-- **Walls.** Exterior (200 mm), interior (115 mm) or partition (75 mm). Each wall is a straight segment between two shared **nodes**, so connected walls move together. A wall drawn to the middle of another splits it, making a T-junction. Corners are mitred.
+- **Walls.** Exterior (200 mm), interior (115 mm) or partition (75 mm). Each wall is a straight segment between two shared **nodes**, so connected walls move together. A wall drawn to the middle of another splits it, making a T-junction. Walls that cross are cut and share a corner. Type a number while drawing for an exact length. Corners are mitred.
 - **Doors.** Swing, double swing (main entrance), sliding (balcony), or an opening without a door.
 - **Windows.** Casement, sliding, fixed, or vent (bathroom louvre).
 - **Balconies.** A slab projecting from one face of a wall, with a glass rail, metal rail or parapet.
@@ -68,5 +68,4 @@ The home editor reuses the Precision CAD workspace chrome described in [the canv
 ## Known limits
 
 - One storey only.
-- Walls that cross in an X shape are not split automatically. To get rooms on both sides, end one wall on the other.
-- Curved walls, typed length entry while drawing, and moving an opening to a different wall by dragging are not supported yet.
+- Curved walls and moving an opening to a different wall by dragging are not supported yet.

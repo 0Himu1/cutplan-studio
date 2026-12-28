@@ -4,7 +4,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { ArrowLeft, Check, DoorOpen, Expand, Footprints, TriangleAlert, FolderOpen, Grid3x3, Layers2, Magnet, Redo2, RulerDimensionLine, Save, Scissors, Sun, Tag, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { ArrowLeft, Check, DoorOpen, Expand, Footprints, TriangleAlert, FolderOpen, Grid3x3, Image as ImageIcon, Layers2, Magnet, Redo2, RulerDimensionLine, Save, Scissors, Sun, Tag, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { EditorDialog } from '@/components/furniture/editor-dialog';
 import { UnitOptions, useMeasurementUnit } from '@/components/measurement/unit-provider';
@@ -23,9 +23,12 @@ import { HomeCatalog } from './home-catalog';
 import { HomeElevation } from './home-elevation';
 import { faceOf, roomFaces, type Face } from '@/lib/home/elevation';
 import { HomeInspector } from './home-inspector';
+import { TracePanel } from './home-trace-panel';
+import { useTrace } from './use-trace';
 import { DEFAULT_VARIANTS, RailToggle, TOOL_KEYS, TOOLS, ToolRail, type Tool, type Variants } from './home-tools';
 
 const KitchenEditor = dynamic(()=>import('./kitchen-editor').then(module=>module.KitchenEditor),{ssr:false});
+const TraceDialog = dynamic(() => import('./home-trace-setup').then(module => module.TraceDialog), { ssr: false });
 const HomeViewport = dynamic(() => import('./home-viewport').then(module => module.HomeViewport), { ssr: false, loading: () => <p className="cad-center" role="status">Loading 3D view…</p> });
 
 type Mode = 'plan' | '3d' | 'walk' | 'elevation';
@@ -43,7 +46,7 @@ const DEFAULT_PARAMS: ToolParams = {
 const HINTS: Record<Tool, string> = {
   select: 'Click to select · drag to move · drag a corner grip to reshape · double-click a room to walk in.',
   pan: 'Drag to pan · scroll to zoom. Hold Space with any tool to pan.',
-  wall: 'Click to start · click to add corners · click the first corner, double-click or press Enter to finish · Esc cancels.',
+  wall: 'Click to start · click to add corners · click the first corner, double-click or press Enter to finish · type a number for an exact length · Esc cancels.',
   door: 'Hover a wall and click to place. The side you hover decides which way a swing door opens.',
   window: 'Hover a wall and click to place. It stays clear of other openings.',
   column: 'Click to place a column. It snaps to corners, walls and the grid.',
@@ -78,6 +81,12 @@ export function HomeEditor({ project }: { project: HomeProject }) {
   const [placing, setPlacing] = useState<Placing>(null);
   const [storeyOpen, setStoreyOpen] = useState(false);
   const { unit, setUnit } = useMeasurementUnit();
+  const [traceOpen, setTraceOpen] = useState(false), [traceAdding, setTraceAdding] = useState(false);
+  // A picture whose size is not checked yet needs its panel first.
+  const trace = useTrace(project.id, place => {
+    setViewCommand(previous => ({ kind: 'fit', serial: previous.serial + 1 }));
+    if (!place.check && !place.locked) { setTraceOpen(true); setTool('select'); }
+  });
 
   const present = history.present, current = preview ?? present;
   const rooms = useMemo(() => detectRooms(current), [current]);
@@ -118,7 +127,7 @@ export function HomeEditor({ project }: { project: HomeProject }) {
   }, [dirty]);
 
   // ---------- tools ----------
-  const chooseTool = (next: Tool) => { setTool(next); setPlacing(null); if (mode !== 'plan') setMode('plan'); if (next !== 'select') setSelection(null); };
+  const chooseTool = (next: Tool) => { setTool(next); setPlacing(null); if (mode !== 'plan') setMode('plan'); if (next !== 'select') { setSelection(null); setTraceOpen(false); } };
   const chooseVariant = <K extends keyof Variants>(group: K, value: Variants[K]) => {
     setVariants(previous => ({ ...previous, [group]: value }));
     setParams(previous => {
@@ -225,7 +234,8 @@ export function HomeEditor({ project }: { project: HomeProject }) {
             <RailToggle label="Wall dimensions" icon={RulerDimensionLine} pressed={toggles.dims} onClick={() => toggle('dims')} />
             <RailToggle label="Room labels" icon={Tag} pressed={toggles.labels} onClick={() => toggle('labels')} />
             <RailToggle label="Clearances (walking space)" icon={Footprints} pressed={toggles.clearances} onClick={() => toggle('clearances')} />
-            <RailToggle label="Storey height and slab" icon={Layers2} pressed={storeyOpen && !selection} onClick={() => { setStoreyOpen(!storeyOpen || Boolean(selection)); setSelection(null); }} />
+            <RailToggle label="Trace a picture" icon={ImageIcon} pressed={traceOpen && !selection} onClick={() => { const show = !traceOpen || Boolean(selection); setTraceOpen(show); setStoreyOpen(false); setSelection(null); trace.choose('move'); if (show) setTool('select'); }} />
+            <RailToggle label="Storey height and slab" icon={Layers2} pressed={storeyOpen && !selection} onClick={() => { setTraceOpen(false); setStoreyOpen(!storeyOpen || Boolean(selection)); setSelection(null); }} />
           </> : mode === 'elevation' ? null : <>
             <RailToggle label="Open doors and windows" icon={DoorOpen} pressed={toggles.open} onClick={() => toggle('open')} shortcut="O" />
             {mode === '3d' && <RailToggle label="Cut-away walls" icon={Scissors} pressed={toggles.cutaway} onClick={() => toggle('cutaway')} />}
@@ -248,15 +258,16 @@ export function HomeEditor({ project }: { project: HomeProject }) {
         </div>}
         {mode === 'plan' ? <HomePlan onKitchen={(id,bay)=>{setSelection(null);setKitchen({id,bay});}} home={current} rooms={rooms} tool={tool} variants={variants} params={params} selection={selection}
           showGrid={toggles.grid} showDims={toggles.dims} showLabels={toggles.labels} snapOn={toggles.snap} unit={unit} viewCommand={viewCommand}
-          warned={warned} showClearances={toggles.clearances} placing={tool === 'furniture' ? placing : null} onPlaced={id => { setPlacing(null); setTool('select'); setSelection({ kind: 'element', id }); }}
+          warned={warned} showClearances={toggles.clearances} trace={trace.picture && trace.place ? { url: trace.url, picture: trace.picture, place: trace.place, mode: traceOpen && !selection ? trace.mode : null, points: trace.points, thickness: trace.thickness, onPoint: trace.onPoint, onPlace: trace.change } : null} placing={tool === 'furniture' ? placing : null} onPlaced={id => { setPlacing(null); setTool('select'); setSelection({ kind: 'element', id }); }}
           onSelect={setSelection} onCommit={commit} onPreview={setPreview} onCursor={setCursor}
           onEnterRoom={point => enterWalk(point)} onCancel={() => { if (placing) setPlacing(null); else if (selection) setSelection(null); else setTool('select'); }} />
           : mode === 'elevation' && elevationFace ? <HomeElevation home={current} face={elevationFace} faces={faces} selectedId={selectedId} unit={unit} onFace={setElevationFace} onSelect={id => setSelection(id ? { kind: 'element', id } : null)} onCommit={commit} onPreview={setPreview} />
           : <HomeViewport home={current} rooms={rooms} mode={mode === 'walk' ? 'walk' : 'orbit'} cutaway={toggles.cutaway} bright={toggles.bright} openAll={toggles.open} selectedId={selectedId} walkStart={walkStart} viewCommand={viewCommand}
             onSelect={id => setSelection(!id || id.startsWith('kitchen:') ? null : id.startsWith('room:') ? { kind: 'room', key: id.slice(5) } : { kind: 'element', id })} onUnavailable={() => { setWebgl(false); setMode('plan'); }} />}
-        {mode === 'plan' && empty && <p className="cad-center pointer-events-none" role="status">An empty floor. Press <b>W</b> or choose the Wall tool, then click to place corners.</p>}
+        {mode === 'plan' && empty && !trace.picture && <p className="cad-center pointer-events-none" role="status">An empty floor. Press <b>W</b> or choose the Wall tool, then click to place corners.</p>}
         {mode === 'plan' && tool === 'furniture' && <HomeCatalog onKitchen={()=>{chooseTool('select');setKitchen({id:present.kitchens?.[0]?.id});}} placing={placing} onPick={(product, preset) => setPlacing({ product, preset })} onClose={() => { setPlacing(null); setTool('select'); }} />}
-        {mode === 'plan' && <p className="home-hint">{HINTS[tool]}</p>}
+        {mode === 'plan' && !(traceOpen && !selection) && <p className="home-hint">{HINTS[tool]}</p>}
+        {mode === 'plan' && trace.place && !trace.place.scale && !trace.place.hidden && tool !== 'select' && tool !== 'pan' && <p role="status" className="home-notice">The picture behind the plan has no size yet, so walls drawn on it will be wrong. Open Trace a picture and set its size.</p>}
         {mode === 'elevation' && <p className="home-hint">Drag an item to slide it along the wall (and up, for wall-hung units) · drag its side or top handles to resize · Fill this wall adds equal modules.</p>}
         {mode === '3d' && <p className="home-hint">Drag to orbit · right-drag to pan · scroll to zoom · double-click a door or window to open or close it.</p>}
         {mode === 'walk' && <p className="home-hint">Drag to look around · W A S D or arrow keys to move · click a door or window to open or close it · O opens or closes everything.</p>}
@@ -273,7 +284,9 @@ export function HomeEditor({ project }: { project: HomeProject }) {
       {cursor && mode === 'plan' && <span>X {formatMeasurement(Math.round(cursor.point.x), unit)} · Y {formatMeasurement(Math.round(cursor.point.y), unit)} · {SNAP_LABELS[cursor.snap]}</span>}
       <label className="cad-size home-unit"><span className="sr-only">Units</span><select aria-label="Units" value={unit} onChange={event => setUnit(event.target.value as MeasurementUnit)}><UnitOptions /></select><span aria-hidden="true">· Browser only</span></label>
     </footer>
-    {!selection && storeyOpen && !kitchen && mode === 'plan' && <EditorDialog docked title="Storey" onClose={() => setStoreyOpen(false)}>
+    {!selection && traceOpen && !kitchen && mode === 'plan' && <TracePanel trace={trace} unit={unit} onAdd={() => setTraceAdding(true)} onClose={() => { setTraceOpen(false); trace.choose('move'); }} />}
+    {traceAdding && <TraceDialog onAdd={trace.add} onClose={() => setTraceAdding(false)} />}
+    {!selection && storeyOpen && !traceOpen && !kitchen && mode === 'plan' && <EditorDialog docked title="Storey" onClose={() => setStoreyOpen(false)}>
       <HomeInspector home={present} rooms={rooms} selection={null} unit={unit} onCommit={commit} onRename={renameRoom} />
     </EditorDialog>}
     {selection && <EditorDialog docked title={selectedLabel ?? 'Properties'} onClose={() => setSelection(null)}>

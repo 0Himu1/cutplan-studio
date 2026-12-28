@@ -18,7 +18,7 @@ export function lengthText(mm: number): string {
 }
 
 /** Settles the size and the layers of a drawing, then shows the plan that follows from them. */
-export function DrawingSetup({ file, onClose, children }: { file: DrawingFile; onClose: () => void; children: (draft: PlanDraft, settings: ReactNode, onRescale: (factor: number) => void) => ReactNode }) {
+export function DrawingSetup({ file, onClose, onTrace, children }: { file: DrawingFile; onClose: () => void; /** The scale in mm for one drawing unit, and whether the user set it. */ onTrace: (scale: number | null, own: boolean) => void; children: (draft: PlanDraft, settings: ReactNode, onRescale: (factor: number) => void) => ReactNode }) {
   const [roles, setRoles] = useState<Roles>(file.guess.roles), [scale, setScale] = useState<number | null>(file.scale);
   const result = useMemo(() => {
     if (!scale) return null;
@@ -32,7 +32,7 @@ export function DrawingSetup({ file, onClose, children }: { file: DrawingFile; o
     {!scale && <><p role="alert" className="font-[550]">{file.source !== 'pdf' ? `This ${file.source.toUpperCase()} does not say which unit it is drawn in. Choose the unit.` : 'The size of this drawing is not clear. Choose its scale, or measure a distance you know.'}</p>
       <RawPicture lines={raw} onLength={(units, mm) => setScale(mm / units)} /></>}
     {settings}
-    <div className="flex justify-end"><button type="button" className={secondary} onClick={onClose}>Cancel</button></div>
+    <div className="flex justify-end gap-[10px]"><button type="button" className={secondary} onClick={() => onTrace(scale, scale !== file.scale)}>Trace it instead</button><button type="button" className={secondary} onClick={onClose}>Cancel</button></div>
   </div>;
 }
 

@@ -27,8 +27,8 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | Pending migration | `202612230001_cabinet_design_options.sql` is written and tested locally, **not applied**. See T-02. |
 | Local environment | `.env.local` on the main development machine holds placeholder Supabase values, so sign-in, cloud projects and the catalog cannot work there. Guest drafts do. |
 | Next.js | 16.4.2, which has published security advisories. See T-03. |
-| Unit tests | 376 of 376 pass on `feature/home-import` (28 December 2026) |
-| Browser tests | 121 of 149 passed in the full run on `feature/home-import` (28 December 2026). 27 failures are listed under T-05. The other, in `cabinet-review`, waited 5 seconds for a page to open; it passed 5 of 5 on its own. `door-finishes` can also time out beside other tests: it needs 23 to 27 of its 30 seconds. |
+| Unit tests | 394 of 394 pass on `feature/home-import` (28 December 2026) |
+| Browser tests | 124 of 152 passed in the full run on `feature/home-import` (28 December 2026). 27 failures are listed under T-05. The other, in `commerce`, waited 5 seconds for a page to open; it passed 5 of 5 on its own. Tests that open a page for the first time after a clean `.next/dev` can do this. `door-finishes` can also time out beside other tests: it needs 23 to 27 of its 30 seconds. |
 | Launch and manufacturing | Not approved. See the [current handoff](delivery/HANDOFF.md). |
 
 ## Pending tasks
@@ -136,12 +136,13 @@ The first 26 failed before the click editor. The last one was found on 27 Decemb
 ### T-13 Import floor plans
 
 - **Goal:** choose a plan file, check a preview and get a correct, editable home in 2D and 3D. Plan, findings and results are in [home-import.md](design/home-import.md).
-- **Branch:** `feature/home-import`. Phase 0 (baseline and plan, `711057b`), Phase 1 (home model, `158916b`), Phase 2 (exact import, `0570256`) and Phase 3 (layered PDF and DXF, `a6ac964`) are finished. Phase 4 (DWG) is finished with `acad-ts` (MIT), chosen by the owner. Phase 5 (tracing) waits for the owner's OK.
+- **Branch:** `feature/home-import`. Phase 0 (baseline and plan, `711057b`), Phase 1 (home model, `158916b`), Phase 2 (exact import, `0570256`) and Phase 3 (layered PDF and DXF, `a6ac964`) are finished. Phase 4 (DWG) is finished with `acad-ts` (MIT), chosen by the owner. Phase 5 (tracing) is finished. Phase 6 (missing objects) waits for the owner's OK.
 - **Rule:** no client plan, name or picture in this repository. Only the invented sample flat may be a test fixture.
 - **Baseline, 27 December 2026:** unit tests 320 of 320; typecheck passes; lint passes for `src`, `tests` and `scripts`; the build passed on the second run (T-03); browser tests 110 of 137.
 - **Phase 1, 27 December 2026:** unit tests 336 of 336; types, lint and build pass; browser tests 111 of 138, with the same 27 failures as the baseline.
 - **Phase 2, 27 December 2026:** the sample imports with every element found and a largest error of 0.00 mm. Unit tests 358 of 358; types and lint pass; the build passed on the second run. Full browser run: 109 of 142, with 6 timeouts outside the known list (`canvas-workspace` 1, `casework-families` 3, `docked-editor` 1, `door-finishes` 1). All 6 passed when run again on their own. The import tests pass, 5 of 5; the fifth was added after the full run.
 - **Phase 3, 28 December 2026:** the sample's DXF, sheet PDF and import PDF (attachment ignored) give the same home as the exact data; largest error 2.03 mm. Unit tests 371 of 371; types and lint pass; the build passed on the second run. Full browser run: 119 of 147, with one timeout outside the known list (`door-finishes`, see the table above). All 9 import tests pass, 5 for Phase 2 and 4 for Phase 3.
+- **Phase 5, 28 December 2026:** pictures and PDFs without layers can be traced at real size. Crossing walls are cut and joined, and wall lengths can be typed. Unit tests 394 of 394; types and lint pass; the build passed on the second run. Full browser run: 124 of 152 (see the table above). All 14 import and tracing tests pass.
 - **Phase 4, 28 December 2026:** the sample's DWG gives the same home as its DXF. Unit tests 376 of 376; types and lint pass; the build passed on the second run. Full browser run: 121 of 149, with one failure outside the known list (see the table above). All 11 import tests pass.
 - **Page reloads for ever in development (`HMR hash mismatch`):** the Next.js cache in `.next/dev` is stale. Stop the server, delete `.next/dev` and start again. A restart alone does not help.
 - **New dependency:** `@node-projects/acad-ts` 3.11.0 (MIT), loaded only when a DWG is imported.
@@ -227,3 +228,4 @@ The first 26 failed before the click editor. The last one was found on 27 Decemb
 | 28 December 2026 | T-13 Phase 3: import from layered DXF and PDF drawings, with layer, unit and scale settings and corrections in the preview. |
 | 28 December 2026 | T-13 Phase 4 started: three DWG readers tested outside the app. The licence choice is with the owner. No app code changed. |
 | 28 December 2026 | T-13 Phase 4: DWG import with `acad-ts` (MIT) in a worker. Objects that cannot be read are listed, also for DXF. |
+| 28 December 2026 | T-13 Phase 5: trace a scan, photo or unknown PDF behind the plan; cut and join crossing walls; type a wall length. |

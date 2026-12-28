@@ -1,8 +1,9 @@
 /** AutoCAD-style object snaps for the plan editor. Pure. */
 import { add, angleOf, closestOnSegment, dist, dot, round, scale, sub, vec, wallEnds, wallLength, wallMidpoint, walls } from './geometry.ts';
 import type { HomeData, Vec } from './model.ts';
+import { traceSnap, type TracePlace, type TraceSnapKind } from './trace.ts';
 
-export type SnapKind = 'node' | 'midpoint' | 'wall' | 'angle' | 'grid' | 'free';
+export type SnapKind = 'node' | 'midpoint' | 'wall' | 'angle' | 'grid' | 'free' | TraceSnapKind;
 export interface Snap { point: Vec; kind: SnapKind; nodeId?: string; wallId?: string }
 export interface SnapOptions {
   enabled: boolean;
@@ -19,11 +20,13 @@ export interface SnapOptions {
   step?: number;
   /** Ignore these walls (e.g. walls attached to a dragged node). */
   ignoreWalls?: string[];
+  /** Picture being traced. Its lines are snapped to, and nothing is moved to the grid. `centre` looks for the middle of walls. */
+  trace?: { lines: Float32Array; place: TracePlace; centre: boolean };
 }
 
-export const SNAP_LABELS: Record<SnapKind, string> = { node: 'Endpoint', midpoint: 'Midpoint', wall: 'On wall', angle: 'Polar', grid: 'Grid', free: 'Free' };
+export const SNAP_LABELS: Record<SnapKind, string> = { node: 'Endpoint', midpoint: 'Midpoint', wall: 'On wall', angle: 'Polar', grid: 'Grid', free: 'Free', 'trace-corner': 'Corner in the drawing', 'trace-centre': 'Middle of a wall in the drawing', 'trace-line': 'Line in the drawing' };
 
-/** Priority: endpoint → midpoint → on wall → polar angle → grid. */
+/** Priority: endpoint → middle of a traced wall → midpoint → on wall → traced line → polar angle → grid. */
 export function snapPoint(home: HomeData, p: Vec, options: SnapOptions): Snap {
   if (!options.enabled) return { point: p, kind: 'free' };
   const tol = options.tolerance, ignoreNodes = new Set(options.ignoreNodes), ignoreWalls = new Set(options.ignoreWalls);
@@ -35,6 +38,9 @@ export function snapPoint(home: HomeData, p: Vec, options: SnapOptions): Snap {
     if (d <= bestDistance) { best = { point: { ...node }, kind: 'node', nodeId }; bestDistance = d; }
   }
   if (best) return best;
+
+  const traced = options.trace ? traceSnap(options.trace.lines, options.trace.place, p, tol, options.trace.centre) : null;
+  if (traced && (options.trace!.centre || traced.kind === 'trace-corner')) return { ...traced, ...hostOf(home, traced.point) };
 
   const candidates = walls(home).filter(wall => !ignoreWalls.has(wall.id) && !ignoreNodes.has(wall.startNode) && !ignoreNodes.has(wall.endNode));
   bestDistance = tol;
@@ -54,6 +60,7 @@ export function snapPoint(home: HomeData, p: Vec, options: SnapOptions): Snap {
     }
   }
   if (best) return best;
+  if (traced) return traced;
 
   if (options.from) {
     const step = (options.angleStep ?? 15) * Math.PI / 180, delta = sub(p, options.from), raw = angleOf(delta), snapped = Math.round(raw / step) * step;
@@ -62,6 +69,13 @@ export function snapPoint(home: HomeData, p: Vec, options: SnapOptions): Snap {
     if (lengthAlong > 0 && dist(projected, p) <= tol) return { point: projected, kind: 'angle' };
   }
 
+  if (options.trace) return { point: p, kind: 'free' };
   const grid = Math.max(1, options.grid);
   return { point: { x: round(p.x, grid), y: round(p.y, grid) }, kind: 'grid' };
+}
+
+/** The wall whose body holds a point, so that a traced wall joins it. */
+function hostOf(home: HomeData, p: Vec): { wallId?: string } {
+  for (const wall of walls(home)) { const { a, b } = wallEnds(home, wall); if (closestOnSegment(p, a, b).distance <= wall.thickness / 2) return { wallId: wall.id }; }
+  return {};
 }

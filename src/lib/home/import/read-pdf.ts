@@ -5,6 +5,8 @@ import { guessRoles } from './layer-roles.ts';
 import { readPdfDrawing } from './pdf-drawing.ts';
 import { read360 } from './read-360.ts';
 import type { DrawingFile } from './read-drawing.ts';
+import { tracePdf, type TraceFile } from './trace-file.ts';
+import { MAX_PICTURE_PIXELS } from '../trace.ts';
 import { ImportError, type PlanDraft } from './plan-draft.ts';
 
 export type Pdfjs = Pick<typeof import('pdfjs-dist'), 'getDocument' | 'OPS'>;
@@ -16,8 +18,8 @@ export function parseJson(bytes: Uint8Array): unknown {
   catch { throw new ImportError('The plan data could not be read. The file may be damaged or cut short.'); }
 }
 
-export async function readPdfPlan(pdfjs: Pdfjs, data: Uint8Array, name: string, useAttachment = true): Promise<{ kind: 'plan'; draft: PlanDraft; page: PdfPage } | { kind: 'drawing'; file: DrawingFile }> {
-  const task = pdfjs.getDocument({ data: data.slice(), enableXfa: false, useSystemFonts: false, disableFontFace: true, maxImageSize: 40_000_000 });
+export async function readPdfPlan(pdfjs: Pdfjs, data: Uint8Array, name: string, { useAttachment = true, trace = false }: { useAttachment?: boolean; trace?: boolean } = {}): Promise<{ kind: 'plan'; draft: PlanDraft; page: PdfPage } | { kind: 'drawing'; file: DrawingFile } | { kind: 'trace'; name: string; file: TraceFile }> {
+  const task = pdfjs.getDocument({ data: data.slice(), enableXfa: false, useSystemFonts: false, disableFontFace: true, maxImageSize: MAX_PICTURE_PIXELS });
   const close = () => { void task.destroy(); };
   let document: PDFDocumentProxy;
   try { document = await task.promise; }
@@ -26,8 +28,13 @@ export async function readPdfPlan(pdfjs: Pdfjs, data: Uint8Array, name: string, 
     throw new ImportError(error instanceof Error && error.name === 'PasswordException' ? 'This PDF is locked with a password. Save a copy without one, then try again.' : 'This PDF could not be read. It may be damaged or cut short.');
   }
   try {
+    if (trace) return { kind: 'trace', name, file: tracePdf(pdfjs, document, close) };
     const entry = [...(await document.getAttachments() ?? [])].find(([, file]) => file.filename === ATTACHMENT);
-    if (!entry || !useAttachment) { const file = await readLayeredPdf(pdfjs, document, name); close(); return { kind: 'drawing', file }; }
+    if (!entry || !useAttachment) {
+      const file = await readLayeredPdf(pdfjs, document, name);
+      if (!file) return { kind: 'trace', name, file: tracePdf(pdfjs, document, close) };
+      close(); return { kind: 'drawing', file };
+    }
     const content: unknown = await document.getAttachmentContent(entry[0]);
     if (!(content instanceof Uint8Array) || !content.length || content.length > MAX_ATTACHMENT) throw new ImportError('The plan data inside this PDF is damaged or too large.');
     const draft = read360(parseJson(content)), number = (draft.page?.index ?? 0) + 1;
@@ -44,9 +51,10 @@ export async function readPdfPlan(pdfjs: Pdfjs, data: Uint8Array, name: string, 
   }
 }
 
-/** The page with the most lines on wall layers. */
-async function readLayeredPdf(pdfjs: Pdfjs, document: PDFDocumentProxy, name: string): Promise<DrawingFile> {
+/** The page with the most lines on wall layers. Null when the PDF has no layers: its walls are never guessed. */
+async function readLayeredPdf(pdfjs: Pdfjs, document: PDFDocumentProxy, name: string): Promise<DrawingFile | null> {
   let best: { file: DrawingFile; walls: number } | null = null;
+  if (![...await document.getOptionalContentConfig() as unknown as Iterable<unknown>].length) return null;
   for (let index = 0; index < Math.min(document.numPages, MAX_PAGES); index++) {
     const page = await document.getPage(index + 1), drawing = await readPdfDrawing(document, page, pdfjs.OPS), guess = guessRoles(drawing.layers);
     page.cleanup();
@@ -56,6 +64,5 @@ async function readLayeredPdf(pdfjs: Pdfjs, document: PDFDocumentProxy, name: st
     const found = findScale(drawing, new Set(drawing.layers.filter(l => ['wall', 'column', 'window', 'furniture', 'builtin', 'door'].includes(guess.roles[l]))));
     best = { walls, file: { source: 'pdf', name, drawing, guess, scale: found?.scale ?? null, ...(found ? { found } : {}), page: { index, count: document.numPages } } };
   }
-  if (!best) throw new ImportError('This PDF has no exact plan data and no layers, so its walls cannot be recognised. Use the "-import.pdf" file, a PDF plotted with layers, or a DXF.');
-  return best.file;
+  return best?.file ?? null;
 }
