@@ -77,7 +77,7 @@ export function Blueprint(){
      </g>;
     })}
    </svg>
-   <button type="button" className="absolute bottom-5 right-5 inline-flex min-h-11 items-center gap-2 rounded-full border border-[var(--border)] bg-surface px-4 text-xs font-medium text-ink transition-colors hover:border-[var(--accent-text)] hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-400" aria-pressed={exploded} onClick={toggle}><Icon size={14} aria-hidden="true"/>{exploded?'Assemble cabinet':'Explode cabinet'}</button>
+   <button type="button" className="btn absolute bottom-5 right-5" aria-pressed={exploded} onClick={toggle}><Icon size={14} aria-hidden="true"/>{exploded?'Assemble cabinet':'Explode cabinet'}</button>
   </div>
   <figcaption className="flex items-center justify-between gap-4 border-t border-[var(--border)] px-5 py-4 text-[11px] text-muted sm:px-6">
    <span><span className="mr-2 inline-block size-1.5 rounded-full bg-accent-ink"/>{panels.length} calculated panels · proposed construction</span><ArrowUpRight size={15} aria-hidden="true"/>

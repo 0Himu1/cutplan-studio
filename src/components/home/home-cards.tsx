@@ -41,7 +41,7 @@ export function HomeCard({ home }: { home: HomeProject }) {
       </div>
     </Link>
     <div className="flex justify-end pt-3 pr-3 pb-[10px] pl-3">
-      <button type="button" className="inline-flex items-center gap-2 min-h-10 px-3 rounded-[7px] text-[length:12px] text-muted [&:hover]:text-danger-ink [&:hover]:bg-elevated" onClick={() => setDeleting(true)}><Trash2 size={15} aria-hidden="true" />Delete</button>
+      <button type="button" className="btn btn-quiet btn-delete" onClick={() => setDeleting(true)}><Trash2 size={15} aria-hidden="true" />Delete</button>
     </div>
     {deleting && <ConfirmAction title={`Delete ${home.name}?`} description="This permanently removes this home layout from this browser. It has no account copy." confirmLabel="Delete home" onConfirm={async () => { const result = await deleteHome(home.id, home.version); return result.ok ? { ok: true } : result; }} onCancel={() => setDeleting(false)} />}
   </article>;

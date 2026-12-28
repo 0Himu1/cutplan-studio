@@ -205,16 +205,17 @@ These rules apply to every screen. Screens move to them one at a time under T-16
 | Main button | `#4F46E5`, white text, hover `#4338CA`. One in each window or header |
 | Other button | Surface fill, thin border |
 | Delete button | Red `#B91C1C`, always with words or an icon |
+| Quiet button | No fill or border, muted text: a low-key action beside content, such as Rename on a card |
 | Selected | Soft indigo fill, indigo text and indigo border, for tabs, tools and choices alike |
 | Field border | `#838A99` light, `#6B6B92` dark: at least 3 to 1 on every background |
 | Corners | 7px controls, 12px cards and windows, round only for filter chips |
-| Text sizes | 11, 12, 13, 14, 17 and 27px in the app. The landing page keeps its large titles |
+| Text sizes | 11, 12, 13, 14, 17 and 27px in the app. The landing page keeps its large titles. Fields use 16px on touch, so that a phone does not zoom in |
 | Button text | 12px, weight 550 |
 | States | 150ms colour change, 45% opacity when disabled, 2px focus outline |
 
 Indigo means "you can click this" or "this is selected". Red means only an error or a deletion. Numbers on drawings stay small, with a 44px touch area.
 
-The values are CSS variables in `src/app/globals.css` (`--control-height`, `--control-height-small`, `--radius-control`, `--radius-surface`, `--field-border`, `--selected-*`). Use `Button` or `buttonClass()` from `src/components/ui/button.tsx`, and the `field` and `segment` classes; do not write a new button style. `tests/unit/ui-tokens.test.mjs` checks the contrast values and that every CSS variable in use exists.
+The values are CSS variables in `src/app/globals.css` (`--control-height`, `--control-height-small`, `--radius-control`, `--radius-surface`, `--field-border`, `--selected-*`). Use the classes `btn`, with `btn-main`, `btn-danger`, `btn-quiet`, `btn-small` or `btn-icon`, and `field` (`field-small`). `src/components/ui/button.tsx` has the same as `Button` and `buttonClass()`. Do not write a new button style. `tests/unit/ui-tokens.test.mjs` checks the contrast values and that every CSS variable in use exists.
 
 ### Buttons
 

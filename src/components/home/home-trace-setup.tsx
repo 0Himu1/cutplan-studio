@@ -6,7 +6,7 @@ import { loadPdf, openTracePage, type TracePage } from '@/lib/home/import/open-t
 import { ImportError } from '@/lib/home/import/plan-draft';
 import type { TraceFile } from '@/lib/home/import/trace-file';
 
-const secondary = 'button inline-flex items-center justify-center min-h-10 gap-2 rounded-[7px] pt-[10px] pr-4 pb-[10px] pl-4 text-[length:12px] font-[550] whitespace-nowrap [&:disabled]:opacity-[.75] secondary bg-surface text-ink [border:1px_solid_var(--border)] [&:hover]:bg-elevated';
+const secondary = 'btn';
 
 /** Shows a page of a file as a picture. The caller decides what to do with it. */
 export function TraceSetup({ file, name, children }: { file: TraceFile; name: string; children: (page: TracePage | null) => ReactNode }) {
@@ -21,7 +21,7 @@ export function TraceSetup({ file, name, children }: { file: TraceFile; name: st
   const lines = now?.page ? now.page.picture.lines.length / 4 : 0;
   return <div className="text-[length:13px] mt-4">
     <p>The walls in this file cannot be read, so nothing is built from it. It goes behind an empty plan at its real size, and you draw the walls on top.</p>
-    {pages > 1 && <label className="block mt-3 text-[length:12px] text-muted">{file.kind === 'sheets' && file.source !== 'pdf' ? 'Part of the drawing' : 'Page'}<select className="min-h-10 px-3 ml-2 rounded-[7px] bg-base text-ink [border:1px_solid_var(--border)] text-[length:13px]" value={index} onChange={event => setIndex(Number(event.target.value))}>{Array.from({ length: pages }, (_, i) => <option key={i} value={i}>{i + 1} of {pages}</option>)}</select></label>}
+    {pages > 1 && <label className="block mt-3 text-[length:12px] text-muted">{file.kind === 'sheets' && file.source !== 'pdf' ? 'Part of the drawing' : 'Page'}<select className="field ml-2 w-auto" value={index} onChange={event => setIndex(Number(event.target.value))}>{Array.from({ length: pages }, (_, i) => <option key={i} value={i}>{i + 1} of {pages}</option>)}</select></label>}
     {!now && <p role="status" className="mt-4">Opening the picture…</p>}
     {now?.error && <p role="alert" className="mt-4 text-danger-ink">{now.error}</p>}
     {/* A picture made in this browser; next/image cannot help with it. */}
