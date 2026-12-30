@@ -46,7 +46,7 @@ Before touching a database, confirm it is CutPlan's. The owner's Supabase accoun
 | Production build | `npm run build` |
 | Browser tests (installed Chrome) | `npm run test:e2e`, or `npx playwright test <name>` for one file |
 
-- `npm run build` can stop with `SecurityFatalError` until Next.js is upgraded (T-03). Run it again.
+- `npm run build` stops with `SecurityFatalError` when the installed Next.js has a known security problem. Tell the owner, then run it again.
 - 27 browser tests are known failures (T-05). A failure outside that list is new.
 - `npm run check:docs` fails on a checkout without the reference videos (T-08).
 - Tests need Node.js 24 or newer. They import TypeScript files directly.

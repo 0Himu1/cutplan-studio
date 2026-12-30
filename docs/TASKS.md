@@ -21,15 +21,15 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | Item | State |
 | --- | --- |
 | Production branch | `main`, last changed by [pull request 7](https://github.com/0Himu1/cutplan-studio/pull/7) on 30 December 2026 (T-16 Phase 6) |
-| Work not on `main` | None |
+| Work not on `main` | T-03, the Next.js upgrade, on the local branch `chore/next-16.5.3`, not pushed |
 | Live site | [cutplan-studio.vercel.app](https://cutplan-studio.vercel.app). Merging into `main` deploys it. A new cabinet opened there without page errors on 23 December. |
 | Live material library | **Broken.** `/api/catalog` returned 503 on 23 and 25 December. See T-01. |
 | Hosted database | **Unreachable.** The address of the CutPlan Studio Supabase project does not exist in public DNS (checked 25 December). See T-01. |
 | Pending migration | `202612230001_cabinet_design_options.sql` is written and tested locally, **not applied**. See T-02. |
 | Local environment | `.env.local` on the main development machine holds placeholder Supabase values, so sign-in, cloud projects and the catalog cannot work there. Guest drafts do. |
-| Next.js | 16.4.2, which has published security advisories. See T-03. |
+| Next.js | 16.5.3 on `chore/next-16.5.3`; `main` and the live site still run 16.4.2, which has published security advisories. See T-03. |
 | Unit tests | 422 of 422 pass (30 December 2026) |
-| Browser tests | 146 of 175 passed in the full run of 30 December 2026, 17 minutes with 2 workers. 27 of the 29 failures are the T-05 list. The other 2 came from the new look and are repaired; their files and `cabinet-studio` then passed, 27 of 27. The full suite was not repeated after that repair. |
+| Browser tests | 148 of 175 pass in the full run of 30 December 2026 on `chore/next-16.5.3`, 16 minutes with 2 workers. The 27 failures are exactly the T-05 list. |
 | Launch and manufacturing | Not approved. See the [current handoff](delivery/HANDOFF.md). |
 
 ## Pending tasks
@@ -40,7 +40,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | --- | --- | --- | --- | --- |
 | T-01 | Restore the hosted Supabase project | Urgent | needs owner | – |
 | T-02 | Apply the cabinet options migration | High | blocked | T-01 |
-| T-03 | Upgrade Next.js to fix security advisories | High | needs owner | Owner's approval |
+| T-03 | Upgrade Next.js to fix security advisories | High | done, not merged | Owner's OK to merge |
 | T-04 | Check sign-in and cloud saving on the live site | High | blocked | T-01, T-02 |
 | T-05 | Repair or retire the 27 failing browser tests | Medium | open | – |
 | T-06 | Run the auth, Google and style contract suites | Medium | run; one old test left | – |
@@ -80,11 +80,10 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 
 ### T-03 Upgrade Next.js
 
-- **Why:** `npm audit` reports seven advisories for 16.4.2, including cookie exposure, cache leaks and an image check bypass. `next build` also stops at random with `SecurityFatalError`; running it again succeeds.
-- **Fix:** 16.5.3, the version `npm audit` proposes. `package.json` pins the version, so change it on purpose. Do not use `npm audit fix --force`.
-- **Also:** a moderate `semver` advisory under `sharp` has a normal `npm audit fix`.
-- **Steps:** use a separate branch, read the upgrade notes in `node_modules/next/dist/docs/`, then run every check, the browser suite and T-06.
-- **Done when:** `npm audit --omit=dev` is clean and results match the baseline.
+- **Why:** `npm audit` reported seven advisories for 16.4.2, including cookie exposure, cache leaks and an image check bypass. `next build` also stopped at random with `SecurityFatalError`.
+- **Done on 30 December 2026:** `next` and `eslint-config-next` are 16.5.3, approved by the owner. A normal `npm audit fix` updated developer tools inside their allowed ranges. No app code changed; the upgrade notes ask for nothing this app uses.
+- **Result:** `npm audit` finds 0 problems. 422 unit tests, types and lint pass. Every build passed on its first try. The browser suite matches the T-05 list, style 7 of 7, sign-in 7 of 7, Google and account 19 of 20 (the known old test, T-06).
+- **Watch out:** `next dev` 16.5.3 adds a block "Next.js upgrade reminders" to `AGENTS.md`, which tells agents to follow upgrade messages. Do not commit it: upgrades need the owner. `experimental.agentUpgrade: false` in `next.config.ts` would stop it, but it also stops the security reminders, so the owner decides.
 
 ### T-04 Check sign-in and cloud saving on the live site
 
@@ -109,7 +108,7 @@ The first 26 failed before the click editor. The last one was found on 27 Decemb
 ### T-06 Run the contract suites
 
 - Run on 30 December 2026: sign-in 7 of 7, style 7 of 7, Google and account 19 of 20. **Left:** `tests/google-contract/cabinet-editor.spec.ts` looks for `Outside carcass` in the old cabinet form. Repair it with T-05.
-- These suites build the app first. If that build stops with `SecurityFatalError` (T-03), start the suite again.
+- These suites build the app first. If that build stops with `SecurityFatalError`, a new Next.js advisory is out: tell the owner and start the suite again.
 - Run them one at a time. They share ports and output.
 
 ### T-07 Try it on a real phone and tablet
@@ -316,3 +315,4 @@ Nine tests in six files passed on most runs but not all. Only test code changed.
 | 28 December 2026 | T-16 Phase 4: Home and the other furniture editors moved to the shared look, on `feature/ui-pages`. |
 | 28 December 2026 | T-16 Phase 5: cabinet editor, 3D and drawing sheet moved to the shared look. Browser tests skipped at the owner's request. `AGENTS.md` now holds the working instructions for any agent. With the owner's approval, [pull request 6](https://github.com/0Himu1/cutplan-studio/pull/6) brings Phases 2 to 5 into `main`. |
 | 30 December 2026 | T-16 Phase 6: last odd sizes and pale texts repaired, two touch faults from Phase 5 repaired, style suite renewed, all suites run. With the owner's approval, [pull request 7](https://github.com/0Himu1/cutplan-studio/pull/7) brings it into `main`. |
+| 30 December 2026 | T-03: Next.js 16.5.3 and developer tool fixes, all suites run, on `chore/next-16.5.3`. |

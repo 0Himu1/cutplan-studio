@@ -49,4 +49,4 @@ CutPlan Studio is a furniture configurator for flat-pack ordering in Dhaka. The 
 
 ## What to do next
 
-The open work is in the overview table of `docs/TASKS.md`, and in plain words under "What is left to do" in `docs/HISTORY.md`. T-01 (restore Supabase) and T-03 (Next.js security upgrade) are urgent and need the owner. An agent can continue with T-05, the known browser test failures.
+The open work is in the overview table of `docs/TASKS.md`, and in plain words under "What is left to do" in `docs/HISTORY.md`. T-01 (restore Supabase) is urgent and needs the owner. `next dev` adds a block about upgrade reminders to this file: do not commit it. An agent can continue with T-05, the known browser test failures.
