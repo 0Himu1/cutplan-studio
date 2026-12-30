@@ -252,11 +252,11 @@ The files are read back by `tests/read-3d-files.ts`, which shares no code with t
 
 ## Phase 9 plan: drawings from other offices (T-18)
 
-Not built yet. The owner must approve the plan first. Measured on 30 December 2026 with three private DWG files, called A, B and C here.
+Phase 1 is built (30 December 2026). Phases 2 and 3 are not. Measured on 30 December 2026 with three private DWG files, called A, B and C here.
 
 ### Causes, confirmed
 
-1. **Several drawings in one file.** A holds two floors. B holds about 13 plan drawings, mostly copies of the same floors, some inside large sheet frames. C holds two plans and a large library of blocks. The import takes the group with the most wall area, so a sheet frame or a legend can win. Cutting at empty bands is not enough, because a frame joins the plans inside it.
+1. **Several drawings in one file.** A holds two floors. B holds about 15 plan drawings, mostly copies of the same floors, some inside large sheet frames. C holds two plans and a large library of blocks. The import takes the group with the most wall area, so a sheet frame or a legend can win. Cutting at empty bands is not enough, because a frame joins the plans inside it.
 2. **Walls are loose lines, not closed outlines.** This is the larger cause. With one floor cut out by hand, between 37 and 100% of the pieces on the wall layers still do not close, and 0 to 26 walls are found. Choosing a floor does not repair this by itself.
 3. **No unit.** A has no unit in its header. Its length format is architectural (feet and inches), where one unit is one inch.
 4. **Layer names.** Misspelled and short names, such as COLUM and Glass, are not known. Wall layers also hold stairs, frames, title blocks and tables.
@@ -283,6 +283,30 @@ Each phase starts with failing tests on invented drawings and stops for the owne
 3. **Names, doors, windows and rooms.** More layer spellings, windows and doors that lie in a running wall, clean room names. Written room sizes, such as 11'-2" x 13'-4", are compared with the built rooms, as a check that does not depend on our own reader.
 
 **Gate:** the owner picks one floor from each file and gets walls, doors, windows and closed rooms. All existing import tests pass. The sample flat keeps its present errors.
+
+### What was built in Phase 1
+
+- **`plan-parts.ts`** finds the plans. Lines on the building layers that come within about 1.2 m of each other are one group. Sheet frames are recognised and ignored. Small details, bare outlines, stairs and title blocks are not offered.
+- **The picker** (`home-import-plans.tsx`) shows each plan as a picture with its written title and size. **Draw a box instead** takes two clicks on the whole drawing. An object that crosses the edge is left out, never cut, and the report gives the number.
+- **A file with one plan** opens as before. It is cut out only when it stands in a frame or among many other objects.
+- **`likely-unit.ts`** proposes a unit from the length format of the file and from door swings. When the two disagree, nothing is proposed. It is never used until the user confirms it.
+- **Trace it instead** now takes only the chosen plan, at its real size.
+
+| Drawing | Offered plans | From file to picker |
+| --- | --- | --- |
+| A | 2 of 2, with titles; inches proposed | 1.6 s |
+| B | 14 cards; one card holds two plans that stand 1.2 m apart | 5.6 s |
+| C | 2 of 2, none of the block library | 11.2 s |
+
+Almost all of the time is reading the DWG. After a plan is chosen, the preview takes 0.1 to 0.3 s.
+
+### Limits of Phase 1
+
+- **Walls are still missing** in A, B and C, because loose lines are not read before Phase 2. The preview of such a plan shows only a few walls, and its small error does not mean that the plan is complete.
+- Two plans closer than about 1.2 to 2.4 m can be offered as one. Draw a box then.
+- A plan smaller than 3 m on one side is not offered. Draw a box then.
+- A box needs a mouse or a finger; the cards also work from the keyboard.
+- **Found for Phase 2:** when columns are drawn over the ends of walls, instead of between them, rooms do not close. This is older than Phase 9.
 
 **Not promised:** slanted and curved walls, and lines that are wrong in the drawing. They stay listed under Left out.
 

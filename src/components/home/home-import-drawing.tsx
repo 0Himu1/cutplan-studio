@@ -4,9 +4,11 @@ import { cloneElement, useMemo, useState, type MouseEvent, type ReactElement, ty
 import { USUAL, parseLength } from '@/lib/home/import/drawing-scale';
 import { rectOf } from '@/lib/home/import/drawing';
 import { ROLES, type Role, type Roles } from '@/lib/home/import/layer-roles';
+import { cropDrawing, findPlans, mainPart, needsCrop } from '@/lib/home/import/plan-parts';
 import { ImportError, type DraftFurniture, type DraftOpening, type PlanDraft, type PlanSide } from '@/lib/home/import/plan-draft';
 import { UNIT_CHOICES, draftFromDrawing, type DrawingFile, type Fixes } from '@/lib/home/import/read-drawing';
 import type { Vec } from '@/lib/home/model';
+import { PlanPicker, type PlanChoice } from './home-import-plans';
 
 const secondary = 'btn';
 const field = 'field';
@@ -17,22 +19,39 @@ export function lengthText(mm: number): string {
   return `${Math.round(mm).toLocaleString('en-US')} mm (${feet}' ${inches}${part}")`;
 }
 
-/** Settles the size and the layers of a drawing, then shows the plan that follows from them. */
-export function DrawingSetup({ file, onClose, onTrace, children }: { file: DrawingFile; onClose: () => void; /** The scale in mm for one drawing unit, and whether the user set it. */ onTrace: (scale: number | null, own: boolean) => void; children: (draft: PlanDraft, settings: ReactNode, onRescale: (factor: number) => void) => ReactNode }) {
-  const [roles, setRoles] = useState<Roles>(file.guess.roles), [scale, setScale] = useState<number | null>(file.scale);
+/** Settles the size, the plan and the layers of a drawing, then shows the plan that follows from them. */
+export function DrawingSetup({ file, onClose, onTrace, children }: { file: DrawingFile; onClose: () => void; /** The part of the drawing that was chosen, the scale in mm for one drawing unit, and whether the user set it. */ onTrace: (file: DrawingFile, scale: number | null, own: boolean) => void; children: (draft: PlanDraft, settings: ReactNode, onRescale: (factor: number) => void) => ReactNode }) {
+  const [roles, setRoles] = useState<Roles>(file.guess.roles), [scale, setScale] = useState<number | null>(file.scale), [picked, setPicked] = useState<PlanChoice | null>(null), [picking, setPicking] = useState(false);
+  // A PDF is one sheet, and its pages are chosen by the reader.
+  const found = useMemo(() => scale && file.source !== 'pdf' ? findPlans(file.drawing, roles, scale) : null, [file, roles, scale]);
+  const choice = useMemo<PlanChoice | null>(() => picked ?? (found && scale && found.plans.length === 1 && needsCrop(file.drawing, found, scale) ? found.plans[0] : null), [picked, found, file, scale]);
+  const choosing = Boolean(found && (picking || found.plans.length > 1 && !picked));
+  const part = useMemo<DrawingFile>(() => {
+    if (!choice || !scale || !found) return file;
+    const { drawing, outside, cut } = cropDrawing(file.drawing, choice.box, scale, found.frames, choice.margin), here = new Set(drawing.layers), only = (layers: string[]) => layers.filter(l => here.has(l));
+    return { ...file, drawing, name: choice.title ? `${file.name}, ${choice.title}`.slice(0, 120) : file.name, guess: { ...file.guess, guessed: only(file.guess.guessed), unknown: only(file.guess.unknown) },
+      lost: [...file.lost ?? [], `${outside.toLocaleString('en-US')} objects of the file are outside the chosen plan${cut ? `, and ${cut.toLocaleString('en-US')} of them cross its edge` : ''}.`] };
+  }, [file, choice, scale, found]);
   const result = useMemo(() => {
-    if (!scale) return null;
-    try { return { draft: draftFromDrawing(file, roles, scale) }; } catch (problem) { return { error: problem instanceof ImportError ? problem.message : 'This drawing could not be read.' }; }
-  }, [file, roles, scale]);
-  const raw = useMemo(() => file.drawing.inks.map(ink => (ink.closed ? [...ink.points, ink.points[0]] : ink.points).map(p => ({ x: p.x, y: -p.y }))), [file]);
-  const settings = <><ScaleSettings file={file} scale={scale} onChange={setScale} /><LayerSettings file={file} roles={roles} open={!result?.draft || file.guess.unknown.length + file.guess.guessed.length > 0} onChange={setRoles} /></>;
+    if (!scale || choosing) return null;
+    if (!part.drawing.inks.length) return { error: 'There is nothing in this box. Choose another part.' };
+    try { return { draft: draftFromDrawing(part, roles, scale) }; } catch (problem) { return { error: problem instanceof ImportError ? problem.message : 'This drawing could not be read.' }; }
+  }, [part, roles, scale, choosing]);
+  const raw = useMemo(() => { if (scale) return null; const main = mainPart(file.drawing); return { apart: main.apart, lines: main.inks.map(ink => (ink.closed ? [...ink.points, ink.points[0]] : ink.points).map(p => ({ x: p.x, y: -p.y }))) }; }, [file, scale]);
+  const trace = <button type="button" className={secondary} onClick={() => onTrace(part, scale, scale !== file.scale)}>Trace it instead</button>;
+  const settings = <><ScaleSettings file={file} scale={scale} onChange={setScale} />
+    {found && !choosing && <div className="flex flex-wrap items-center justify-between gap-3 text-[length:12px]"><span className="text-muted wrap-anywhere">{choice ? `Plan: ${choice.title || (choice.margin === 0 ? 'your box' : 'chosen from the file')}` : 'The whole drawing is read.'}</span><span className="flex flex-wrap gap-[10px]"><button type="button" className={secondary} onClick={() => setPicking(true)}>{choice ? 'Choose another plan' : 'Choose a part'}</button>{choice && result?.draft && trace}</span></div>}
+    <LayerSettings key={choosing ? 'file' : 'plan'} file={part} roles={roles} open={!choosing && (!result?.draft || part.guess.unknown.length + part.guess.guessed.length > 0)} onChange={setRoles} /></>;
   if (scale && result?.draft) return children(result.draft, settings, factor => setScale(scale * factor));
+  const likely = !scale && file.likely ? UNIT_CHOICES.find(unit => unit.scale === file.likely!.scale) : undefined;
   return <div className="text-[length:13px] flex flex-col gap-5 mt-4">
     {result?.error && <p role="alert" className="text-danger-ink">{result.error}</p>}
-    {!scale && <><p role="alert" className="font-[550]">{file.source !== 'pdf' ? `This ${file.source.toUpperCase()} does not say which unit it is drawn in. Choose the unit.` : 'The size of this drawing is not clear. Choose its scale, or measure a distance you know.'}</p>
-      <RawPicture lines={raw} onLength={(units, mm) => setScale(mm / units)} /></>}
+    {raw && <><p role="alert" className="font-[550]">{file.source !== 'pdf' ? `This ${file.source.toUpperCase()} does not say which unit it is drawn in. ${likely ? 'Check the proposed unit.' : 'Choose the unit.'}` : 'The size of this drawing is not clear. Choose its scale, or measure a distance you know.'}</p>
+      {likely && <div className="flex flex-wrap items-center gap-3"><span>Probably {likely.label.toLowerCase()}. {file.likely!.why}</span><button type="button" className="btn btn-main" onClick={() => setScale(likely.scale)}>Use {likely.label.toLowerCase()}</button></div>}
+      <RawPicture lines={raw.lines} onLength={(units, mm) => setScale(mm / units)} />{raw.apart > 0 && <p className="text-[length:12px] text-muted">{raw.apart.toLocaleString('en-US')} objects stand far away from this part and are not shown here.</p>}</>}
+    {choosing && scale && found && <PlanPicker drawing={file.drawing} found={found} roles={roles} scale={scale} chosen={choice} onChoose={next => { setPicked(next); setPicking(false); }} />}
     {settings}
-    <div className="flex justify-end gap-[10px]"><button type="button" className={secondary} onClick={() => onTrace(scale, scale !== file.scale)}>Trace it instead</button><button type="button" className={secondary} onClick={onClose}>Cancel</button></div>
+    <div className="flex justify-end gap-[10px]">{picking && <button type="button" className={secondary} onClick={() => setPicking(false)}>Back</button>}{!choosing && part.drawing.inks.length > 0 && trace}<button type="button" className={secondary} onClick={onClose}>Cancel</button></div>
   </div>;
 }
 

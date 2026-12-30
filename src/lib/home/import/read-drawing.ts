@@ -2,13 +2,14 @@
 import { mapDrawing, type Drawing } from './drawing.ts';
 import type { FoundScale } from './drawing-scale.ts';
 import type { RoleGuess, Roles } from './layer-roles.ts';
+import type { LikelyUnit } from './likely-unit.ts';
 import type { DraftFurniture, DraftOpening, PlanDraft } from './plan-draft.ts';
 import { readLayers } from './read-layers.ts';
 
 export type DrawingFile = {
   source: 'pdf' | 'dxf' | 'dwg'; name: string; drawing: Drawing; guess: RoleGuess;
   /** mm for one drawing unit, or null when the file does not say. Then the user must. */
-  scale: number | null; found?: FoundScale; page?: { index: number; count: number };
+  scale: number | null; /** A unit to propose when the file gives none. */ likely?: LikelyUnit; found?: FoundScale; page?: { index: number; count: number };
   /** Things in the file that could not be read. */ lost?: string[];
 };
 export const UNIT_CHOICES = [{ label: 'Inches', scale: 25.4 }, { label: 'Feet', scale: 304.8 }, { label: 'Millimetres', scale: 1 }, { label: 'Centimetres', scale: 10 }, { label: 'Metres', scale: 1000 }];

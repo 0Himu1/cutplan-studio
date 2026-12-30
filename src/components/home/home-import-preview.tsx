@@ -66,9 +66,9 @@ export function ImportPreview({ file, onClose }: { file: File; onClose: () => vo
       {!result && !error && <div className="flex justify-end mt-6"><button type="button" className={secondary} onClick={onClose}>Cancel</button></div>}
       {error && <><p role="alert" className="text-danger-ink text-[length:13px] mt-6">{error}</p><div className="flex justify-end mt-6"><button type="button" className={secondary} onClick={onClose}>Close</button></div></>}
       {result?.kind === 'plan' && <PlanPreview draft={result.draft} page={result.page} onClose={onClose} />}
-      {result?.kind === 'drawing' && <DrawingSetup file={result.file} onClose={onClose} onTrace={(scale, own) => {
+      {result?.kind === 'drawing' && <DrawingSetup file={result.file} onClose={onClose} onTrace={(part, scale, own) => {
         if (result.file.source === 'pdf') { setResult(null); setTraceOnly(true); return; }
-        setResult({ kind: 'trace', name: result.file.name, file: traceDrawing(result.file.drawing, scale ? { mm: scale, scale: own ? 'list' : 'file', text: own ? 'set by you.' : 'given in the file.' } : null, result.file.source) });
+        setResult({ kind: 'trace', name: part.name, file: traceDrawing(part.drawing, scale ? { mm: scale, scale: own ? 'list' : 'file', text: own ? 'set by you.' : 'given in the file.' } : null, result.file.source) });
       }}>{(draft, settings, onRescale) => <PlanPreview draft={draft} settings={settings} onRescale={onRescale} onClose={onClose} />}</DrawingSetup>}
       {result?.kind === 'trace' && <TraceSetup file={result.file} name={result.name}>{page => <TraceActions key={result.name} name={result.name} page={page} onClose={onClose} />}</TraceSetup>}
       {result?.kind === 'layout' && <LayoutPreview name={result.name} home={result.home} onClose={onClose} />}
