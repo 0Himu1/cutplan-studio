@@ -15,12 +15,14 @@ test('a custom cabinet of any size goes on a wall, from floor to ceiling', async
   await form.getByLabel('Width', { exact: true }).fill('96"'); await form.getByLabel('Width', { exact: true }).blur();
   await expect(form.getByLabel('Number of parts')).toHaveValue('3'); await expect(page.getByTestId('custom-outline').locator('rect')).toHaveCount(3);
   await form.getByRole('button', { name: 'Up to the ceiling' }).click(); await expect(page.getByTestId('custom-outline').locator('rect')).toHaveCount(6);
+  const loft = form.getByRole('group', { name: 'Loft' }); await expect(loft.getByLabel('Lower body height')).toHaveValue(/^2133\.6$|^84|^7/); await expect(loft.getByLabel('Inside of the loft')).toHaveValue('custom-loft');
   await form.getByLabel('Inside of part 2').selectOption({ label: 'Shelves and drawers' });
   await form.getByLabel('Width of part 1').fill('60"'); await expect(form.getByRole('alert')).toContainText('Part 1 would be'); await expect(form.getByRole('button', { name: 'Place cabinet' })).toBeDisabled();
   await form.getByLabel('Width of part 1').fill('40"'); await expect(form.getByRole('alert')).toHaveCount(0);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-form.png' });
   await form.getByRole('button', { name: 'Place cabinet' }).click(); await expect(form).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => { const home = JSON.parse(localStorage.getItem('cutplan.homes.v1')!).homes[0], items = Object.values((home.home ?? home.data ?? home).elements) as { product?: string; width: number; elevation: number }[]; return items.filter(e => e.product?.startsWith('cabinet:custom-') && !e.elevation).map(e => Math.round(e.width)); })).toEqual([1016, 711, 711]);
+  const lofts = await page.evaluate(() => { const home = JSON.parse(localStorage.getItem('cutplan.homes.v1')!).homes[0], items = Object.values((home.home ?? home.data ?? home).elements) as { product?: string; elevation: number; depth: number }[]; return items.filter(e => e.product === 'cabinet:custom-loft').map(e => [Math.round(e.elevation), Math.round(e.depth)]); }); expect(lofts).toEqual([[2134, 600], [2134, 600], [2134, 600]]);
   if (process.env.SHOT) { await page.screenshot({ path: process.env.SHOT + '-placed.png' }); await page.getByRole('button', { name: '3D', exact: true }).click(); await page.waitForTimeout(2500); await page.screenshot({ path: process.env.SHOT + '-3d.png' }); }
   expect(errors).toEqual([]);
 });
@@ -44,7 +46,7 @@ test('a placed custom cabinet is moved, changed, copied and deleted as one', asy
   await expect.poll(async () => Math.abs((await parts())[0].anchor!.offset - before[0].anchor!.offset)).toBeGreaterThan(50);
   // The same in the plan.
   await page.getByRole('button', { name: 'Plan', exact: true }).click();
-  const there = await parts(), symbol = (await page.locator('[data-hit="element"]').filter({ hasText: 'CW-01' }).first().boundingBox())!, x = symbol.x + symbol.width / 2, y = symbol.y + symbol.height / 2;
+  const there = await parts(), symbol = (await page.locator('[data-hit="element"]').filter({ hasText: 'LF-01' }).first().boundingBox())!, x = symbol.x + symbol.width / 2, y = symbol.y + symbol.height / 2;
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x - 30, y, { steps: 5 }); await page.mouse.up();
   await expect.poll(async () => { const after = await parts(), shifts = after.map((part, i) => Math.round(part.anchor!.offset - there[i].anchor!.offset)); return shifts.every(shift => shift === shifts[0]) && Math.abs(shifts[0]) > 50; }).toBe(true);
   await page.getByRole('button', { name: 'Elevation', exact: true }).click();

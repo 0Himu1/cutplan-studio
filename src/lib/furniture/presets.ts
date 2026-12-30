@@ -8,7 +8,7 @@ import type {CabinetCompartment,CabinetSection,DrawerConfig} from './compartment
 import type {HandleType} from './purchased.ts';
 
 /** Parts of a custom cabinet. They are not in the template library: the Custom cabinet form makes them. */
-export type CustomPartId='custom-hanging'|'custom-shelves'|'custom-drawers'|'custom-open'|'custom-wall';
+export type CustomPartId='custom-hanging'|'custom-shelves'|'custom-drawers'|'custom-open'|'custom-wall'|'custom-loft';
 export type CabinetPresetId=CustomPartId|'tv-unit'|'open-shelf'|'corner-shelf'|'bookshelf'|'partition'|'showcase'|'crockery-unit'|'dressing-unit'|'study-unit'|'study-hutch'|'wardrobe-2-door'|'wardrobe-2-door-sliding'|'wardrobe-3-door'|'bedside-table'|'kitchen-base-doors'|'kitchen-base-drawers'|'kitchen-sink'|'kitchen-wall'|'kitchen-wall-lift'|'kitchen-wall-glass'|'bookcase-glass-doors'|'tall-pantry'|'tall-appliance-housing'|'tall-fridge-housing'|'wardrobe-3-door-mirror'|'wardrobe-2-door-panelled'|'wardrobe-sliding-open-ends'|'wardrobe-corner-doors'|'wardrobe-corner-open'|'wardrobe-kids-legs'|'dresser-6-drawer'|'chest-2-4-drawer'|'chest-3-drawer'|'dresser-8-drawer'|'vanity-wall-2-drawer'|'vanity-legs-2-drawer'|'sideboard-2-door-legs'|'sideboard-grooved-open'|'sideboard-4-door-2-drawer'|'sideboard-doors-drawers'|'cupboard-2-door'|'cupboard-with-base'|'cupboard-glass-hutch'|'tv-cube-staggered'|'tv-bench-drop-doors'|'tv-bench-open-drawers'|'tv-cube-storage'|'tv-bench-glass-doors'|'pedestal-5-drawer'|'pedestal-file-drawer'|'drawer-unit-castors'|'shoe-cabinet-2-bins'|'shoe-cabinet-3-bins-open'|'shoe-cabinet-4-bins-legs'|'shoe-cabinet-drawer-bins-legs'|'crockery-wall-recess'|'display-tower-glass'|'crockery-wall-loft'|'display-wall-glass'|'display-niche-drawers'|'dressing-mirror-wall'|'wash-display-wall'|'entry-arch'|'kitchen-stepped'|'kitchen-pantry-wall'|'dining-stepped'|'dining-curved'|'study-bridge'|'tv-bridge'|'wardrobe-lit-glass'|'vitrine-framed'|'arched-shop';
 export type PresetRoom='drawing'|'dining'|'bedroom'|'study'|'kitchen'|'bathroom'|'hall';
 export type CabinetPreset={id:CabinetPresetId;label:string;rooms:PresetRoom[];description:string;
@@ -131,6 +131,7 @@ export const CUSTOM_PARTS:(CabinetPreset&{id:CustomPartId})[]=[
   customPart('custom-drawers','Custom part – shelves and drawers','Two drawers with shelves above them, behind doors.',[900,2400],[350,650]),
   customPart('custom-open','Custom part – open shelves','Shelves without doors.',[400,2400],[250,650]),
   customPart('custom-wall','Custom part – wall cabinet','A wall-hung cabinet with shelves behind doors. Also used above tall parts, up to the ceiling.',[250,1200],[200,650],'wall'),
+  customPart('custom-loft','Custom part – loft','A separate body without shelves that stands on a tall part, for bags and bedding.',[250,1200],[200,650],'wall'),
 ] as (CabinetPreset&{id:CustomPartId})[];
 
 export const presetById=(id:string):CabinetPreset|undefined=>CABINET_PRESETS.find(p=>p.id===id)??CUSTOM_PARTS.find(p=>p.id===id);
@@ -538,11 +539,11 @@ export function cabinetPreset(id:CabinetPresetId,size:PresetSize={}):FurnitureIn
           comp('drawers',w,0,[sec('stack','drawer',{external:true,drawers:drawers(...fillDrawers(dh,kitchen?3:4))})]):
           comp('base-'+(i+1),w,w>560?2:1,[sec('storage','shelf',{shelfCount:1,shelfMode:'adjustable'})]))};
     }
-    case 'custom-hanging':case 'custom-shelves':case 'custom-drawers':case 'custom-open':case 'custom-wall':{
+    case 'custom-hanging':case 'custom-shelves':case 'custom-drawers':case 'custom-open':case 'custom-wall':case 'custom-loft':{
       // A wide part gets two bays, because one shelf over the whole width would bend.
-      const plinth=wall?0:PLINTH,ih=innerHeight(H,plinth),split=innerW>720,widths=splitWidths(innerW,Array(split?2:1).fill(null)),doors=id==='custom-open'?0:split?1:leaves;
+      const plinth=wall?0:PLINTH,ih=innerHeight(H,plinth),split=innerW>720&&id!=='custom-loft',widths=splitWidths(innerW,Array(split?2:1).fill(null)),doors=id==='custom-open'?0:split?1:leaves;
       const shelves=(clear:number)=>Math.max(0,Math.round((clear+T)/(350+T))-1),shelved=(clear:number)=>shelves(clear)?sec('shelves','shelf',{shelfCount:shelves(clear)}):sec('open','open');
-      const inside=()=>id==='custom-hanging'?longHang('long',plinth):id==='custom-drawers'?[sec('drawers','drawer',{heightMm:2*180+T,drawers:drawers(180,180)}),shelved(ih-2*180-2*T)]:[shelved(ih)];
+      const inside=()=>id==='custom-loft'?[sec('open','open')]:id==='custom-hanging'?longHang('long',plinth):id==='custom-drawers'?[sec('drawers','drawer',{heightMm:2*180+T,drawers:drawers(180,180)}),shelved(ih-2*180-2*T)]:[shelved(ih)];
       return {...shell({plinth,overlay:true,handle:'bar'}),compartments:widths.map((w,i)=>comp('bay-'+(i+1),w,doors,inside()))};
     }
     case 'bedside-table':{
