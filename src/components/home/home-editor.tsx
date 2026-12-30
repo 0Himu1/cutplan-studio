@@ -20,7 +20,7 @@ import { deleteHome, renameHome, saveHome } from '@/lib/home/store';
 import { UNIT_LABELS, UNIT_SHORT, formatArea, formatMeasurement, lengthText, parseLength, type MeasurementUnit } from '@/lib/measurement';
 import { HomePlan, type CursorInfo, type Placing, type Selection, type ToolParams, type ViewCommand } from './home-plan';
 import { HomeCatalog } from './home-catalog';
-import { HomeElevation } from './home-elevation';
+import { HomeElevation, type ElevationForm } from './home-elevation';
 import { faceOf, roomFaces, type Face } from '@/lib/home/elevation';
 import { HomeInspector } from './home-inspector';
 import { TracePanel } from './home-trace-panel';
@@ -167,7 +167,7 @@ export function HomeEditor({ project }: { project: HomeProject }) {
   };
   const view = (kind: ViewCommand['kind']) => setViewCommand(previous => ({ kind, serial: previous.serial + 1 }));
   const faces = useMemo(() => roomFaces(current, rooms), [current, rooms]);
-  const [elevationFace, setElevationFace] = useState<Face | null>(null);
+  const [elevationFace, setElevationFace] = useState<Face | null>(null), [elevationForm, setElevationForm] = useState<ElevationForm>(null);
   /** Elevation of the selected wall/item's wall face, else the last one viewed, else the first room wall. */
   const enterElevation = () => {
     const fromSelection = selectedId ? faceOf(present, rooms, selectedId) : null;
@@ -288,14 +288,14 @@ export function HomeEditor({ project }: { project: HomeProject }) {
           warned={warned} showClearances={toggles.clearances} trace={trace.picture && trace.place ? { url: trace.url, picture: trace.picture, place: trace.place, mode: traceOpen && !selection ? trace.mode : null, points: trace.points, thickness: trace.thickness, onPoint: trace.onPoint, onPlace: trace.change } : null} placing={tool === 'furniture' ? placing : null} onPlaced={id => { setPlacing(null); setTool('select'); setSelection({ kind: 'element', id }); }}
           onSelect={setSelection} onCommit={commit} onPreview={setPreview} onCursor={setCursor}
           onEnterRoom={point => enterWalk(point)} onCancel={() => { if (placing) setPlacing(null); else if (selection) setSelection(null); else setTool('select'); }} />
-          : mode === 'elevation' && elevationFace ? <HomeElevation home={current} face={elevationFace} faces={faces} selectedId={selectedId} unit={unit} onFace={setElevationFace} onSelect={id => setSelection(id ? { kind: 'element', id } : null)} onCommit={commit} onPreview={setPreview} />
+          : mode === 'elevation' && elevationFace ? <HomeElevation form={elevationForm} onForm={setElevationForm} home={current} face={elevationFace} faces={faces} selectedId={selectedId} unit={unit} onFace={setElevationFace} onSelect={id => setSelection(id ? { kind: 'element', id } : null)} onCommit={commit} onPreview={setPreview} />
           : <HomeViewport home={current} rooms={rooms} mode={mode === 'walk' ? 'walk' : 'orbit'} cutaway={toggles.cutaway} bright={toggles.bright} ceiling={toggles.ceiling} lights={toggles.lights} handle={viewport} goTo={goTo} openAll={toggles.open} selectedId={selectedId} walkStart={walkStart} viewCommand={viewCommand}
             onSelect={id => setSelection(!id || id.startsWith('kitchen:') ? null : id.startsWith('room:') ? { kind: 'room', key: id.slice(5) } : { kind: 'element', id })} onUnavailable={() => { setWebgl(false); setMode('plan'); }} />}
         {mode === 'plan' && empty && !trace.picture && <p className="cad-center pointer-events-none" role="status">An empty floor. Press <b>W</b> or choose the Wall tool, then click to place corners.</p>}
-        {mode === 'plan' && tool === 'furniture' && <HomeCatalog onKitchen={()=>{chooseTool('select');setKitchen({id:present.kitchens?.[0]?.id});}} placing={placing} onPick={(product, preset) => setPlacing({ product, preset })} onClose={() => { setPlacing(null); setTool('select'); }} />}
+        {mode === 'plan' && tool === 'furniture' && <HomeCatalog onCustom={faces.length ? () => { setPlacing(null); setTool('select'); setElevationForm('custom'); enterElevation(); } : undefined} onKitchen={()=>{chooseTool('select');setKitchen({id:present.kitchens?.[0]?.id});}} placing={placing} onPick={(product, preset) => setPlacing({ product, preset })} onClose={() => { setPlacing(null); setTool('select'); }} />}
         {mode === 'plan' && !(traceOpen && !selection) && <p className="home-hint">{HINTS[tool]}</p>}
         {mode === 'plan' && trace.place && !trace.place.scale && !trace.place.hidden && tool !== 'select' && tool !== 'pan' && <p role="status" className="home-notice">The picture behind the plan has no size yet, so walls drawn on it will be wrong. Open Trace a picture and set its size.</p>}
-        {mode === 'elevation' && <p className="home-hint">Drag an item to slide it along the wall (and up, for wall-hung units) · drag its side or top handles to resize · Fill this wall adds equal modules.</p>}
+        {mode === 'elevation' && <p className="home-hint">Drag an item to slide it along the wall (and up, for wall-hung units) · drag its side or top handles to resize · Custom cabinet makes one of any size · Fill this wall adds equal modules.</p>}
         {mode === '3d' && <p className="home-hint">Drag to orbit · right-drag to pan · scroll to zoom · double-click a door or window to open or close it.</p>}
         {pictureError && (mode === '3d' || mode === 'walk') && <p role="alert" className="home-notice">{pictureError}</p>}
         {mode === 'walk' && <p className="home-hint">Drag to look around · W A S D or arrow keys to move · click a door or window to open or close it · O opens or closes everything.</p>}

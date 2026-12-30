@@ -45,13 +45,14 @@ export const DEFAULT_CABINET_PARAMS: Record<string, ParamValue> = { doors: 'pres
 /** Presets that can swap into each other as "layouts" of the same kind of product. */
 export const LAYOUT_FAMILIES: CabinetPresetId[][] = [
   ['wardrobe-2-door', 'wardrobe-2-door-sliding', 'wardrobe-3-door'], ['showcase', 'crockery-unit'], ['open-shelf', 'study-hutch'], ['bookshelf', 'corner-shelf', 'partition'], ['study-unit', 'dressing-unit'],
+  ['custom-hanging', 'custom-shelves', 'custom-drawers', 'custom-open'],
 ];
 export const layoutsFor = (preset: CabinetPresetId) => LAYOUT_FAMILIES.find(family => family.includes(preset)) ?? [preset];
 
 /** Ergonomic hints (soft) for a cabinet's size, in plain language. */
 export function cabinetHints(preset: CabinetPresetId, input: FurnitureInput): string[] {
   const hints: string[] = [], d = input.depthMm, h = input.heightMm, top = (input.elevationMm ?? 0) + h;
-  if (preset.startsWith('wardrobe') && d < 580) hints.push(`Depth ${Math.round(d)} mm is tight for hangers — 580–600 mm keeps clothes clear of the doors.`);
+  if ((preset.startsWith('wardrobe') || preset === 'custom-hanging') && d < 580) hints.push(`Depth ${Math.round(d)} mm is tight for hangers — 580–600 mm keeps clothes clear of the doors.`);
   if (preset === 'study-unit' && (h < 720 || h > 760)) hints.push('Desks are usually 720–750 mm high.');
   if (preset === 'bedside-table' && (h < 450 || h > 650)) hints.push('Bedside tables sit within about 50 mm of the mattress top (450–600 mm).');
   if ((preset === 'bookshelf' || preset === 'corner-shelf') && d > 350) hints.push('Books need only 250–300 mm; deeper shelves waste space.');

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { X } from 'lucide-react';
+import { Ruler, X } from 'lucide-react';
 import { ROOM_TABS, catalogItem, itemsForRoom, type CatalogItem, type RoomTag } from '@/lib/home/catalog';
 import { planSymbol } from '@/lib/home/furniture-models';
 import type { Placing } from './home-plan';
@@ -24,7 +24,7 @@ function Thumbnail({ item }: { item: CatalogItem }) {
   </svg>;
 }
 
-export function HomeCatalog({ onKitchen, placing, onPick, onClose }: { onKitchen?:()=>void; placing: Placing; onPick: (product: string, preset?: string) => void; onClose: () => void }) {
+export function HomeCatalog({ onKitchen, onCustom, placing, onPick, onClose }: { onKitchen?:()=>void; onCustom?: () => void; placing: Placing; onPick: (product: string, preset?: string) => void; onClose: () => void }) {
   const [room, setRoom] = useState<RoomTag>('any');
   const [query, setQuery] = useState('');
   const items = itemsForRoom(room, query), active = placing ? catalogItem(placing.product) : undefined;
@@ -33,6 +33,7 @@ export function HomeCatalog({ onKitchen, placing, onPick, onClose }: { onKitchen
     <div className="home-catalog-tabs" role="group" aria-label="Room">{ROOM_TABS.map(tab => <button key={tab.id} type="button" aria-pressed={room === tab.id} onClick={() => setRoom(tab.id)}>{tab.label}</button>)}</div>
     <input className="home-catalog-search" type="search" placeholder="Search furniture…" aria-label="Search furniture" value={query} onChange={event => setQuery(event.target.value)} />
     {room==='kitchen'&&<button className="cad-primary" onClick={onKitchen}>Design a fitted kitchen</button>}
+    {onCustom && <button type="button" className="btn mx-3 mb-2" onClick={onCustom}><Ruler size={15} aria-hidden="true" />Custom cabinet, any size</button>}
     <div className="home-catalog-grid">
       {[['Cabinetry · made to measure', items.filter(item => item.cabinet)], ['Furniture', items.filter(item => !item.cabinet)]].flatMap(([heading, group]) => (group as CatalogItem[]).length ? [<h3 key={heading as string} className="home-catalog-heading">{heading as string}</h3>, ...(group as CatalogItem[]).map(item => <button key={item.id} type="button" className="home-catalog-card" aria-pressed={placing?.product === item.id} onClick={() => onPick(item.id, placing?.product === item.id ? placing.preset : undefined)} title={item.description}>
         {item.cabinet ? <TemplateImage id={item.cabinet}/> : <Thumbnail item={item} />}<strong>{item.label}</strong><small>{item.description}</small>

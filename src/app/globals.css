@@ -534,6 +534,7 @@ main { flex: 1; min-width: 0; }
 .home-elevation-svg {flex:1;min-height:0;width:100%;user-select:none;touch-action:none;}
 .home-elevation-empty {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:12px;color:var(--text-muted);pointer-events:none;text-align:center;}
 .home-fill {position:absolute;top:112px;left:50%;transform:translateX(-50%);z-index:4;width:min(360px,calc(100% - 24px));display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--cad-control-border);border-radius:var(--radius-surface);background:var(--bg-base);box-shadow:0 8px 24px var(--cad-shadow-hover);font-size:11px;color:var(--text-muted);}
+.home-custom {left:auto;right:12px;top:108px;transform:none;width:min(330px,calc(100% - 24px));max-height:calc(100% - 120px);overflow-y:auto;}.home-custom .cad-help {margin:0;}.home-custom .cad-dialog-actions {margin-top:4px;}.home-custom input {width:100%;min-width:0;}.home-custom [aria-invalid] {border-color:var(--danger-text);}
 .home-fill label {display:flex;flex-direction:column;gap:4px;}
 .home-fill :is(select,input) {min-height:var(--control-height-small);border:1px solid var(--field-border);border-radius:var(--radius-control);background:var(--bg-surface);color:var(--text-primary);padding:0 8px;font-size:12px;}
 @media(max-width:760px) {.home-elevation {padding:70px 8px 50px;}}

@@ -99,7 +99,7 @@ export function CabinetInspector({ home, f, unit, onCommit }: { home: HomeData; 
         </button>; })}
       </div>
       <details className="home-other-cabinets"><summary>Change to a different cabinet</summary>
-        <div className="home-chip-row">{CATALOG.filter(entry => entry.cabinet && !layoutsFor(presetId).includes(entry.cabinet)).map(entry => <button key={entry.id} type="button" onClick={() => switchLayout(entry.cabinet!)}>{entry.label}</button>)}</div>
+        <div className="home-chip-row">{CATALOG.filter(entry => entry.cabinet && !entry.hidden && !layoutsFor(presetId).includes(entry.cabinet)).map(entry => <button key={entry.id} type="button" onClick={() => switchLayout(entry.cabinet!)}>{entry.label}</button>)}</div>
       </details>
     </>}
 

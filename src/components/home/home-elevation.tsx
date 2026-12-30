@@ -1,7 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { PanelsTopLeft } from 'lucide-react';
+import { PanelsTopLeft, Ruler } from 'lucide-react';
 import { CATALOG, catalogItem } from '@/lib/home/catalog';
 import { cabinetFront } from '@/lib/home/cabinetry';
 import { faceGeometry, fillSpan, freeSpans, placeOnFace, type Face } from '@/lib/home/elevation';
@@ -9,20 +9,25 @@ import { updateElement } from '@/lib/home/geometry';
 import { homeKey, type Furniture, type HomeData } from '@/lib/home/model';
 import { UNIT_SHORT, formatMeasurement, lengthText, parseLength, type MeasurementUnit } from '@/lib/measurement';
 
+import { CustomCabinetForm } from './home-custom-cabinet';
 import { KitchenWall } from './kitchen-drawings';
 
+export type Outline = { x: number; width: number; height: number; elevation: number };
 type Drag = { kind: 'move' | 'left' | 'right' | 'top'; id: string; startX: number; startZ: number; x0: number; z0: number; width: number; height: number; base: HomeData };
 const FRONT_FILL = { body: 'var(--home-furniture-soft)', back: 'var(--bg-elevated)', front: 'var(--home-cab-front)', glass: 'var(--home-cab-glass)', rod: 'var(--home-furniture-ink)' } as const;
 
 /** Flat front view of one wall face: openings, attached furniture and cabinets, with dimension chains. */
-export function HomeElevation({ home, face, faces, selectedId, unit, onFace, onSelect, onCommit, onPreview }: {
+export type ElevationForm = 'fill' | 'custom' | null;
+export function HomeElevation({ form: formOpen, onForm, home, face, faces, selectedId, unit, onFace, onSelect, onCommit, onPreview }: {
+  form: ElevationForm; onForm: (form: ElevationForm) => void;
   home: HomeData; face: Face; faces: (Face & { label: string; length: number })[]; selectedId: string | null; unit: MeasurementUnit;
   onFace: (face: Face) => void; onSelect: (id: string | null) => void; onCommit: (next: HomeData) => void; onPreview: (next: HomeData | null) => void;
 }) {
   const svg = useRef<SVGSVGElement>(null);
   const drag = useRef<Drag | null>(null);
   const preview = useRef<HomeData | null>(null);
-  const [fillOpen, setFillOpen] = useState(false);
+  /** Outlines of the custom cabinet that the open form describes. */
+  const [outlines, setOutlines] = useState<Outline[]>([]);
   const [box, setBox] = useState({ w: 900, h: 500 });
   useLayoutEffect(() => {
     const element = svg.current;
@@ -86,9 +91,11 @@ export function HomeElevation({ home, face, faces, selectedId, unit, onFace, onS
         {faces.map(f => <option key={`${f.wallId}:${f.side}`} value={`${f.wallId}:${f.side}`}>{f.label} · {fmt(f.length)}</option>)}
         {!faces.some(f => f.wallId === face.wallId && f.side === face.side) && <option value={`${face.wallId}:${face.side}`}>Selected wall</option>}
       </select></label>
-      <button type="button" aria-expanded={fillOpen} onClick={() => setFillOpen(open => !open)}><PanelsTopLeft size={15} />Fill this wall</button>
+      <button type="button" aria-expanded={formOpen === 'custom'} onClick={() => onForm(formOpen === 'custom' ? null : 'custom')}><Ruler size={15} aria-hidden="true" />Custom cabinet</button>
+      <button type="button" aria-expanded={formOpen === 'fill'} onClick={() => onForm(formOpen === 'fill' ? null : 'fill')}><PanelsTopLeft size={15} />Fill this wall</button>
     </div>
-    {fillOpen && <FillForm home={home} face={face} unit={unit} onDone={(next, ids) => { onCommit(next); onSelect(ids[0] ?? null); setFillOpen(false); }} onClose={() => setFillOpen(false)} />}
+    {formOpen === 'custom' && <CustomCabinetForm key={`${face.wallId}:${face.side}`} home={home} face={face} unit={unit} onOutlines={setOutlines} onDone={(next, ids) => { onCommit(next); onSelect(ids[0] ?? null); onForm(null); }} onClose={() => onForm(null)} />}
+    {formOpen === 'fill' && <FillForm home={home} face={face} unit={unit} onDone={(next, ids) => { onCommit(next); onSelect(ids[0] ?? null); onForm(null); }} onClose={() => onForm(null)} />}
     <svg ref={svg} className="home-elevation-svg" viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} preserveAspectRatio="xMidYMid meet" role="application" aria-label="Wall elevation"
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       <defs><pattern id="elev-hatch" width={60} height={60} patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="60" stroke="var(--home-wall)" strokeWidth={12} opacity={0.5} /></pattern></defs>
@@ -132,14 +139,15 @@ export function HomeElevation({ home, face, faces, selectedId, unit, onFace, onS
       <text x={(stops[0] + stops.at(-1)!) / 2} y={450} {...label(11)} fontWeight={600}>{fmt(g.clear[1] - g.clear[0])} clear wall</text>
       <g pointerEvents="none" stroke="var(--home-ghost)" strokeWidth={px}><line x1={g.clear[1] + 300} y1={0} x2={g.clear[1] + 300} y2={-g.height} /><line x1={g.clear[1] + 260} y1={-g.height} x2={g.clear[1] + 340} y2={-g.height} /></g>
       <text x={g.clear[1] + 300} y={-g.height / 2} {...label(10)} fill="var(--home-ghost)" transform={`rotate(-90 ${g.clear[1] + 300} ${-g.height / 2})`}>{fmt(g.height)}</text>
+      {formOpen === 'custom' && <g data-testid="custom-outline" pointerEvents="none" fill="var(--accent)" fillOpacity={0.12} stroke="var(--accent)" strokeWidth={1.5 * px}>{outlines.map((o, i) => <rect key={i} x={o.x} y={-(o.elevation + o.height)} width={o.width} height={o.height} />)}</g>}
     </svg>
-    {!g.items.length && <p className="home-elevation-empty">Nothing on this wall yet. Use <b>Fill this wall</b>, or place cabinets from the Furniture catalog in Plan.</p>}
+    {!g.items.length && !formOpen && <p className="home-elevation-empty">Nothing on this wall yet. Use <b>Custom cabinet</b> or <b>Fill this wall</b>, or place cabinets from the Furniture catalog in Plan.</p>}
   </div>;
 }
 
 /** Fill a free stretch of the wall with equal modules of one cabinet product. */
 function FillForm({ home, face, unit, onDone, onClose }: { home: HomeData; face: Face; unit: MeasurementUnit; onDone: (next: HomeData, ids: string[]) => void; onClose: () => void }) {
-  const cabinets = CATALOG.filter(item => item.cabinet);
+  const cabinets = CATALOG.filter(item => item.cabinet && !item.hidden);
   const [product, setProduct] = useState(cabinets.find(c => c.cabinet === 'wardrobe-2-door')?.id ?? cabinets[0].id);
   const [maxText, setMaxText] = useState<string | null>(null);
   const [error, setError] = useState('');
