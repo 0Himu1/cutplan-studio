@@ -6,7 +6,7 @@ export default defineConfig({
   timeout: 180_000,
   expect: { timeout: 15_000 },
   outputDir: 'artifacts/style-test-results',
-  use: { baseURL: 'http://127.0.0.1:3101', channel: 'chrome', screenshot: 'only-on-failure' },
+  use: { baseURL: 'http://127.0.0.1:3101', channel: 'chrome', actionTimeout: 15_000, navigationTimeout: 30_000, screenshot: 'only-on-failure' },
   webServer: {
     command: 'node scripts/auth-contract-server.mjs',
     url: 'http://127.0.0.1:3101/api/health',

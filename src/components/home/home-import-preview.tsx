@@ -58,9 +58,9 @@ export function ImportPreview({ file, onClose }: { file: File; onClose: () => vo
     return () => { cancelled = true; control.abort(); page?.close(); };
   }, [file, traceOnly]);
 
-  return <dialog ref={dialog} aria-labelledby="import-title" onCancel={event => { event.preventDefault(); onClose(); }} className="m-auto p-0 bg-surface text-ink [border:1px_solid_var(--border)] rounded-[12px] w-[min(1240px,calc(100vw_-_24px))] max-w-none max-h-[calc(100dvh_-_24px)] overflow-auto [&::backdrop]:bg-black/50">
+  return <dialog ref={dialog} aria-labelledby="import-title" onCancel={event => { event.preventDefault(); onClose(); }} className="m-auto p-0 bg-surface text-ink [border:1px_solid_var(--border)] rounded-[var(--radius-surface)] w-[min(1240px,calc(100vw_-_24px))] max-w-none max-h-[calc(100dvh_-_24px)] overflow-auto [&::backdrop]:bg-black/50">
     <div className="p-6 [@media(width<=540px)]:p-4">
-      <h2 id="import-title" className="text-[length:18px] font-[550]">Import floor plan</h2>
+      <h2 id="import-title" className="text-[length:17px] font-[550]">Import floor plan</h2>
       <p className="text-[length:12px] text-muted mt-1 wrap-anywhere">{file.name}. The file stays on this computer.</p>
       {!result && !error && <p role="status" className="text-[length:13px] mt-6">Reading the plan…{/\.dwg$/i.test(file.name) && ' A large DWG can take 15 seconds or more.'}</p>}
       {!result && !error && <div className="flex justify-end mt-6"><button type="button" className={secondary} onClick={onClose}>Cancel</button></div>}
@@ -111,7 +111,7 @@ function PlanPreview({ draft: source, page, settings, onRescale, onClose }: { dr
   const kept = plain.map((id): Note => ({ id, text: `${nameOf(id)} is one plain shape.` })), changed = [...report.changed.filter(note => !note.id || !plain.includes(note.id)), ...kept];
   const climbing = Object.keys(climbs).map((id): Note => ({ id, text: `Stairs ${id}: you chose which way they climb.` }));
   const guessed = [...climbing, ...report.guessed].filter(note => !note.id || !plain.includes(note.id));
-  const toggle = (id: string, on: boolean) => <label className="flex items-center gap-2 mt-1 min-h-8"><input type="checkbox" checked={on} onChange={event => setPlain(list => event.target.checked ? [...list, id] : list.filter(item => item !== id))} />Use one plain shape instead</label>;
+  const toggle = (id: string, on: boolean) => <label className="flex items-center gap-2 mt-1 min-h-[var(--control-height-small)]"><input type="checkbox" checked={on} onChange={event => setPlain(list => event.target.checked ? [...list, id] : list.filter(item => item !== id))} />Use one plain shape instead</label>;
 
   return <>
     <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)] gap-6 mt-4 [@media(width<=900px)]:grid-cols-[minmax(0,1fr)]">
@@ -203,7 +203,7 @@ function PlanPicture({ home, draft, page, focus, onFocusEnd, onRescale }: { home
   const line = Math.max(view.w, view.h) / 700, place = draft?.page, mm = place ? 25.4 / place.pointsPerUnit : 0;
   const mark = focus && { x: focus.x0 - 8 * line, y: focus.y0 - 8 * line, width: focus.x1 - focus.x0 + 16 * line, height: focus.y1 - focus.y0 + 16 * line };
   const sketch = draft?.sketch, lines = useMemo(() => sketch?.lines.map(points => `M${points.map(p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L')}`).join('') ?? '', [sketch]);
-  const drawing = <svg role="img" aria-label="Preview of the imported plan" viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} className="w-full max-h-[62dvh] mt-2 bg-white rounded-[8px] [border:1px_solid_var(--border)]" onClick={onFocusEnd}>
+  const drawing = <svg role="img" aria-label="Preview of the imported plan" viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`} className="w-full max-h-[62dvh] mt-2 bg-white rounded-[var(--radius-surface)] [border:1px_solid_var(--border)]" onClick={onFocusEnd}>
     {picture && place && page && draft && <image href={picture} x={-place.origin[0] * mm} y={draft.height - (page.height - place.origin[1]) * mm} width={page.width * mm} height={page.height * mm} preserveAspectRatio="none" />}
     {sketch && <path d={lines} fill="none" stroke="#94a3b8" strokeWidth={line} />}
     {sketch?.texts.map((t, i) => <text key={i} x={t.x} y={t.y + t.height / 2} fontSize={t.height * 1.3} textAnchor="middle" fill="#0f172a">{t.text}</text>)}

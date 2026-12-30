@@ -12,7 +12,7 @@ export function AccountControl() {
 
 export function AccountSummary() {
   const auth = useAuth();
-  return <div className="guest-profile mt-0 mr-[-12px] mb-0 ml-[-12px] pt-5 pr-2 pb-5 pl-2 [border-top:1px_solid_var(--border)] flex gap-[10px] items-center text-[length:12px] [&_small]:text-muted [&_small]:block [&_small]:mt-1 [&_small]:text-[length:12px]"><span className="guest-avatar w-8 h-8 rounded-full bg-elevated grid place-items-center font-[550] text-muted" aria-hidden="true">{auth.user ? auth.user.email.slice(0, 1).toUpperCase() : 'G'}</span><span>{auth.user ? 'Your account' : 'Guest workspace'}<small>{auth.user ? 'Account and local projects' : 'Local drafts only'}</small></span></div>;
+  return <div className="guest-profile mt-0 mr-[-12px] mb-0 ml-[-12px] pt-5 pr-2 pb-5 pl-2 [border-top:1px_solid_var(--border)] flex gap-[10px] items-center text-[length:12px] [&_small]:text-muted [&_small]:block [&_small]:mt-1 [&_small]:text-[length:12px]"><span className="guest-avatar w-8 h-8 rounded-full bg-elevated grid place-items-center font-[550] text-ink" aria-hidden="true">{auth.user ? auth.user.email.slice(0, 1).toUpperCase() : 'G'}</span><span>{auth.user ? 'Your account' : 'Guest workspace'}<small>{auth.user ? 'Account and local projects' : 'Local drafts only'}</small></span></div>;
 }
 
 export function DraftSignIn() {

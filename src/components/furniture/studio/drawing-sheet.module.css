@@ -24,7 +24,7 @@
 .outline {fill:transparent; stroke:none;}
 .view:hover:not([aria-disabled=true]) .outline,.view:focus-visible .outline,.view[data-moving] .outline {stroke:#4f46e5; stroke-width:.35; stroke-dasharray:2 1.4;}
 .view:focus-visible .outline {stroke-width:.6;}
-.note {min-height:36px; padding:9px 16px; border-top:1px solid var(--rule); background:var(--paper); color:var(--soft); font-size:12px;}
+.note {min-height:var(--control-height); padding:9px 16px; border-top:1px solid var(--rule); background:var(--paper); color:var(--soft); font-size:12px;}
 .print {display:none;}
 @media(max-width:900px) {.bar button {position:relative;}.bar span:not(.facts) {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);}}
 @media print {

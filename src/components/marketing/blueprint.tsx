@@ -50,8 +50,8 @@ export function Blueprint(){
  const Icon=exploded?Minimize2:Expand;
  return <figure ref={root} className="relative min-w-0 overflow-hidden rounded-2xl border border-[var(--border)] bg-surface" aria-label="Interactive cabinet study">
   <div className="relative z-10 flex items-start justify-between gap-4 border-b border-[var(--border)] px-5 py-4 sm:px-6">
-   <div><p className="text-[10px] font-semibold uppercase tracking-[.18em] text-muted">Inside the design</p><p className="mt-1.5 text-sm font-medium">A place for every panel.</p></div>
-   <span className="rounded-full border border-[var(--border)] px-2.5 py-1 text-[10px] tabular-nums text-muted">01 / CABINET</span>
+   <div><p className="text-[11px] font-semibold uppercase tracking-[.18em] text-muted">Inside the design</p><p className="mt-1.5 text-sm font-medium">A place for every panel.</p></div>
+   <span className="rounded-full border border-[var(--border)] px-2.5 py-1 text-[11px] tabular-nums text-muted">01 / CABINET</span>
   </div>
   <div className="relative">
    <svg viewBox="0 0 620 515" role="img" aria-label={exploded?'Exploded cabinet panel schematic':'Assembled cabinet panel schematic'} className="h-auto w-full text-accent-ink">

@@ -1,34 +1,30 @@
 import { test, expect } from '@playwright/test';
-import { readFileSync } from 'node:fs';
 
-// Frozen pre-refactor CSS is a test oracle only; it is never imported by the app.
-const legacy = readFileSync(new URL('./fixtures/pre-tailwind.css', import.meta.url), 'utf8')
-  .replace(/@import[^;]+;/g, '').replace(/@theme inline\s*\{[^}]+\}/g, '');
-const properties = ['display', 'position', 'width', 'height', 'minHeight', 'maxWidth', 'padding', 'margin', 'gap', 'gridTemplateColumns', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'color', 'backgroundColor', 'border', 'borderRadius', 'outline', 'outlineOffset', 'stroke', 'strokeWidth', 'fill'];
+// The rules in DESIGN.md under "Shared controls", measured on both sides of every breakpoint.
+// Until T-16 this test compared the pages with fixtures/pre-tailwind.css. That look was replaced on purpose, so the file is history only.
+const selected = { light: 'rgb(79, 70, 229)', dark: 'rgb(165, 160, 255)' };
 
-test('exact breakpoint edges and focused/hovered controls match the previous CSS', async ({ page }) => {
+test('shared controls keep their size, corners and colours at every breakpoint edge', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  for (const theme of ['dark', 'light']) for (const width of [420, 421, 540, 541, 760, 761, 1100, 1101, 1599, 1600]) {
-    await page.setViewportSize({ width, height: 1080 });
-    await page.addInitScript(theme => localStorage.setItem('theme', theme), theme);
-    for (const route of ['/', '/projects/new']) {
-      await page.goto(route); await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
-      await page.evaluate(() => document.fonts.ready);
-      if (route === '/projects/new') {
-        await expect(page.getByLabel('Project name', { exact: true })).toBeEnabled();
-        await page.getByLabel('Project name', { exact: true }).fill(''); await page.getByRole('button', { name: 'Create draft', exact: true }).click();
-        await expect(page.locator('.form-error')).toBeVisible();
-      } else {
-        const action = page.getByRole('link', { name: 'New project', exact: true }); await action.focus(); await action.hover();
-      }
-      const measure = () => page.locator('aside, header, main, main *, footer').evaluateAll((elements, properties) => elements.map(element => {
-        const style = getComputedStyle(element), rect = element.getBoundingClientRect();
-        return { tag: element.tagName, size: [rect.width, rect.height], style: Object.fromEntries(properties.map(property => [property, style[property as keyof CSSStyleDeclaration]])) };
-      }), properties);
-      const current = await measure();
-      await page.addStyleTag({ content: legacy });
-      const previous = await measure();
-      expect(current, `${theme} ${width}px ${route}`).toEqual(previous);
+  await page.goto('/');
+  for (const theme of ['dark', 'light'] as const) for (const route of ['/projects', '/projects/new', '/login']) {
+    await page.evaluate(theme => localStorage.setItem('theme', theme), theme);
+    await page.goto(route);
+    await expect(page.locator('html')).toHaveClass(new RegExp(theme));
+    await expect(page.locator('main h1')).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [420, 421, 540, 541, 760, 761, 1100, 1101, 1599, 1600]) {
+      await page.setViewportSize({ width, height: 1080 });
+      const at = `${theme} ${width}px ${route}`, height = width <= 760 ? 44 : 40;
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${at}: no sideways scroll`).toBe(true);
+      const controls = await page.locator('.btn:visible:not(.btn-small), .field:visible:not(.field-small)').evaluateAll(elements => elements.map(element => ({
+        name: element.getAttribute('aria-label') || element.textContent?.trim() || element.id, height: element.getBoundingClientRect().height, radius: getComputedStyle(element).borderRadius
+      })));
+      expect(controls.length, `${at}: controls found`).toBeGreaterThan(0);
+      expect(controls.filter(control => control.height < height - 0.5 || control.radius !== '7px'), `${at}: controls of another size`).toEqual([]);
+      const main = page.locator('.btn-main:visible:enabled').first();
+      if (await main.count()) await expect(main, at).toHaveCSS('background-color', 'rgb(79, 70, 229)');
+      if (route === '/projects') await expect(page.locator('.nav-link.active'), at).toHaveCSS('color', selected[theme]);
     }
   }
 });

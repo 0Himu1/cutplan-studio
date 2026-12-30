@@ -211,7 +211,7 @@ These rules apply to every screen. Screens move to them one at a time under T-16
 | Selected | Soft indigo fill, indigo text and indigo border, for tabs, tools and choices alike |
 | Field border | `#838A99` light, `#6B6B92` dark: at least 3 to 1 on every background |
 | Corners | 7px controls, 12px cards and windows, round only for filter chips |
-| Text sizes | 11, 12, 13, 14, 17 and 27px in the app. The landing page keeps its large titles. Fields use 16px on touch, so that a phone does not zoom in |
+| Text sizes | 11, 12, 13, 14, 17 and 27px in the app; a page title is 24px on a phone. The landing page keeps its large titles. Fields use 16px on touch, so that a phone does not zoom in |
 | Button text | 12px, weight 550 |
 | States | 150ms colour change, 45% opacity when disabled, 2px focus outline |
 

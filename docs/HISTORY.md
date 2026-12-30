@@ -45,10 +45,10 @@ CutPlan Studio is a web app for flat-pack furniture in Dhaka. A person designs a
 | Item | State on 28 December 2026 |
 | --- | --- |
 | `main` and live site | Pull requests 5 (plan import, 3D home, export) and 6 (one look for the app), both merged on 28 December |
-| Work in progress | T-16, one look for the whole app: five of six phases done. No open branch |
+| Work in progress | T-16, one look for the whole app: all six phases done. Phase 6 is on the local branch `feature/ui-final` |
 | Hosted database | Unreachable. The live material library returns 503 (last checked 26 December) |
-| Unit tests | 419 of 419 pass |
-| Browser tests | Last full run: 148 of 175 passed on `f8994cc`. The 27 failures are the known T-05 list. **No full run since then**, and the cabinet tests were not run after the last look change |
+| Unit tests | 422 of 422 pass (30 December) |
+| Browser tests | 146 of 175 passed in the full run of 30 December 2026, 17 minutes with 2 workers. 27 of the 29 failures are the T-05 list. The other 2 came from the new look and are repaired; their files and `cabinet-studio` then passed, 27 of 27. The full suite was not repeated after that repair |
 | Launch and manufacturing | Not approved |
 
 ## Timeline
@@ -196,7 +196,7 @@ An audit found three main colours, five button heights and three kinds of "selec
 | 3 | Kitchen studio | `8066e26` |
 | 4 | Home and the other furniture editors; menus stay on a low screen | `3fde5ef` |
 | 5 | Cabinet editor, 3D colours, A3 sheet and PDF | pull request 6 |
-| 6 | Final audit and full test run | **not started** |
+| 6 | Final audit, two touch faults of phase 5 repaired, all test suites run (30 December) | `feature/ui-final` |
 
 Pull request 5 also brought the plan import and the 3D home to the live site. The owner asked to merge Phase 5 without running its browser tests.
 
@@ -218,18 +218,13 @@ Pull request 5 also brought the plan import and the 3D home to the live site. Th
 
 The task numbers point to [TASKS.md](TASKS.md), which has the steps.
 
-### First: finish the shared look (T-16 Phase 6)
-
-1. Run the full browser suite and compare it with the T-05 list. The cabinet editor changed last and was not tested in the browser, so check it first.
-2. Repeat the audit of all screens and repair leftover sizes and colours.
-3. Renew the style fixture (T-06).
-
 ### Needs the owner
 
 | Task | What |
 | --- | --- |
 | T-01, urgent | Restore the CutPlan project in Supabase. It holds cloud designs, and a paused project can be restored only for a limited time |
 | T-03 | Approve the Next.js upgrade to 16.5.3, which fixes published security problems |
+| T-16 | Approve the merge of phase 6. It repairs two touch faults that are on the live site |
 | T-07 | Try the click editor on a real phone and tablet |
 | T-11 | Decide whether other furniture gets the click editor |
 | Import heights | Confirm the assumed sizes: ceiling 2800 mm, door 2100, window sill 900, window height 1200, counter 900, basin counter 850, stair step 150, lift 2300 |
@@ -247,7 +242,7 @@ The task numbers point to [TASKS.md](TASKS.md), which has the steps.
 | Task | What |
 | --- | --- |
 | T-05 | 27 known browser test failures. Start with the 5 without a known cause: they could be real faults |
-| T-06 | Run the sign-in, Google and style test suites. Not run since the click editor |
+| T-06 | One old test left: the account cabinet test looks for a control of the old form |
 | T-15 | A part picked in 2D or the cut list is not selected in 3D |
 | T-08, T-14 | `check:docs` fails without the videos; `npm run lint` reads the owner's local folders |
 | T-09, T-10 | Contents on the cabinet floor; handle buttons on small tablets |

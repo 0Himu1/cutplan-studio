@@ -40,6 +40,8 @@
 .studio .bar :is(.size .field,.lead>button,.compact) {min-height:var(--control-height);}
 .bar :global(.cad-mode) {position:static; transform:none; gap:0; padding:0; border:1px solid var(--rule); border-radius:var(--radius-control); background:var(--card); overflow:hidden;}
 .studio .bar :global(.cad-mode) button {min-height:calc(var(--control-height) - 2px); padding:0 12px; border:0; border-radius:0;}
+/* The frame around the views takes 2px; with a finger each button is still 44px. */
+@media (pointer:coarse), (max-width:760px) {.studio .bar :global(.cad-mode) button {min-height:var(--control-height);}}
 .studio .bar :global(.cad-mode) button[aria-pressed=true] {box-shadow:inset 0 0 0 1px var(--selected-border); border-radius:calc(var(--radius-control) - 1px);}
 .more {flex-basis:100%; display:flex; flex-direction:column; align-items:flex-start; gap:6px;}
 .studio .more {pointer-events:none;}.more button,.units {pointer-events:auto;}
@@ -192,7 +194,7 @@ polyline.content {fill:none;}
 @container model (max-height:480px) {
   .size {flex:0 1 auto;}
   .viewing[data-open] {inset:58px 8px auto; max-height:calc(100% - 66px);}
-  .studio .tools {inset:57px 8px 4px auto; flex-direction:column; gap:4px; width:44px;}
+  .studio .tools {inset:56px 8px 2px auto; flex-direction:column; gap:2px; width:44px;}
   .studio .tools button {flex:1 1 0; min-height:0; padding:0;}
   .tools button span {display:none;}
   .strip,.notes p {max-width:min(292px,calc(36cqw - 12px)); right:auto;}

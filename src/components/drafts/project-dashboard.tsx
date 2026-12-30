@@ -45,7 +45,7 @@ export function DraftCard({ draft }: { draft: GuestDraft }) {
 	}).format(new Date(draft.updatedAt));
 	return (
 		<article
-			className="project-card min-w-0 [border:1px_solid_var(--border)] rounded-[12px] overflow-clip [&_.project-actions]:pt-3 [&_.project-actions]:pr-3 [&_.project-actions]:pb-[10px] [&_.project-actions]:pl-3"
+			className="project-card min-w-0 [border:1px_solid_var(--border)] rounded-[var(--radius-surface)] overflow-clip [&_.project-actions]:pt-3 [&_.project-actions]:pr-3 [&_.project-actions]:pb-[10px] [&_.project-actions]:pl-3"
 			aria-labelledby={`draft-${draft.id}`}
 		>
 			<Link
@@ -57,7 +57,7 @@ export function DraftCard({ draft }: { draft: GuestDraft }) {
 					<FurnitureDiagram type={draft.furnitureType} compact />
 					<span>{label} schematic</span>
 				</div>
-				<div className="project-card-copy pt-5 pr-5 pb-0 pl-5 [&_h3]:text-[length:16px] [&_h3]:font-[550] [&_h3]:wrap-anywhere [&_h3]:leading-[1.45] [&_p]:text-[length:12px] [&_p]:text-muted [&_p]:mt-[7px] [&_p]:mr-0 [&_p]:mb-3 [&_p]:ml-0 [&_time]:text-[length:12px] [&_time]:text-muted [&_time]:tabular-nums">
+				<div className="project-card-copy pt-5 pr-5 pb-0 pl-5 [&_h3]:text-[length:14px] [&_h3]:font-[550] [&_h3]:wrap-anywhere [&_h3]:leading-[1.45] [&_p]:text-[length:12px] [&_p]:text-muted [&_p]:mt-[7px] [&_p]:mr-0 [&_p]:mb-3 [&_p]:ml-0 [&_time]:text-[length:12px] [&_time]:text-muted [&_time]:tabular-nums">
 					<h3 id={`draft-${draft.id}`}>{draft.name}</h3>
 					<p>
 						{label}
@@ -78,7 +78,7 @@ export function RecentDrafts() {
 			className="projects-preview mt-[38px]"
 			aria-labelledby="recent-title"
 		>
-			<div className="section-heading flex items-center justify-between gap-4 mb-5 [&_h2]:text-[length:15px] [&_h2]:font-[550] [&_h2]:tracking-[-.02em] [&_>_span]:text-[length:12px] [&_>_span]:text-muted [@media(width<=760px)]:[&_>_span]:hidden">
+			<div className="section-heading flex items-center justify-between gap-4 mb-5 [&_h2]:text-[length:17px] [&_h2]:font-[550] [&_h2]:tracking-[-.02em] [&_>_span]:text-[length:12px] [&_>_span]:text-muted [@media(width<=760px)]:[&_>_span]:hidden">
 				<h2 id="recent-title">Recent projects</h2>
 				{state.projects.length > 0 && (
 					<Link
@@ -112,7 +112,7 @@ export function RecentDrafts() {
 						</p>
 					</>
 				) : (
-					<div className="empty-projects [border:1px_dashed_var(--border)] rounded-[10px] flex gap-[18px] items-center pt-[25px] pr-7 pb-[25px] pl-7 [@media(width<=760px)]:gap-3 [@media(width<=760px)]:pt-[22px] [@media(width<=760px)]:pr-[18px] [@media(width<=760px)]:pb-[22px] [@media(width<=760px)]:pl-[18px] [&_h3]:text-[length:13px] [&_h3]:font-[500] [&_p]:text-[length:12px] [&_p]:mt-1 [&_p]:text-muted">
+					<div className="empty-projects [border:1px_dashed_var(--border)] rounded-[var(--radius-surface)] flex gap-[18px] items-center pt-[25px] pr-7 pb-[25px] pl-7 [@media(width<=760px)]:gap-3 [@media(width<=760px)]:pt-[22px] [@media(width<=760px)]:pr-[18px] [@media(width<=760px)]:pb-[22px] [@media(width<=760px)]:pl-[18px] [&_h3]:text-[length:13px] [&_h3]:font-[500] [&_p]:text-[length:12px] [&_p]:mt-1 [&_p]:text-muted">
 						<span
 							className="empty-project-mark text-diagram flex"
 							aria-hidden="true"
@@ -154,7 +154,7 @@ export function ProjectsWorkspace() {
 			<section aria-labelledby="browser-drafts-title">
 				<h2
 					id="browser-drafts-title"
-					className="mb-5 text-[length:15px] font-[550] tracking-[-.02em]"
+					className="mb-5 text-[length:17px] font-[550] tracking-[-.02em]"
 				>
 					Furniture items
 				</h2>
@@ -183,7 +183,7 @@ export function ProjectsWorkspace() {
 						</>
 					) : (
 						<section
-							className="full-empty flex flex-col items-center text-center pt-[66px] pr-5 pb-[90px] pl-5 [@media(width<=760px)]:pt-[30px] [@media(width<=760px)]:pr-0 [@media(width<=760px)]:pb-15 [@media(width<=760px)]:pl-0 [&_.compact]:max-w-65 [&_.compact]:mb-[26px] [&_h1]:text-[length:25px] [&_h1]:font-[500] [&_h1]:tracking-[-.025em] [&_h2]:text-[length:25px] [&_h2]:font-[500] [&_h2]:tracking-[-.025em] [&_p]:mt-[14px] [&_p]:mr-0 [&_p]:mb-6 [&_p]:ml-0 [&_p]:max-w-[46ch] [&_p]:text-muted [&_p]:text-[length:14px]"
+							className="full-empty flex flex-col items-center text-center pt-[66px] pr-5 pb-[90px] pl-5 [@media(width<=760px)]:pt-[30px] [@media(width<=760px)]:pr-0 [@media(width<=760px)]:pb-15 [@media(width<=760px)]:pl-0 [&_.compact]:max-w-65 [&_.compact]:mb-[26px] [&_h1]:text-[length:27px] [&_h1]:font-[500] [&_h1]:tracking-[-.025em] [&_h2]:text-[length:27px] [&_h2]:font-[500] [&_h2]:tracking-[-.025em] [&_p]:mt-[14px] [&_p]:mr-0 [&_p]:mb-6 [&_p]:ml-0 [&_p]:max-w-[46ch] [&_p]:text-muted [&_p]:text-[length:14px]"
 							aria-labelledby="projects-empty-title"
 						>
 							<FurnitureDiagram compact />
