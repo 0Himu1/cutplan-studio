@@ -7,15 +7,15 @@ import { outlines } from '../kitchen.ts';
 import { buildKitchen } from '../kitchen-parts.ts';
 import { boxCorners } from '../kitchen-review.ts';
 import { childrenOf, isOpening, type HomeElement, type Vec } from '../model.ts';
-import { detectRooms } from '../rooms.ts';
+import { detectRooms, roomAt } from '../rooms.ts';
 import type { BuiltHome, Notes } from './build-home.ts';
-import { boxHeight, boxWidth, type Box, type PlanDraft } from './plan-draft.ts';
+import { boxCenter, boxHeight, boxWidth, type Box, type Note, type PlanDraft } from './plan-draft.ts';
 
 /** 1/8 inch. */
 export const TOLERANCE_MM = 3.2;
 export type Count = { found: number; built: number };
 export type ItemError = { id: string; kind: string; error: number; box: Box };
-export type ImportReport = Notes & { counts: Record<'walls' | 'columns' | 'windows' | 'openings' | 'parapets' | 'beams' | 'rooms' | 'furniture' | 'marks', Count>; errors: ItemError[]; largestError: number };
+export type ImportReport = Notes & { counts: Record<'walls' | 'columns' | 'windows' | 'openings' | 'parapets' | 'beams' | 'rooms' | 'furniture' | 'marks', Count>; errors: ItemError[]; largestError: number; /** Room sizes written in the drawing against the rooms as built. */ written: (Note & { agrees: boolean })[] };
 
 const bounds = (points: Vec[]): Box => ({ x0: Math.min(...points.map(p => p.x)), y0: Math.min(...points.map(p => p.y)), x1: Math.max(...points.map(p => p.x)), y1: Math.max(...points.map(p => p.y)) });
 const difference = (a: Box, b: Box) => Math.max(Math.abs(a.x0 - b.x0), Math.abs(a.y0 - b.y0), Math.abs(a.x1 - b.x1), Math.abs(a.y1 - b.y1));
@@ -69,6 +69,29 @@ function solidErrors(draft: PlanDraft, { home }: BuiltHome): ItemError[] {
   return [...errors.values()];
 }
 
+/** Offices round a written size to the inch and measure to plaster or brick, so up to two inches still agree. */
+const WRITTEN_MM = 51;
+const feet = (mm: number) => { const inches = Math.round(mm / 25.4); return `${Math.floor(inches / 12)}'-${inches % 12}"`; };
+/** The clear width and depth through a point of a room, wall face to wall face. */
+function clear(polygon: Vec[], p: Vec): [number, number] {
+  const span = (u: 'x' | 'y', v: 'x' | 'y') => {
+    let before = -Infinity, after = Infinity;
+    polygon.forEach((a, i) => { const b = polygon[(i + 1) % polygon.length]; if (a[v] > p[v] === b[v] > p[v]) return; const at = a[u] + (p[v] - a[v]) / (b[v] - a[v]) * (b[u] - a[u]); if (at <= p[u]) before = Math.max(before, at); else after = Math.min(after, at); });
+    return after - before;
+  };
+  return [span('x', 'y'), span('y', 'x')];
+}
+function writtenSizes(draft: PlanDraft, { home }: BuiltHome): ImportReport['written'] {
+  const rooms = detectRooms(home);
+  return draft.rooms.flatMap(({ name, boxes, written }) => {
+    if (!written || !boxes.length) return [];
+    const at = boxCenter(boxes[0]), room = roomAt(rooms, at), said = `${name}: written ${feet(written[0])} x ${feet(written[1])}`;
+    if (!room) return [{ box: boxes[0], agrees: false, text: `${said}, but no closed room is built here.` }];
+    const [w, d] = clear(room.inner, at), off = Math.min(Math.max(Math.abs(w - written[0]), Math.abs(d - written[1])), Math.max(Math.abs(d - written[0]), Math.abs(w - written[1])));
+    return [{ box: boxes[0], agrees: off <= WRITTEN_MM, text: `${said}, built ${feet(w)} x ${feet(d)}${off <= WRITTEN_MM ? '.' : `. ${Math.round(off)} mm different.`}` }];
+  });
+}
+
 export function checkHome(draft: PlanDraft, built: BuiltHome): ImportReport {
   const { home, made, notes } = built, errors: ItemError[] = solidErrors(draft, built), guessed = new Set(notes.guessed.map(note => note.id));
   const count = (kind: string, found: number): Count => ({ found, built: errors.filter(e => e.kind === kind && e.error <= TOLERANCE_MM).length });
@@ -103,12 +126,13 @@ export function checkHome(draft: PlanDraft, built: BuiltHome): ImportReport {
     } else if (table || guessed.has(item.id)) errors.push({ id: item.id, kind: 'furniture', box, error: table ? Math.max(Math.abs(table.x - item.x), Math.abs(table.y - item.y)) : Math.max(item.width, item.depth) });
     else compare('furniture', item.id, box, outline);
   }
-  const names = detectRooms(home).map(room => ` / ${room.name} / `);
+  // Two rooms can have one name, so each name is looked for in the room where it stands.
+  const rooms = detectRooms(home), stands = ({ name, boxes }: PlanDraft['rooms'][number]) => { const main = boxes.reduce((a, b) => boxWidth(b) * boxHeight(b) > boxWidth(a) * boxHeight(a) ? b : a), room = roomAt(rooms, boxCenter(main)); return !!room && ` / ${room.name} / `.includes(` / ${name} / `); };
   errors.sort((a, b) => b.error - a.error);
   const counts = {
     walls: count('wall', draft.walls.length), columns: count('column', draft.columns.length), windows: count('window', draft.windows.length), openings: count('opening', draft.openings.length), parapets: count('parapet', draft.parapets.length),
     beams: count('beam', draft.beams.length), furniture: count('furniture', draft.furniture.length), marks: count('mark', draft.stairs.length + draft.voids.length),
-    rooms: { found: draft.rooms.length, built: draft.rooms.filter(room => names.some(name => name.includes(` / ${room.name} / `))).length },
+    rooms: { found: draft.rooms.length, built: draft.rooms.filter(stands).length },
   };
-  return { ...notes, counts, errors, largestError: errors[0]?.error ?? 0 };
+  return { ...notes, counts, errors, largestError: errors[0]?.error ?? 0, written: writtenSizes(draft, built).sort((a, b) => Number(a.agrees) - Number(b.agrees)) };
 }

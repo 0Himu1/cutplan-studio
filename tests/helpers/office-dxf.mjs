@@ -32,3 +32,24 @@ export const twoFloors = () => [
   ...officePlan(0, 0), words('{\\LGROUND FLOOR PLAN}', 200, -40), ...officePlan(700, 0), words('FIRST FLOOR PLAN', 900, -40),
   frame([-100, -100, 1200, 400]), frame([-92, -92, 1192, 392]), ...officePlan(3000, 2000), stroke('A-FURN', [900000, 0], [900040, 0]),
 ];
+/**
+ * A flat of 300 x 200 inches with all its walls as loose faces, 5 inches thick: a living room on the left, a bedroom and a kitchen on the right.
+ * The faces run on behind both doors and behind one window; the kitchen has only a gap. One window is drawn on the wall layer.
+ */
+export function looseFlat() {
+  const out = [], line = (layer, a, b, c, d) => out.push(stroke(layer, [a, b], [c, d]));
+  const flat = (y, ...stops) => { for (let i = 0; i < stops.length; i += 2) { line('wall-line', stops[i], y, stops[i + 1], y); line('wall-line', stops[i], y + 5, stops[i + 1], y + 5); } };
+  const tall = (x, ...stops) => { for (let i = 0; i < stops.length; i += 2) { line('wall-line', x, stops[i], x, stops[i + 1]); line('wall-line', x + 5, stops[i], x + 5, stops[i + 1]); } };
+  flat(0, 0, 300); flat(195, 0, 200, 260, 300); tall(0, 5, 70, 130, 195); tall(295, 5, 195); tall(150, 5, 195); flat(90, 155, 200, 236, 295);
+  // Glass in a gap, glass in a running wall, and two lines of the wall layer across a gap.
+  for (const y of [197, 198]) line('Glass', 200, y, 260, y);
+  for (const x of [297, 298]) line('Glass', x, 20, x, 70);
+  for (const x of [2, 3]) line('wall-line', x, 70, x, 130);
+  for (const [x, y] of [[-5, -5], [290, -5], [-5, 190], [290, 190]]) out.push({ type: 'poly', layer: 'COLUM', points: rect(x, y, x + 15, y + 15) });
+  // A door with its leaf, and the entrance with two leaves that meet.
+  out.push({ type: 'arc', layer: 'Doors', at: [155, 110], r: 36, from: 0, to: 90 }, { type: 'poly', layer: 'Doors', points: rect(155, 108, 191, 110) });
+  out.push({ type: 'arc', layer: 'Doors', at: [50, 5], r: 24, from: 0, to: 90 }, { type: 'arc', layer: 'Doors', at: [98, 5], r: 24, from: 90, to: 180 });
+  const room = (name, size, x, y) => out.push(words(name, x, y, 5, 'T E X T'), words(size, x, y - 9, 5, 'T E X T'));
+  room('LIVING', `12'-1"X15'-10"`, 75, 60); room('GBED', `11'-8"X8'-4"`, 230, 160); room('KITCHEN', `8'-0"X9'-0"`, 230, 50);
+  return out;
+}

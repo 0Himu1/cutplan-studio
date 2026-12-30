@@ -252,7 +252,7 @@ The files are read back by `tests/read-3d-files.ts`, which shares no code with t
 
 ## Phase 9 plan: drawings from other offices (T-18)
 
-Phases 1 and 2 are built (30 December 2026). Phase 3 is not. Measured on 30 December 2026 with three private DWG files, called A, B and C here.
+All three phases are built (30 December 2026). Measured on 30 December 2026 with three private DWG files, called A, B and C here.
 
 ### Causes, confirmed
 
@@ -334,6 +334,41 @@ A was measured with COLUM set to columns and Glass set to windows by hand. "Buil
 - The balcony walls that share a line with a window, and some duct walls, can be wrong or missing.
 - A wall layer with more than 6000 straight lines is not paired.
 
+
+### What was built in Phase 3
+
+- **Layer names:** COLUM, Glass, FUR and misspelled hatch layers are proposed. A layer with an unknown name that holds two or more room names or sizes is proposed for room names. The user can change every one.
+- **Doors** (`read-doors.ts`, only with loose walls): a wall that runs on behind a door is opened there. The drawn leaf decides between two possible walls. Stretched door blocks and frame posts are understood.
+- **Windows and doorways** (`wall-gaps.ts`, only with loose walls): glass lines in a gap or in a running wall are windows. Two lines across a whole gap are a window, and the report says so. A gap of 600 to 1300 mm without a door is an opening without a door, listed under Guessed. Corridors, and gaps with a wall close beside them, are not doorways.
+- **Room names** (`room-names.ts`): the size is separated from the name, VER becomes Verandah, and notes such as TV or UP are not rooms.
+- **Written room sizes** are compared with the built rooms, wall face to wall face. Up to 2 inches still agree. This check does not depend on our reader. It is a section of its own in the report.
+- Named spaces are now counted in the room where the name stands. Before, two rooms with one name were both counted when one was closed.
+- Single lines on furniture layers are no longer furniture of zero depth.
+
+| Plan | Walls | Windows | Doors and openings | Closed rooms | Named spaces | Written sizes that agree |
+| --- | --- | --- | --- | --- | --- | --- |
+| A ground | 47 / 47 | 11 / 11 | 4 / 4 | 6 | 6 / 10 | 5 / 10 |
+| A first floor | 33 / 33 | 1 / 1 | 3 / 3 | 2 | 1 / 7 | 0 / 7 |
+| B flat (card 14) | 43 / 43 | 12 / 12 | 10 / 10 | 8 | 3 / 5 | 2 / 5 |
+| B duplex ground (card 11) | 33 / 33 | 10 / 10 | 7 / 7 | 3 | no names | none written |
+| B, card 5 | 56 / 56 | 10 / 10 | 9 / 9 | 11 | 1 / 1 | 0 / 1 |
+| C sanitation | 164 / 164 | 76 / 76 | 46 / 46 | 17 | no names | none written |
+| C flat | 28 / 28 | 0 | 6 / 6 | 1 | no names | none written |
+
+The numbers are built / found, with the layers as the app proposes them. Every size that agrees is the same to the inch.
+
+### The gate, and what is left
+
+The gate is met in part: walls, doors, windows and some closed rooms come from each file, but **not every room closes**.
+
+- A first floor: most windows are drawn with lines that do not agree with the walls, on the text layer. They are not read, so 6 of its 7 named spaces stay open.
+- A ground: the living room, the dining room and two verandahs stay open, at a bay, at a corner with a 45 mm step, and beside a parapet that does not reach the wall.
+- B: the kitchen and dining room have no wall between them and the outside line in the drawing.
+- C flat: its windows are wide gaps without any line, so nothing says that they are windows.
+- A sliding door drawn as closed thin boxes on the wall layer is read as wall.
+- A doorway between two crossing walls, with no wall end beside it, is not found.
+
+These places are finished in the app by drawing a wall or window, or with **Trace it instead**.
 
 **Not promised:** slanted and curved walls, and lines that are wrong in the drawing. They stay listed under Left out.
 

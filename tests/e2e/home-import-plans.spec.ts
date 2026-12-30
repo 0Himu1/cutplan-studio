@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { officeDxf, twoFloors } from '../helpers/office-dxf.mjs';
+import { looseFlat, officeDxf, twoFloors } from '../helpers/office-dxf.mjs';
 
 const start = async (page: Page, options?: object) => {
   await page.goto('/projects');
@@ -78,4 +78,15 @@ for (const [name, width, height] of [['phone', 390, 844], ['low window', 1280, 6
   await page.screenshot({ path: `artifacts/phase9/${name.replace(' ', '-')}.png` });
   await dialog.getByRole('button', { name: /GROUND FLOOR PLAN/ }).click();
   await expect(report.getByRole('row', { name: 'Walls 10 10' })).toBeVisible();
+});
+
+test('a flat drawn with loose lines becomes rooms, and written sizes are compared', async ({ page }) => {
+  await page.goto('/projects');
+  await page.getByLabel('Floor plan file').setInputFiles({ name: 'Loose.dxf', mimeType: 'application/dxf', buffer: Buffer.from(officeDxf(looseFlat())) });
+  const dialog = page.getByRole('dialog', { name: 'Import floor plan' }), report = dialog.getByRole('region', { name: 'Import report' });
+  for (const row of ['Windows 3 3', 'Doors and openings 3 3', 'Named spaces 3 3']) await expect(report.getByRole('row', { name: row })).toBeVisible({ timeout: 20_000 });
+  await expect(report).toContainText('Written room sizes, 2 agree (3)'); await expect(report).toContainText('KITCHEN: written');
+  await page.screenshot({ path: 'artifacts/phase9/loose.png' });
+  await dialog.getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(page.locator('.cad-status')).toContainText('3 rooms', { timeout: 20_000 });
 });
