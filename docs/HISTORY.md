@@ -44,10 +44,10 @@ CutPlan Studio is a web app for flat-pack furniture in Dhaka. A person designs a
 
 | Item | State on 28 December 2026 |
 | --- | --- |
-| `main` and live site | Pull requests 5 (plan import, 3D home, export) and 6 (one look for the app), merged on 28 December, and 7 (its last phase), merged on 30 December |
-| Work in progress | T-17 and T-18 (30 December), joined on `feature/sketchup-base`, not pushed: SketchUp export for a designer, and import of DWG files from other offices. Both are built; the checks by the designer and the owner are open. T-19, a custom cabinet of any size on a wall of a home, is built on `feature/custom-cabinet`, not pushed |
+| `main` and live site | Pull requests 5 (plan import, 3D home, export) and 6 (one look for the app), merged on 28 December, 7 (its last phase), 8 (Next.js 16.5.3) and 9 (SketchUp export, office drawings, custom cabinets), merged on 30 December |
+| Work in progress | The checks by the designer (T-17) and the owner (T-18, T-19). All three are on `main` |
 | Hosted database | Unreachable. The live material library returns 503 (last checked 26 December) |
-| Unit tests | 422 of 422 pass (30 December) |
+| Unit tests | 485 of 485 pass (30 December) |
 | Browser tests | 148 of 175 pass in the full run of 30 December 2026 with Next.js 16.5.3. The 27 failures are the known T-05 list |
 | Launch and manufacturing | Not approved |
 
