@@ -44,11 +44,11 @@ CutPlan Studio is a web app for flat-pack furniture in Dhaka. A person designs a
 
 | Item | State on 28 December 2026 |
 | --- | --- |
-| `main` and live site | Pull requests 5 (plan import, 3D home, export) and 6 (one look for the app), both merged on 28 December |
-| Work in progress | T-16, one look for the whole app: five of six phases done. No open branch |
+| `main` and live site | Pull requests 5 (plan import, 3D home, export) and 6 (one look for the app), merged on 28 December, and 7 (its last phase), merged on 30 December |
+| Work in progress | None. T-16, one look for the whole app, is finished. No open branch |
 | Hosted database | Unreachable. The live material library returns 503 (last checked 26 December) |
-| Unit tests | 419 of 419 pass |
-| Browser tests | Last full run: 148 of 175 passed on `f8994cc`. The 27 failures are the known T-05 list. **No full run since then**, and the cabinet tests were not run after the last look change |
+| Unit tests | 422 of 422 pass (30 December) |
+| Browser tests | 146 of 175 passed in the full run of 30 December 2026, 17 minutes with 2 workers. 27 of the 29 failures are the T-05 list. The other 2 came from the new look and are repaired; their files and `cabinet-studio` then passed, 27 of 27. The full suite was not repeated after that repair |
 | Launch and manufacturing | Not approved |
 
 ## Timeline
@@ -196,7 +196,7 @@ An audit found three main colours, five button heights and three kinds of "selec
 | 3 | Kitchen studio | `8066e26` |
 | 4 | Home and the other furniture editors; menus stay on a low screen | `3fde5ef` |
 | 5 | Cabinet editor, 3D colours, A3 sheet and PDF | pull request 6 |
-| 6 | Final audit and full test run | **not started** |
+| 6 | Final audit, two touch faults of phase 5 repaired, all test suites run (30 December) | pull request 7 |
 
 Pull request 5 also brought the plan import and the 3D home to the live site. The owner asked to merge Phase 5 without running its browser tests.
 
@@ -217,12 +217,6 @@ Pull request 5 also brought the plan import and the 3D home to the live site. Th
 ## What is left to do
 
 The task numbers point to [TASKS.md](TASKS.md), which has the steps.
-
-### First: finish the shared look (T-16 Phase 6)
-
-1. Run the full browser suite and compare it with the T-05 list. The cabinet editor changed last and was not tested in the browser, so check it first.
-2. Repeat the audit of all screens and repair leftover sizes and colours.
-3. Renew the style fixture (T-06).
 
 ### Needs the owner
 
@@ -247,7 +241,7 @@ The task numbers point to [TASKS.md](TASKS.md), which has the steps.
 | Task | What |
 | --- | --- |
 | T-05 | 27 known browser test failures. Start with the 5 without a known cause: they could be real faults |
-| T-06 | Run the sign-in, Google and style test suites. Not run since the click editor |
+| T-06 | One old test left: the account cabinet test looks for a control of the old form |
 | T-15 | A part picked in 2D or the cut list is not selected in 3D |
 | T-08, T-14 | `check:docs` fails without the videos; `npm run lint` reads the owner's local folders |
 | T-09, T-10 | Contents on the cabinet floor; handle buttons on small tablets |
@@ -349,3 +343,4 @@ Browser drafts and homes stay in the browser where they were made. They do not m
 | [4](https://github.com/0Himu1/cutplan-studio/pull/4) | `docs/agent-task-record` | 26 December, `45ba742` | 5 files |
 | [5](https://github.com/0Himu1/cutplan-studio/pull/5) | `feature/ui-consistency` | 28 December, `a7de568` | Plan import, 3D home, export, T-16 Phase 1 |
 | [6](https://github.com/0Himu1/cutplan-studio/pull/6) | `feature/ui-pages` | 28 December | T-16 Phases 2 to 5 |
+| [7](https://github.com/0Himu1/cutplan-studio/pull/7) | `feature/ui-final` | 30 December | T-16 Phase 6 |

@@ -26,7 +26,7 @@ export function TraceSetup({ file, name, children }: { file: TraceFile; name: st
     {now?.error && <p role="alert" className="mt-4 text-danger-ink">{now.error}</p>}
     {/* A picture made in this browser; next/image cannot help with it. */}
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    {now?.url && <img src={now.url} alt="The drawing to trace" className="mt-3 block mx-auto max-w-full max-h-[52dvh] bg-white rounded-[8px] [border:1px_solid_var(--border)]" />}
+    {now?.url && <img src={now.url} alt="The drawing to trace" className="mt-3 block mx-auto max-w-full max-h-[52dvh] bg-white rounded-[var(--radius-surface)] [border:1px_solid_var(--border)]" />}
     {now?.page && <p className="mt-2 text-[length:12px] text-muted">{now.page.known ? `Size known: ${now.page.known.text}` : 'The size is not known yet. You will set it with two points.'} {lines > 0 ? `Drawing snaps to its ${lines.toLocaleString('en-US')} lines.${now.page.dropped > 0 ? ` ${now.page.dropped.toLocaleString('en-US')} short lines are too many to snap to.` : ''}` : now.page.dropped < 0 ? 'It has too many lines to snap to, so place points by eye.' : 'It has no lines to snap to, so place points by eye.'}{now.page.apart ? ` ${now.page.apart.toLocaleString('en-US')} objects stand far away from this part and are not shown.` : ''}</p>}
     {children(now?.page ?? null)}
   </div>;
@@ -47,8 +47,8 @@ export function TraceDialog({ onAdd, onClose }: { onAdd: (page: TracePage) => Pr
     } catch (problem) { setError(problem instanceof ImportError ? problem.message : 'This file could not be opened.'); }
     setBusy(false);
   };
-  return <dialog ref={dialog} aria-labelledby="trace-title" onCancel={event => { event.preventDefault(); onClose(); }} className="m-auto p-6 bg-surface text-ink [border:1px_solid_var(--border)] rounded-[12px] w-[min(900px,calc(100vw_-_24px))] max-w-none max-h-[calc(100dvh_-_24px)] overflow-auto [&::backdrop]:bg-black/50">
-    <h2 id="trace-title" className="text-[length:18px] font-[550]">Trace a picture</h2>
+  return <dialog ref={dialog} aria-labelledby="trace-title" onCancel={event => { event.preventDefault(); onClose(); }} className="m-auto p-6 bg-surface text-ink [border:1px_solid_var(--border)] rounded-[var(--radius-surface)] w-[min(900px,calc(100vw_-_24px))] max-w-none max-h-[calc(100dvh_-_24px)] overflow-auto [&::backdrop]:bg-black/50">
+    <h2 id="trace-title" className="text-[length:17px] font-[550]">Trace a picture</h2>
     <label className="block mt-4 text-[length:12px] text-muted">Scan, photo or PDF<input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" className="block mt-2 text-[length:13px] text-ink" onChange={event => { const chosen = event.target.files?.[0]; if (chosen) void read(chosen); }} /></label>
     {busy && <p role="status" className="mt-4 text-[length:13px]">Opening the file…</p>}
     {error && <p role="alert" className="mt-4 text-[length:13px] text-danger-ink">{error}</p>}

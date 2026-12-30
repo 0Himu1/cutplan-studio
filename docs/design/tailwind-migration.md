@@ -14,7 +14,7 @@ The migration moves 176 component selectors across 96 semantic class hooks into 
 
 Global CSS retains tokens, browser defaults, selection, shared focus treatment and the universal reduced-motion safeguard. These are appropriate global responsibilities. Component appearance and responsive/state variants belong beside the component in Tailwind class lists. Future work should reuse the existing aliases, keep utilities statically discoverable, and preserve exact custom breakpoint conditions rather than substituting nearby framework defaults. Do not reintroduce component rules into the global stylesheet to shorten a class list.
 
-`tests/style-regression/fixtures/pre-tailwind.css` is a frozen, test-only oracle of the previous stylesheet. The application never imports it. Preserve it as historical comparison evidence; do not maintain it alongside new styling.
+`tests/style-regression/fixtures/pre-tailwind.css` is a frozen, test-only oracle of the previous stylesheet. The application never imports it. Preserve it as historical comparison evidence; do not maintain it alongside new styling. Since 30 December 2026 no test reads it: `breakpoints.spec.ts` measures the "Shared controls" rules in `DESIGN.md` instead.
 
 ## Verification and limits
 

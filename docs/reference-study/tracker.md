@@ -83,7 +83,7 @@ Each decision has an ID used across this file. Columns: what was decided, who de
 | D29 | Cabinets and templates first. Other furniture, Home and Kitchen keep their screens. | Owner | Active |
 | D30 | Keep the existing form as a closed Advanced panel. | Owner | Active |
 | D31 | Commit each phase locally. Ask before a hosted migration, push, pull request or merge. | Owner approval of the plan | Active |
-| D32 | One look for the whole app: indigo for main buttons and everything selected, red only for errors and deletion, dark grey size lines. The cabinet drawing area stays cream. | Owner, 28 December 2026 | Active, in phases under T-16 |
+| D32 | One look for the whole app: indigo for main buttons and everything selected, red only for errors and deletion, dark grey size lines. The cabinet drawing area stays cream. | Owner, 28 December 2026 | Active, all phases done under T-16 |
 
 ### Decision log
 

@@ -20,16 +20,16 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 
 | Item | State |
 | --- | --- |
-| Production branch | `main`, last changed by [pull request 6](https://github.com/0Himu1/cutplan-studio/pull/6) on 28 December 2026 (T-16 Phases 2 to 5) |
-| Work not on `main` | None. The plan import (T-13) and T-16 Phase 1 came in with [pull request 5](https://github.com/0Himu1/cutplan-studio/pull/5) |
+| Production branch | `main`, last changed by [pull request 7](https://github.com/0Himu1/cutplan-studio/pull/7) on 30 December 2026 (T-16 Phase 6) |
+| Work not on `main` | None |
 | Live site | [cutplan-studio.vercel.app](https://cutplan-studio.vercel.app). Merging into `main` deploys it. A new cabinet opened there without page errors on 23 December. |
 | Live material library | **Broken.** `/api/catalog` returned 503 on 23 and 25 December. See T-01. |
 | Hosted database | **Unreachable.** The address of the CutPlan Studio Supabase project does not exist in public DNS (checked 25 December). See T-01. |
 | Pending migration | `202612230001_cabinet_design_options.sql` is written and tested locally, **not applied**. See T-02. |
 | Local environment | `.env.local` on the main development machine holds placeholder Supabase values, so sign-in, cloud projects and the catalog cannot work there. Guest drafts do. |
 | Next.js | 16.4.2, which has published security advisories. See T-03. |
-| Unit tests | 419 of 419 pass (28 December 2026) |
-| Browser tests | 148 of 175 pass in the full run of 28 December 2026 on `feature/ui-consistency` (`f8994cc`), 15 minutes with 2 workers. The 27 failures are exactly the T-05 list. **No full run since T-16 Phases 2 to 5**, and the cabinet tests were not run after Phase 5 at all. |
+| Unit tests | 422 of 422 pass (30 December 2026) |
+| Browser tests | 146 of 175 passed in the full run of 30 December 2026, 17 minutes with 2 workers. 27 of the 29 failures are the T-05 list. The other 2 came from the new look and are repaired; their files and `cabinet-studio` then passed, 27 of 27. The full suite was not repeated after that repair. |
 | Launch and manufacturing | Not approved. See the [current handoff](delivery/HANDOFF.md). |
 
 ## Pending tasks
@@ -43,7 +43,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | T-03 | Upgrade Next.js to fix security advisories | High | needs owner | Owner's approval |
 | T-04 | Check sign-in and cloud saving on the live site | High | blocked | T-01, T-02 |
 | T-05 | Repair or retire the 27 failing browser tests | Medium | open | – |
-| T-06 | Run the auth, Google and style contract suites | Medium | open | – |
+| T-06 | Run the auth, Google and style contract suites | Medium | run; one old test left | – |
 | T-07 | Try the click editor on a real phone and tablet | Medium | needs owner | – |
 | T-08 | Make `check:docs` work without the reference videos | Low | open | – |
 | T-09 | Let contents be placed on the cabinet floor | Low | open | – |
@@ -53,7 +53,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | T-13 | Import floor plans from PDF, DXF and DWG | High | needs owner | In `main`. Only the owner's check of assumed heights and the sample flat is left |
 | T-14 | Keep the owner's local folders out of `npm run lint` | Low | open | – |
 | T-15 | Select a part in 3D when it was picked in 2D or the cut list | Medium | open | – |
-| T-16 | Make buttons, fields and colours consistent | Medium | in progress | Phases 1 to 5 of 6 done. Owner's OK after each phase |
+| T-16 | Make buttons, fields and colours consistent | Medium | done | – |
 
 ### T-01 Restore the hosted Supabase project
 
@@ -108,7 +108,8 @@ The first 26 failed before the click editor. The last one was found on 27 Decemb
 
 ### T-06 Run the contract suites
 
-- `npm run test:auth-contract`, `npm run test:google-contract` and `npm run test:styles` were **not run** for the click editor. Expect failures where they use the old cabinet form.
+- Run on 30 December 2026: sign-in 7 of 7, style 7 of 7, Google and account 19 of 20. **Left:** `tests/google-contract/cabinet-editor.spec.ts` looks for `Outside carcass` in the old cabinet form. Repair it with T-05.
+- These suites build the app first. If that build stops with `SecurityFatalError` (T-03), start the suite again.
 - Run them one at a time. They share ports and output.
 
 ### T-07 Try it on a real phone and tablet
@@ -181,7 +182,7 @@ Audit of 28 December 2026: 21 screens in light and dark at 1440 px, 16 at phone 
 
 **Owner's decisions (28 December 2026):** indigo is the main colour everywhere. The cabinet drawing area stays cream. Size lines become dark grey, also on the A3 sheet and PDF. The selected part and the space for a new part become indigo. Red means only errors and deletion. The rules are in `DESIGN.md`, "Shared controls".
 
-Phase 1 is in `main` (pull request 5), and so are Phases 2 to 5 (pull request 6). The work stops after each phase for the owner's OK.
+Phase 1 is in `main` (pull request 5), and so are Phases 2 to 5 (pull request 6) and Phase 6 (pull request 7). The work stops after each phase for the owner's OK.
 
 | Phase | Work | Status |
 | --- | --- | --- |
@@ -189,8 +190,8 @@ Phase 1 is in `main` (pull request 5), and so are Phases 2 to 5 (pull request 6)
 | 2 | Normal pages and windows: projects, sign-in, account, import, catalog, orders, staff | done |
 | 3 | Kitchen studio | done |
 | 4 | Home and other furniture | done |
-| 5 | Cabinet editor and drawing sheet, 3D and PDF colours | done, browser tests not run |
-| 6 | Leftover sizes, full audit, full browser run and build, records | open |
+| 5 | Cabinet editor and drawing sheet, 3D and PDF colours | done |
+| 6 | Leftover sizes, full audit, full browser run and build, records | done |
 
 **Phase 1 result:** Save PDF is the shared indigo button and keeps its text on hover. The three missing colour names are repaired, and also `bg-canvas`, a missing class that left the import windows' fields without a fill. The Kitchen studio tabs are whole on a phone. Of 42 pictures at 1440 px, only the drawing sheet and the import preview changed. The browser tests of the changed screens pass. The catalog hover was checked in code only.
 
@@ -202,12 +203,14 @@ Phase 1 is in `main` (pull request 5), and so are Phases 2 to 5 (pull request 6)
 
 **Phase 5 result:** the cabinet editor's one red is now three meanings. Size lines and numbers are dark grey in 3D, in the drawings, on the A3 sheet and in the PDF. The selected part, the active tool, the space for a new part and the active section mark are indigo. Red is left for refused numbers, deletion and overlapping panels, and warnings are amber. Controls are 40 px in the top row and 32 px elsewhere, 44 px on touch; part tools with a label keep their larger size. The help text says "size number" instead of "red number", and two tests changed with it. Checked with pictures at six screen sizes, a saved PDF, 419 unit tests, types and lint. **At the owner's request the browser tests were not run.**
 
-**Left for Phase 6:**
+**Phase 6 result (30 December 2026):**
 
-1. Run the full browser suite and compare it with the T-05 list. A new failure most likely comes from Phase 5: start with `cabinet-studio`, `cabinet-everywhere`, `canvas-workspace` and `drawing-dimensions`.
-2. Look for leftover odd text sizes, corners and colours, then repeat the measured audit of all screens.
-3. Renew the `npm run test:styles` fixture (T-06).
-4. Check screens behind a sign-in, such as cloud projects, once T-01 is done.
+- **Audit:** 64 pictures of all main screens in light, dark and on a phone. Buttons and fields are 40 or 32 px, and 44 px on touch. Odd text sizes (10, 15, 16, 18, 20, 21, 25 px) and fixed corner sizes are gone. No measured text is under the contrast limit; the amber notice on the CNC review page and two small texts were too pale. The axis tool of the furniture editors has a larger touch area.
+- **Kept on purpose:** numbers and labels on drawings, picture cards, part tools with a label, and the landing page titles.
+- **Browser suite:** it found two faults from Phase 5 that were on the live site. On touch, the 3D, 2D and Sheets buttons were 42 px high; on a phone on its side, so were the part tools. Both are 44 px now. One test expected the old tab colour and was updated.
+- **Style suite (T-06):** it demanded the look of October 2026. It now measures the "Shared controls" rules on both sides of every breakpoint, and its page test follows the present screens. 7 of 7 pass. `fixtures/pre-tailwind.css` stays as history and is no longer used.
+- **New unit test:** `ui-scale.test.mjs` fails when a component brings its own text or corner size.
+- **Not checked:** cloud project screens against the real database (T-01), and a real phone (T-07).
 
 ## Completed work
 
@@ -312,3 +315,4 @@ Nine tests in six files passed on most runs but not all. Only test code changed.
 | 28 December 2026 | T-16 Phase 3: Kitchen studio moved to the shared look, on `feature/ui-pages`. |
 | 28 December 2026 | T-16 Phase 4: Home and the other furniture editors moved to the shared look, on `feature/ui-pages`. |
 | 28 December 2026 | T-16 Phase 5: cabinet editor, 3D and drawing sheet moved to the shared look. Browser tests skipped at the owner's request. `AGENTS.md` now holds the working instructions for any agent. With the owner's approval, [pull request 6](https://github.com/0Himu1/cutplan-studio/pull/6) brings Phases 2 to 5 into `main`. |
+| 30 December 2026 | T-16 Phase 6: last odd sizes and pale texts repaired, two touch faults from Phase 5 repaired, style suite renewed, all suites run. With the owner's approval, [pull request 7](https://github.com/0Himu1/cutplan-studio/pull/7) brings it into `main`. |

@@ -33,7 +33,7 @@ export function HomeImport() {
   return <>
     <button type="button" className="btn" onClick={() => input.current?.click()}><FileUp size={17} aria-hidden="true" />Import floor plan</button>
     <input ref={input} type="file" accept=".pdf,.json,.dxf,.dwg,.jpg,.jpeg,.png,.webp" className="sr-only" tabIndex={-1} aria-label="Floor plan file" onChange={event => { const chosen = event.target.files?.[0]; event.target.value = ''; if (chosen) setFile(chosen); }} />
-    {dragging && <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none [border:3px_dashed_var(--accent)] bg-accent-soft text-ink text-[length:18px] font-[550]">Drop the floor plan to import it</div>}
+    {dragging && <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none [border:3px_dashed_var(--accent)] bg-accent-soft text-ink text-[length:17px] font-[550]">Drop the floor plan to import it</div>}
     {file && <ImportPreview file={file} onClose={() => setFile(null)} />}
   </>;
 }

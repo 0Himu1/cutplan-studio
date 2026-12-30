@@ -22,19 +22,18 @@ for (const width of [390, 900, 1440]) for (const theme of ['dark', 'light']) {
       await writeFile(`${output}/${prefix}-${name}.json`, JSON.stringify(metrics, null, 2));
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     }
-    await page.goto('/'); await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
-    await expect(page.getByText('Create your first project to start a browser draft.')).toBeVisible(); await capture('home');
+    await page.goto('/'); await expect(page.getByRole('link', { name: 'Try it out' }).first()).toBeVisible(); await capture('home');
+    await page.goto('/projects'); await expect(page.getByText('A fresh start.')).toBeVisible(); await capture('empty-projects');
     await page.getByRole('button', { name: 'Sign in', exact: true }).click(); await expect(page.getByRole('button', { name: 'Sign in with Google', exact: true })).toBeEnabled(); await capture('auth-dialog');
     await page.keyboard.press('Escape');
-    await page.goto('/projects'); await expect(page.getByText('A fresh start.')).toBeVisible(); await capture('empty-projects');
     await page.goto('/orders'); await capture('orders');
-    await page.goto('/projects/new'); await expect(page.getByLabel('Project name', { exact: true })).toBeEnabled(); await capture('new');
+    await page.goto('/projects/new?type=cabinet'); await expect(page.getByLabel('Project name', { exact: true })).toBeEnabled(); await capture('new');
     await page.getByLabel('Project name', { exact: true }).fill(''); await page.getByRole('button', { name: 'Create draft', exact: true }).click(); await expect(page.locator('.form-error[role=alert]')).toBeVisible(); await capture('validation');
     await page.evaluate(draft => localStorage.setItem('cutplan.guest-drafts.v1', JSON.stringify({ schemaVersion: 1, projects: [draft] })), draft);
     await page.goto('/projects'); await expect(page.getByRole('heading', { name: draft.name, exact: true })).toBeVisible(); await capture('projects');
     await page.getByRole('button', { name: `Rename ${draft.name}`, exact: true }).click(); await capture('rename');
     await page.getByRole('button', { name: 'Cancel', exact: true }).click(); await page.getByRole('button', { name: `Delete ${draft.name}`, exact: true }).click(); await expect(page.getByRole('dialog')).toBeVisible(); await capture('delete'); await page.keyboard.press('Escape');
-    await page.goto(`/projects/${draft.id}`); await expect(page.getByRole('heading', { name: draft.name, exact: true })).toBeVisible(); await capture('detail');
+    await page.goto(`/projects/${draft.id}`); await expect(page.locator('.cad-commandbar')).toBeVisible(); await capture('detail');
     await page.goto('/login?authError=canceled&returnTo=%2Fprojects'); await expect(page.locator('.form-error[role=alert]')).toBeVisible(); await expect(page.getByRole('button', { name: 'Sign in with Google', exact: true })).toBeEnabled(); await capture('login-error');
     await page.getByRole('button', { name: 'Sign in with Google', exact: true }).click(); await page.getByRole('link', { name: 'Allow contract sign-in' }).click();
     await page.getByRole('link', { name: 'My account', exact: true }).click(); await expect(page.getByLabel('Display name', { exact: true })).toBeVisible(); await capture('account');

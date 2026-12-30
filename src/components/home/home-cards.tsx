@@ -11,7 +11,7 @@ import { formatArea } from '@/lib/measurement';
 import { useMeasurementUnit } from '@/components/measurement/unit-provider';
 import { ConfirmAction } from '@/components/drafts/confirm-action';
 
-const card = 'project-card min-w-0 [border:1px_solid_var(--border)] rounded-[12px] overflow-clip';
+const card = 'project-card min-w-0 [border:1px_solid_var(--border)] rounded-[var(--radius-surface)] overflow-clip';
 const grid = 'project-grid grid grid-cols-[repeat(3,minmax(0,1fr))] gap-[22px] items-start [@media(width<=540px)]:grid-cols-[1fr] [@media(540px<width<=1100px)]:grid-cols-[repeat(2,minmax(0,1fr))]';
 const note = 'local-note text-muted text-[length:12px] leading-[1.7]';
 
@@ -35,7 +35,7 @@ export function HomeCard({ home }: { home: HomeProject }) {
     <Link href={`/projects/home/${home.id}`} className="project-card-link block [&:focus-visible]:[outline-offset:-4px]" aria-label={`Open ${home.name}`}>
       <div className="bg-surface pt-3 pr-6 pb-[18px] pl-6 text-center"><HomeThumbnail home={home} /><span className="block text-muted text-[length:12px]">Floor plan</span></div>
       <div className="pt-5 pr-5 pb-0 pl-5">
-        <h3 id={`home-${home.id}`} className="text-[length:16px] font-[550] wrap-anywhere leading-[1.45]">{home.name}</h3>
+        <h3 id={`home-${home.id}`} className="text-[length:14px] font-[550] wrap-anywhere leading-[1.45]">{home.name}</h3>
         <p className="text-[length:12px] text-muted mt-[7px] mb-3">Home<span aria-hidden="true"> / </span>{rooms.length} {rooms.length === 1 ? 'room' : 'rooms'}{rooms.length > 0 && ` · ${formatArea(totalArea(rooms), unit)}`}</p>
         <time className="text-[length:12px] text-muted tabular-nums" dateTime={home.updatedAt}>Edited {date}</time>
       </div>
@@ -54,8 +54,8 @@ export function HomeProjects({ limit, heading = 'Homes' }: { limit?: number; hea
   if (state.status !== 'ready') return <p role="alert" className={note}>{state.status === 'newer-version' ? 'Saved homes need a newer version of the app.' : state.status === 'unavailable' ? 'Browser storage is unavailable, so homes cannot be shown.' : 'Saved homes could not be read. The data has been left untouched.'}</p>;
   const homes = limit ? state.homes.slice(0, limit) : state.homes;
   return <section aria-labelledby="homes-title" className="mb-12">
-    <h2 id="homes-title" className="mb-5 text-[length:15px] font-[550] tracking-[-.02em]">{heading}</h2>
+    <h2 id="homes-title" className="mb-5 text-[length:17px] font-[550] tracking-[-.02em]">{heading}</h2>
     {homes.length ? <><div className={grid}>{homes.map(home => <HomeCard key={home.id} home={home} />)}</div><p className={`${note} mt-4`}>Saved on this browser only. Home layouts are not backed up to an account yet.</p></>
-      : <div className="[border:1px_dashed_var(--border)] rounded-[10px] pt-[25px] pr-7 pb-[25px] pl-7"><h3 className="text-[length:13px] font-[500]">Start with the floor plan.</h3><p className="text-[length:12px] mt-1 text-muted">Draw walls, doors and windows, then furnish each room.</p><Link className="inline-flex mt-4 min-h-[30px] items-center text-[length:12px] font-[550] text-accent-ink [&:hover]:underline" href="/projects/new">Create a home</Link></div>}
+      : <div className="[border:1px_dashed_var(--border)] rounded-[var(--radius-surface)] pt-[25px] pr-7 pb-[25px] pl-7"><h3 className="text-[length:13px] font-[500]">Start with the floor plan.</h3><p className="text-[length:12px] mt-1 text-muted">Draw walls, doors and windows, then furnish each room.</p><Link className="inline-flex mt-4 min-h-[30px] items-center text-[length:12px] font-[550] text-accent-ink [&:hover]:underline" href="/projects/new">Create a home</Link></div>}
   </section>;
 }

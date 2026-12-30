@@ -10,7 +10,7 @@ test('workspace theme changes preserve the live model and cover inspectors, cont
  await expect(canvas).toBeVisible();await canvas.evaluate(e=>e.setAttribute('data-preserved','yes'));
  const paper=page.getByRole('group',{name:'Click editor'});await expect(paper).toHaveCSS('background-color','rgb(245, 240, 236)');
  await expect(model(page)).toHaveAttribute('data-theme','light');
- await expect(page.locator('.cad-mode button[aria-pressed=true]')).toHaveCSS('color','rgb(245, 240, 236)');
+ await expect(page.locator('.cad-mode button[aria-pressed=true]')).toHaveCSS('color','rgb(79, 70, 229)');
  await inspect(page,'X-ray');
  await toggle.click();await expect(model(page)).toHaveAttribute('data-theme','dark');
  await expect(paper).toHaveCSS('background-color','rgb(20, 20, 31)');
