@@ -20,8 +20,8 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 
 | Item | State |
 | --- | --- |
-| Production branch | `main`, last changed by [pull request 6](https://github.com/0Himu1/cutplan-studio/pull/6) on 28 December 2026 (T-16 Phases 2 to 5) |
-| Work not on `main` | T-16 Phase 6 on the local branch `feature/ui-final`, not pushed |
+| Production branch | `main`, last changed by [pull request 7](https://github.com/0Himu1/cutplan-studio/pull/7) on 30 December 2026 (T-16 Phase 6) |
+| Work not on `main` | None |
 | Live site | [cutplan-studio.vercel.app](https://cutplan-studio.vercel.app). Merging into `main` deploys it. A new cabinet opened there without page errors on 23 December. |
 | Live material library | **Broken.** `/api/catalog` returned 503 on 23 and 25 December. See T-01. |
 | Hosted database | **Unreachable.** The address of the CutPlan Studio Supabase project does not exist in public DNS (checked 25 December). See T-01. |
@@ -53,7 +53,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | T-13 | Import floor plans from PDF, DXF and DWG | High | needs owner | In `main`. Only the owner's check of assumed heights and the sample flat is left |
 | T-14 | Keep the owner's local folders out of `npm run lint` | Low | open | – |
 | T-15 | Select a part in 3D when it was picked in 2D or the cut list | Medium | open | – |
-| T-16 | Make buttons, fields and colours consistent | Medium | done, Phase 6 not merged | Owner's OK to merge |
+| T-16 | Make buttons, fields and colours consistent | Medium | done | – |
 
 ### T-01 Restore the hosted Supabase project
 
@@ -182,7 +182,7 @@ Audit of 28 December 2026: 21 screens in light and dark at 1440 px, 16 at phone 
 
 **Owner's decisions (28 December 2026):** indigo is the main colour everywhere. The cabinet drawing area stays cream. Size lines become dark grey, also on the A3 sheet and PDF. The selected part and the space for a new part become indigo. Red means only errors and deletion. The rules are in `DESIGN.md`, "Shared controls".
 
-Phase 1 is in `main` (pull request 5), and so are Phases 2 to 5 (pull request 6). The work stops after each phase for the owner's OK.
+Phase 1 is in `main` (pull request 5), and so are Phases 2 to 5 (pull request 6) and Phase 6 (pull request 7). The work stops after each phase for the owner's OK.
 
 | Phase | Work | Status |
 | --- | --- | --- |
@@ -315,4 +315,4 @@ Nine tests in six files passed on most runs but not all. Only test code changed.
 | 28 December 2026 | T-16 Phase 3: Kitchen studio moved to the shared look, on `feature/ui-pages`. |
 | 28 December 2026 | T-16 Phase 4: Home and the other furniture editors moved to the shared look, on `feature/ui-pages`. |
 | 28 December 2026 | T-16 Phase 5: cabinet editor, 3D and drawing sheet moved to the shared look. Browser tests skipped at the owner's request. `AGENTS.md` now holds the working instructions for any agent. With the owner's approval, [pull request 6](https://github.com/0Himu1/cutplan-studio/pull/6) brings Phases 2 to 5 into `main`. |
-| 30 December 2026 | T-16 Phase 6: last odd sizes and pale texts repaired, two touch faults from Phase 5 repaired, style suite renewed, all suites run. On `feature/ui-final`. |
+| 30 December 2026 | T-16 Phase 6: last odd sizes and pale texts repaired, two touch faults from Phase 5 repaired, style suite renewed, all suites run. With the owner's approval, [pull request 7](https://github.com/0Himu1/cutplan-studio/pull/7) brings it into `main`. |

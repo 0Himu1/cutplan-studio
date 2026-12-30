@@ -44,8 +44,8 @@ CutPlan Studio is a web app for flat-pack furniture in Dhaka. A person designs a
 
 | Item | State on 28 December 2026 |
 | --- | --- |
-| `main` and live site | Pull requests 5 (plan import, 3D home, export) and 6 (one look for the app), both merged on 28 December |
-| Work in progress | T-16, one look for the whole app: all six phases done. Phase 6 is on the local branch `feature/ui-final` |
+| `main` and live site | Pull requests 5 (plan import, 3D home, export) and 6 (one look for the app), merged on 28 December, and 7 (its last phase), merged on 30 December |
+| Work in progress | None. T-16, one look for the whole app, is finished. No open branch |
 | Hosted database | Unreachable. The live material library returns 503 (last checked 26 December) |
 | Unit tests | 422 of 422 pass (30 December) |
 | Browser tests | 146 of 175 passed in the full run of 30 December 2026, 17 minutes with 2 workers. 27 of the 29 failures are the T-05 list. The other 2 came from the new look and are repaired; their files and `cabinet-studio` then passed, 27 of 27. The full suite was not repeated after that repair |
@@ -196,7 +196,7 @@ An audit found three main colours, five button heights and three kinds of "selec
 | 3 | Kitchen studio | `8066e26` |
 | 4 | Home and the other furniture editors; menus stay on a low screen | `3fde5ef` |
 | 5 | Cabinet editor, 3D colours, A3 sheet and PDF | pull request 6 |
-| 6 | Final audit, two touch faults of phase 5 repaired, all test suites run (30 December) | `feature/ui-final` |
+| 6 | Final audit, two touch faults of phase 5 repaired, all test suites run (30 December) | pull request 7 |
 
 Pull request 5 also brought the plan import and the 3D home to the live site. The owner asked to merge Phase 5 without running its browser tests.
 
@@ -224,7 +224,6 @@ The task numbers point to [TASKS.md](TASKS.md), which has the steps.
 | --- | --- |
 | T-01, urgent | Restore the CutPlan project in Supabase. It holds cloud designs, and a paused project can be restored only for a limited time |
 | T-03 | Approve the Next.js upgrade to 16.5.3, which fixes published security problems |
-| T-16 | Approve the merge of phase 6. It repairs two touch faults that are on the live site |
 | T-07 | Try the click editor on a real phone and tablet |
 | T-11 | Decide whether other furniture gets the click editor |
 | Import heights | Confirm the assumed sizes: ceiling 2800 mm, door 2100, window sill 900, window height 1200, counter 900, basin counter 850, stair step 150, lift 2300 |
@@ -344,3 +343,4 @@ Browser drafts and homes stay in the browser where they were made. They do not m
 | [4](https://github.com/0Himu1/cutplan-studio/pull/4) | `docs/agent-task-record` | 26 December, `45ba742` | 5 files |
 | [5](https://github.com/0Himu1/cutplan-studio/pull/5) | `feature/ui-consistency` | 28 December, `a7de568` | Plan import, 3D home, export, T-16 Phase 1 |
 | [6](https://github.com/0Himu1/cutplan-studio/pull/6) | `feature/ui-pages` | 28 December | T-16 Phases 2 to 5 |
+| [7](https://github.com/0Himu1/cutplan-studio/pull/7) | `feature/ui-final` | 30 December | T-16 Phase 6 |
