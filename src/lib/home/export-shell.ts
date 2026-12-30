@@ -10,7 +10,7 @@ import { textLines } from './line-text.ts';
 import { clipToSpan, cutColumns, type Primitive, type Prism } from './mesh-plan.ts';
 import { childrenOf, isOpening, type Column, type HomeData, type Vec } from './model.ts';
 import type { Room } from './rooms.ts';
-import { arrange, border, fill, rings } from './solid-union.ts';
+import { STRAIGHT, arrange, border, fill, rings } from './solid-union.ts';
 
 /** One flat triangle: corners as [x, height, y], the way it looks, its place in the texture in mm, and its room (-1: none). */
 export type Facet = { corners: [number, number, number][]; normal: [number, number, number]; uv: [number, number][]; room: number };
@@ -26,11 +26,11 @@ function upright(sides: Side[]): Facet[] {
   const planes: { d: Vec; at: number; room: number; boxes: Vec[][] }[] = [];
   for (const { a, b, z0, z1, room } of sides) {
     const d = norm(sub(b, a)), at = dot(a, perp(d));
-    let plane = planes.find(p => p.room === room && Math.abs(p.at - at) < 0.1 && dot(p.d, d) > 1 - 1e-9);
+    let plane = planes.find(p => p.room === room && dot(p.d, d) > 0 && [a, b].every(q => Math.abs(dot(q, perp(p.d)) - p.at) < STRAIGHT));
     if (!plane) planes.push(plane = { d, at, room, boxes: [] });
     const u0 = dot(a, plane.d), u1 = dot(b, plane.d); plane.boxes.push([{ x: u0, y: z0 }, { x: u1, y: z0 }, { x: u1, y: z1 }, { x: u0, y: z1 }]);
   }
-  return planes.flatMap(({ d, at, room, boxes }) => fill(rings(border(arrange(boxes), around => around.size > 0))).map(([a, b, c]): Facet => {
+  return planes.flatMap(({ d, at, room, boxes }) => fill(rings(border(arrange(boxes, true), around => around.size > 0))).map(([a, b, c]): Facet => {
     const order = [a, c, b], place = (u: number) => add(scale(d, u), scale(perp(d), at));
     return { corners: order.map(p => { const q = place(p.x); return [q.x, p.y, q.y]; }), normal: [d.y, 0, -d.x], uv: order.map(p => [p.x, p.y]), room };
   }));
@@ -40,21 +40,41 @@ function upright(sides: Side[]): Facet[] {
 export function matched(facets: Facet[]): Facet[] {
   const points = [...new Map(facets.flatMap(f => f.corners).map(p => [p.map(v => Math.round(v * 100)).join(), p])).values()];
   const away = (p: number[], a: number[], b: number[]) => { const d = b.map((v, k) => v - a[k]), e = p.map((v, k) => v - a[k]), t = (e[0] * d[0] + e[1] * d[1] + e[2] * d[2]) / (d[0] ** 2 + d[1] ** 2 + d[2] ** 2); return Math.hypot(...e.map((v, k) => v - d[k] * t)); };
-  const cut = (facet: Facet): Facet[] => {
+  const cut = (facet: Facet, near: [number, number, number][]): Facet[] => {
     for (let i = 0; i < 3; i++) {
       const j = (i + 1) % 3, a = facet.corners[i], b = facet.corners[j], c = facet.corners[(i + 2) % 3], d = b.map((v, k) => v - a[k]), length = Math.hypot(...d);
-      for (const p of points) {
+      // A triangle without height is only a line. Its neighbours meet there once they are cut.
+      const reach = c.reduce((sum, v, k) => sum + (v - a[k]) * d[k], 0) / length; if (reach > 0.01 && reach < length - 0.01 && away(c, a, b) <= 0.001) return [];
+      for (const p of near) {
         const e = p.map((v, k) => v - a[k]), t = (e[0] * d[0] + e[1] * d[1] + e[2] * d[2]) / length;
-        if (t < 0.1 || t > length - 0.1) continue;
+        if (t < 0.01 || t > length - 0.01) continue;
         // At a sharp corner a point can be near two sides. It belongs to the nearest one.
         const off = away(p, a, b); if (off > 0.001 || off > away(p, b, c) + 1e-9 || off > away(p, c, a) + 1e-9) continue;
         const uv = facet.uv[i].map((v, k) => v + (facet.uv[j][k] - v) * t / length) as [number, number], part = (corner: number): Facet => ({ ...facet, corners: facet.corners.map((q, k) => k === corner ? p : q), uv: facet.uv.map((q, k) => k === corner ? uv : q) });
-        return [...cut(part(j)), ...cut(part(i))];
+        return [...cut(part(j), near), ...cut(part(i), near)];
       }
     }
     return [facet];
   };
-  return facets.flatMap(cut);
+  return facets.flatMap(facet => {
+    const [x, y, z] = [0, 1, 2].map(k => { const all = facet.corners.map(p => p[k]); return [Math.min(...all) - 0.01, Math.max(...all) + 0.01]; });
+    return cut(facet, points.filter(p => p[0] >= x[0] && p[0] <= x[1] && p[1] >= y[0] && p[1] <= y[1] && p[2] >= z[0] && p[2] <= z[1]));
+  });
+}
+
+/** Number of sides without a partner. A closed solid has none. */
+export function openSides(facets: Facet[]): number {
+  const sides = new Map<string, number>(), key = (p: number[]) => p.map(v => Math.round(v * 193.7)).join();
+  for (const { corners } of facets) corners.forEach((p, i) => { const a = key(p), b = key(corners[(i + 1) % 3]); if (a === b) return; const back = `${b}>${a}`, there = `${a}>${b}`, waiting = sides.get(back); if (waiting) sides.set(back, waiting - 1); else sides.set(there, (sides.get(there) ?? 0) + 1); });
+  let open = 0; for (const n of sides.values()) open += n;
+  return open;
+}
+
+/** Builds a solid, and builds it again with strips in another direction while it is not closed. */
+function closed(build: (turn: number) => Facet[]): Facet[] {
+  let best: Facet[] = [], least = Infinity;
+  for (const turn of [0, 37, 71, 13, 53, 107, 149]) { const facets = matched(build(turn)), open = openSides(facets); if (open < least) { best = facets; least = open; } if (!open) break; }
+  return best;
 }
 
 /** Walls meet at a corner in a slant. Above a lower wall, such as a parapet, the higher wall needs a square end instead. */
@@ -82,7 +102,7 @@ export function wallSolid(home: HomeData, rooms: Room[], drawn: Prism[]): Facet[
   const pieces = arrange([...parts.map(p => p.polygon), ...faces, ...whole]), firstRoom = parts.length, firstWall = firstRoom + faces.length;
   const heights = parts.flatMap(p => [p.z0, p.z1]).sort((a, b) => a - b).filter((z, i, all) => i === 0 || z - all[i - 1] > 0.01);
   const solidAt = heights.slice(1).map((z, i) => { const middle = (z + heights[i]) / 2, active = new Set(parts.flatMap((p, k) => p.z0 < middle && p.z1 > middle ? [k] : [])); return (around: Set<number>) => { for (const k of around) if (active.has(k)) return true; return false; }; });
-  const none = () => false, sides: Side[] = [], out: Facet[] = [];
+  const none = () => false, sides: Side[] = [];
   const looksAt = (a: Vec, b: Vec, beyond: Set<number>) => {
     if (!painted) return -1;
     for (const k of beyond) if (k >= firstRoom && k < firstWall) return k - firstRoom;
@@ -90,29 +110,71 @@ export function wallSolid(home: HomeData, rooms: Room[], drawn: Prism[]): Facet[
     for (const k of beyond) if (k >= firstWall) return roomNear(scale(add(a, b), 0.5), dist(a, b) / 2 + 100, faces);
     return -1;
   };
+  const flat: { area: Vec[][]; z: number; up: boolean }[] = [];
   heights.forEach((z, i) => {
     const under = solidAt[i - 1] ?? none, over = solidAt[i] ?? none;
-    out.push(...level(fill(rings(border(pieces, s => under(s) && !over(s)))), z, true), ...level(fill(rings(border(pieces, s => over(s) && !under(s)))), z, false));
+    flat.push({ area: rings(border(pieces, s => under(s) && !over(s))), z, up: true }, { area: rings(border(pieces, s => over(s) && !under(s))), z, up: false });
     if (solidAt[i]) for (const { a, b, beyond } of border(pieces, over)) sides.push({ a, b, z0: z, z1: heights[i + 1], room: looksAt(a, b, beyond) });
   });
-  return matched([...out, ...upright(sides)]);
+  const upSides = upright(sides);
+  return closed(turn => [...flat.flatMap(({ area, z, up }) => level(fill(area, turn), z, up)), ...upSides]);
+}
+
+/** A gap this wide between walls, such as beside a column, does not end the floor. */
+const SLIT = 600;
+
+/**
+ * Floor of the spaces that no room covers because their walls do not close, as in many imported drawings.
+ * A place belongs to the home when there is a wall or a room on all four sides of it. `cover` holds the walls, columns and rooms.
+ */
+function openFloors(home: HomeData, cover: Vec[][]): Vec[][] {
+  const longest = walls(home).reduce<{ d: Vec; length: number }>((best, w) => { const length = wallLength(home, w); return length > best.length ? { d: norm(sub(home.nodes[w.endNode], home.nodes[w.startNode])), length } : best; }, { d: { x: 1, y: 0 }, length: 0 }).d;
+  const up = perp(longest), local = cover.map(o => o.map(p => ({ x: dot(p, longest), y: dot(p, up) }))), stops = (values: number[]) => values.sort((a, b) => a - b).filter((v, i, all) => i === 0 || v - all[i - 1] > 1);
+  const xs = stops(local.flat().map(p => p.x)), ys = stops(local.flat().map(p => p.y)), w = xs.length - 1, h = ys.length - 1, mid = (all: number[], i: number) => (all[i] + all[i + 1]) / 2;
+  if (w < 1 || h < 1) return [];
+  const full = new Uint8Array(w * h), added = new Uint8Array(w * h);
+  for (const outline of local) {
+    const x0 = Math.min(...outline.map(p => p.x)), x1 = Math.max(...outline.map(p => p.x)), y0 = Math.min(...outline.map(p => p.y)), y1 = Math.max(...outline.map(p => p.y));
+    for (let j = 0; j < h; j++) { const y = mid(ys, j); if (y < y0 || y > y1) continue; for (let i = 0; i < w; i++) { const x = mid(xs, i); if (!full[j * w + i] && x >= x0 && x <= x1 && pointInPolygon({ x, y }, outline)) full[j * w + i] = 1; } }
+  }
+  // Marks in `sides` from which sides a filled place can be seen.
+  const look = (from: Uint8Array) => {
+    const sides = new Uint8Array(w * h);
+    for (let j = 0; j < h; j++) { for (let i = 0, seen = 0; i < w; i++) { sides[j * w + i] |= seen; if (from[j * w + i]) seen = 1; } for (let i = w - 1, seen = 0; i >= 0; i--) { sides[j * w + i] |= seen; if (from[j * w + i]) seen = 2; } }
+    for (let i = 0; i < w; i++) { for (let j = 0, seen = 0; j < h; j++) { sides[j * w + i] |= seen; if (from[j * w + i]) seen = 4; } for (let j = h - 1, seen = 0; j >= 0; j--) { sides[j * w + i] |= seen; if (from[j * w + i]) seen = 8; } }
+    return sides;
+  };
+  look(full).forEach((s, k) => { if (s === 15 && !full[k]) added[k] = 1; });
+  // Through a slit one can look out of the home. It is filled when the floor goes on at both sides of it.
+  const slits = (count: number, size: (i: number) => number, lanes: number, at: (lane: number, i: number) => number) => {
+    for (let lane = 0; lane < lanes; lane++) for (let i = 0; i < count; i++) {
+      if (full[at(lane, i)] || added[at(lane, i)]) continue;
+      let end = i, width = 0; while (end < count && !full[at(lane, end)] && !added[at(lane, end)]) width += size(end++);
+      if (i > 0 && end < count && width <= SLIT && (added[at(lane, i - 1)] || added[at(lane, end)])) for (let k = i; k < end; k++) added[at(lane, k)] = 1;
+      i = end;
+    }
+  };
+  slits(w, i => xs[i + 1] - xs[i], h, (lane, i) => lane * w + i); slits(h, j => ys[j + 1] - ys[j], w, (lane, j) => j * w + lane);
+  const out: Vec[][] = [], back = (x: number, y: number) => add(scale(longest, x), scale(up, y));
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    if (!added[j * w + i]) continue;
+    let end = i; while (end < w && added[j * w + end]) end++;
+    out.push([back(xs[i], ys[j]), back(xs[end], ys[j]), back(xs[end], ys[j + 1]), back(xs[i], ys[j + 1])]); i = end;
+  }
+  return out;
 }
 
 /** One slab under the whole home, also under the walls. Its top has the floor of each room; `room` tells which. */
 export function floorSlab(home: HomeData, rooms: Room[]): Facet[] {
   const columns = Object.values(home.elements).flatMap(e => e.kind === 'column' ? [columnOutline(e)] : []);
-  const cover = [...walls(home).filter(w => wallLength(home, w) >= 1).map(w => wallOutline(home, w)), ...columns, ...rooms.flatMap(room => [room.face, room.inner])];
+  const built = [...walls(home).filter(w => wallLength(home, w) >= 1).map(w => wallOutline(home, w)), ...columns, ...rooms.flatMap(room => [room.face, room.inner])], cover = [...built, ...openFloors(home, built)];
   // Ducts and other small gaps between walls are closed.
   const outside = rings(border(arrange(cover), around => around.size > 0)).filter(ring => ringArea(ring) > 0);
   if (!outside.length) return [];
   const all = [...outside, ...rooms.map(room => room.inner)], pieces = arrange(all), depth = -home.level.slabThickness, slab = (s: Set<number>) => { for (const k of s) if (k < outside.length) return true; return false; };
   const roomAt = (s: Set<number>) => { for (const k of s) if (k >= outside.length) return k - outside.length; return -1; };
-  return matched([
-    ...rooms.flatMap((_, i) => level(fill(rings(border(pieces, s => slab(s) && roomAt(s) === i))), 0, true, i)),
-    ...level(fill(rings(border(pieces, s => slab(s) && roomAt(s) < 0))), 0, true),
-    ...level(fill(rings(border(pieces, slab))), depth, false),
-    ...upright(border(pieces, slab).map(({ a, b }) => ({ a, b, z0: depth, z1: 0, room: -1 }))),
-  ]);
+  const tops = [-1, ...rooms.keys()].map(i => ({ room: i, area: rings(border(pieces, s => slab(s) && roomAt(s) === i)) })), under = rings(border(pieces, slab)), edges = upright(border(pieces, slab).map(({ a, b }) => ({ a, b, z0: depth, z1: 0, room: -1 })));
+  return closed(turn => [...tops.flatMap(({ room, area }) => level(fill(area, turn), 0, true, room)), ...level(fill(under, turn), depth, false), ...edges]);
 }
 const ringArea = (ring: Vec[]) => ring.reduce((sum, p, i) => { const q = ring[(i + 1) % ring.length]; return sum + p.x * q.y - q.x * p.y; }, 0);
 

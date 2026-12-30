@@ -63,6 +63,17 @@ test('a wall keeps a square end above a parapet', () => {
   const high = facets.flatMap(f => f.corners).filter(p => p[1] > 2999); near(Math.max(...high.map(p => p[0])), 6200); assert.ok(high.some(p => p[0] > 6199 && p[2] > 199 && p[2] < 201));
 });
 
+test('walls that are drawn a little uneven, and turned walls, still give closed solids', () => {
+  // Drawings of other offices are a few tenths of a mm off. Slanted corners fell away on one side only, and the solid opened.
+  const shake = [0.15, -0.12, 0.08, -0.2, 0.11, -0.07];
+  for (const turn of [0, 17, 31, 90]) for (const size of [0, 1, 4]) {
+    const home = flat({ k: { id: 'k', kind: 'column', x: 3100, y: 3100, rotation: turn, width: 250, depth: 300, height: 3000, shape: 'rect' } }, {}, { right: 1000 }), a = turn * Math.PI / 180;
+    const place = p => { const { x, y } = p; p.x = x * Math.cos(a) - y * Math.sin(a); p.y = x * Math.sin(a) + y * Math.cos(a); };
+    Object.values(home.nodes).forEach((n, i) => { n.x += shake[i] * size; n.y += shake[(i + 2) % 6] * size; place(n); }); place(home.elements.k);
+    near(solid(floorSlab(home, detectRooms(home))), 6.2 * 3.2 * 0.15, 0.01); assert.ok(solid(wallsOf(home)) > 10);
+  }
+});
+
 test('painted rooms colour only their own side of the walls', () => {
   const plain = detectRooms(flat()), left = plain.find(r => r.label.x < 3000), home = flat({}, { [left.key]: { name: 'Left', wall: '#88aa99' } }), rooms = detectRooms(home), own = rooms.findIndex(r => r.name === 'Left'), facets = wallsOf(home);
   near(solid(facets), FOOT * 3 - HOLES, 1e-4);
@@ -76,6 +87,17 @@ test('one slab lies under the rooms and the walls, with the floor of each room o
   assert.deepEqual([Math.min(...slab.flatMap(f => f.corners.map(p => p[1]))), Math.max(...slab.flatMap(f => f.corners.map(p => p[1])))], [-150, 0]);
   for (const i of rooms.keys()) near(slab.filter(f => f.room === i).reduce((sum, f) => sum + Math.abs(area([f.corners.map(([x, , y]) => ({ x, y }))])), 0) / 1e6, 2.8 * 2.8, 1e-3);
   assert.deepEqual(floorSlab(homeData({ ...home, nodes: {}, elements: {} }), []), []);
+});
+
+test('a space with open walls has a floor too, but not the ground outside', () => {
+  // The right wall is left out for 400 mm, as beside a column in many imported drawings. The right room does not close.
+  const home = flat(); home.nodes.g = { x: 6100, y: 2700 }; home.elements.right.endNode = 'g';
+  for (const id of ['door']) delete home.elements[id];
+  const rooms = detectRooms(home); assert.equal(rooms.length, 1);
+  const slab = floorSlab(home, rooms), area2 = solid(slab) / 0.15; assert.ok(area2 > 6.2 * 3.2 - 0.2 && area2 < 6.2 * 3.2 + 0.01, `${area2}`);
+  // An L: the corner outside stays without a floor.
+  const L = homeData({ ...flat(), nodes: { a: { x: 0, y: 0 }, b: { x: 6000, y: 0 }, c: { x: 6000, y: 3000 }, d: { x: 3000, y: 3000 }, e: { x: 3000, y: 6000 }, f: { x: 0, y: 6000 } }, elements: Object.fromEntries(['ab', 'bc', 'cd', 'de', 'ef', 'fa'].map(id => [id, { id, kind: 'wall', startNode: id[0], endNode: id[1], thickness: 200, height: 3000, baseOffset: 0, role: 'exterior' }])) });
+  near(solid(floorSlab(L, detectRooms(L))), (6.2 * 6.2 - 3 * 3) * 0.15, 1e-3);
 });
 
 test('the plan on the floor shows walls, openings, furniture and room names', () => {

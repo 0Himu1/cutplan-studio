@@ -56,7 +56,7 @@ async function readLayeredPdf(pdfjs: Pdfjs, document: PDFDocumentProxy, name: st
   let best: { file: DrawingFile; walls: number } | null = null;
   if (![...await document.getOptionalContentConfig() as unknown as Iterable<unknown>].length) return null;
   for (let index = 0; index < Math.min(document.numPages, MAX_PAGES); index++) {
-    const page = await document.getPage(index + 1), drawing = await readPdfDrawing(document, page, pdfjs.OPS), guess = guessRoles(drawing.layers);
+    const page = await document.getPage(index + 1), drawing = await readPdfDrawing(document, page, pdfjs.OPS), guess = guessRoles(drawing.layers, drawing.labels);
     page.cleanup();
     const walls = drawing.inks.filter(ink => guess.roles[ink.layer] === 'wall').length;
     if (!drawing.layers.length || best && walls <= best.walls) continue;

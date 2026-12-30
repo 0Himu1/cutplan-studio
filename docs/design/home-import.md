@@ -229,10 +229,10 @@ Frames cost less because shadows are drawn again only when something moves or ch
 - **Real size.** Lengths are mm in the `.dae` file and metres in the `.glb` file. The outer corner of the home is at the zero point.
 - **Groups:** Floors, 2D plan, Walls, Columns and beams, Doors and windows, Balconies, Furniture, Kitchens and Ceilings. Each door or item is one group with the name shown in the app. A second part with the same name gets a number.
 - **Floors, Walls and 2D plan (T-17, 30 December 2026)** come from `export-shell.ts`, not from the pieces of the 3D view:
-  - the floor is one slab under the whole home, also under the walls, with the floor of each room on top;
+  - the floor is one slab under the whole home, also under the walls, with the floor of each room on top. A space whose walls do not close gets a plain floor when there is a wall or room on all four sides of it;
   - all walls are one closed solid without seams. A wall keeps a square end above a parapet;
   - the plan is lines on the floor: walls, openings, beams, furniture symbols and room names. It stays when a wall is deleted. Only the `.dae` file has it.
-- `solid-union.ts` joins the outlines. It fills areas in strips, because the ear cutting of three.js laid triangles over each other when many rooms line up. It also gives touching triangles the same points; without that SketchUp leaves the solid open.
+- `solid-union.ts` joins the outlines. Each solid is checked while it is made; if it is not closed, it is filled again with strips in another direction. It fills areas in strips, because the ear cutting of three.js laid triangles over each other when many rooms line up. It also gives touching triangles the same points; without that SketchUp leaves the solid open.
 - **Cabinets** are exported from their boards, with handles, hinges and chosen finishes, not from the simple boxes of the 3D view.
 - **Materials** keep name and colour. Tile, wood, stone and marble are drawn as PNG pictures at real size, so the `.dae` file comes in a zip with its pictures.
 - **Designer base** in the export window leaves out furniture, cabinets and kitchens. The furniture layout stays in the 2D plan.
@@ -262,6 +262,128 @@ The files are read back by `tests/read-3d-files.ts`, which shares no code with t
 - Every item has its own geometry, so ten equal chairs are ten different SketchUp components.
 - SketchUp replaces the names of groups and parts with its own (`Component1`). Other programs keep them.
 - Since 30 December 2026 the `.dae` file is Z up and each group is a component (T-17). Before that, SketchUp melted the whole home into one lump.
+
+## Phase 9 plan: drawings from other offices (T-18)
+
+All three phases are built (30 December 2026). Measured on 30 December 2026 with three private DWG files, called A, B and C here.
+
+### Causes, confirmed
+
+1. **Several drawings in one file.** A holds two floors. B holds about 15 plan drawings, mostly copies of the same floors, some inside large sheet frames. C holds two plans and a large library of blocks. The import takes the group with the most wall area, so a sheet frame or a legend can win. Cutting at empty bands is not enough, because a frame joins the plans inside it.
+2. **Walls are loose lines, not closed outlines.** This is the larger cause. With one floor cut out by hand, between 37 and 100% of the pieces on the wall layers still do not close, and 0 to 26 walls are found. Choosing a floor does not repair this by itself.
+3. **No unit.** A has no unit in its header. Its length format is architectural (feet and inches), where one unit is one inch.
+4. **Layer names.** Misspelled and short names, such as COLUM and Glass, are not known. Wall layers also hold stairs, frames, title blocks and tables.
+5. **Smaller faults.** A stray block far away makes the plan tiny in the raw picture. Text codes such as `\L` stay in room names. All of B at once takes about 13 seconds on the page; one floor of it takes less than 0.1 second.
+
+### Trial of a wall reader for loose lines
+
+Outside the app: two parallel lines a usual wall thickness apart, with nothing between them, are one wall. The usual thickness comes from the drawing. In all six plans tried it was 5 inches, and 10 inches in three of them.
+
+| Plan | Wall line length explained |
+| --- | --- |
+| A, two floors | 80% and 86% |
+| B, a flat and a duplex floor | 83% and 70% |
+| C, two plans | 87% and 96% |
+
+This is a share of the line length, not a count of correct walls. The rest is mostly frames, steps, wall ends and lines that are not walls. Stair treads and entrance steps were wrongly taken as walls, so rows of equal lines must be left out.
+
+### Phases
+
+Each phase starts with failing tests on invented drawings and stops for the owner's OK.
+
+1. **Choose one plan.** Find the separate plans, ignore sheet frames, and show them as pictures with their written titles. The user picks one or draws a box. A likely unit is proposed when the file has none, and the user confirms it. A file with one plan opens as it does today.
+2. **Walls from loose lines.** Pair the faces, leave out stairs and steps, and close corners at columns and crossing walls. Closed outlines keep today's reader. Every paired wall is listed as read from loose lines.
+3. **Names, doors, windows and rooms.** More layer spellings, windows and doors that lie in a running wall, clean room names. Written room sizes, such as 11'-2" x 13'-4", are compared with the built rooms, as a check that does not depend on our own reader.
+
+**Gate:** the owner picks one floor from each file and gets walls, doors, windows and closed rooms. All existing import tests pass. The sample flat keeps its present errors.
+
+### What was built in Phase 1
+
+- **`plan-parts.ts`** finds the plans. Lines on the building layers that come within about 1.2 m of each other are one group. Sheet frames are recognised and ignored. Small details, bare outlines, stairs and title blocks are not offered.
+- **The picker** (`home-import-plans.tsx`) shows each plan as a picture with its written title and size. **Draw a box instead** takes two clicks on the whole drawing. An object that crosses the edge is left out, never cut, and the report gives the number.
+- **A file with one plan** opens as before. It is cut out only when it stands in a frame or among many other objects.
+- **`likely-unit.ts`** proposes a unit from the length format of the file and from door swings. When the two disagree, nothing is proposed. It is never used until the user confirms it.
+- **Trace it instead** now takes only the chosen plan, at its real size.
+
+| Drawing | Offered plans | From file to picker |
+| --- | --- | --- |
+| A | 2 of 2, with titles; inches proposed | 1.6 s |
+| B | 14 cards; one card holds two plans that stand 1.2 m apart | 5.6 s |
+| C | 2 of 2, none of the block library | 11.2 s |
+
+Almost all of the time is reading the DWG. After a plan is chosen, the preview takes 0.1 to 0.3 s.
+
+### Limits of Phase 1
+
+- Two plans closer than about 1.2 to 2.4 m can be offered as one. Draw a box then.
+- A plan smaller than 3 m on one side is not offered. Draw a box then.
+- A box needs a mouse or a finger; the cards also work from the keyboard.
+
+### What was built in Phase 2
+
+- **`loose-walls.ts`** pairs loose faces. It runs only when more than 10% of the line length on a wall or parapet layer does not close, or when a closed outline is far too thick for a wall. Other drawings keep the reader they had.
+- The usual thicknesses come from the drawing. A thickness with less than 4% of the length is left out. The most usual one chooses first, so the gap between two walls is not a third wall.
+- Corners, T-junctions and crossings are filled. A break of up to 300 mm in one face is bridged when the other face runs on.
+- Rows of equal lines (stairs, steps) and rows of equal boxes (slats) are not walls.
+- **Columns over walls** (`stopAtColumns` in `wall-runs.ts`): a wall that ends inside a column stops at its face, so rooms close.
+- **An old fault is repaired:** a few slanted lines on the wall layer turned a level plan by about 0.25 degrees, and then few of its walls were read. The most common direction now decides.
+- The report says under Guessed that walls come from loose lines, and under Left out how much of the wall lines is not built.
+
+| Plan | Walls built / found | Rooms | Wall line length explained |
+| --- | --- | --- | --- |
+| A ground | 45 / 48 | 1 | 65% |
+| A first floor | 30 / 33 | 1 | 64% |
+| B flat (card 14) | 43 / 43 | 8 | 98% |
+| B duplex ground (card 11) | 33 / 33 | 3 | 73% |
+| B, card 5 | 56 / 56 | 10 | 80% |
+| C sanitation | 164 / 164 | 1 | 92% |
+| C flat | 28 / 28 | 0 | 87% |
+
+A was measured with COLUM set to columns and Glass set to windows by hand. "Built" compares the home with the walls that were found; it does not prove that every wall in the drawing was found. The pictures were compared by eye.
+
+### Limits of Phase 2
+
+- **Most rooms in A and C stay open.** Their doors and windows are gaps that are not read before Phase 3. In A, 3 walls are wrong because of wrongly read doors.
+- The balcony walls that share a line with a window, and some duct walls, can be wrong or missing.
+- A wall layer with more than 6000 straight lines is not paired.
+
+
+### What was built in Phase 3
+
+- **Layer names:** COLUM, Glass, FUR and misspelled hatch layers are proposed. A layer with an unknown name that holds two or more room names or sizes is proposed for room names. The user can change every one.
+- **Doors** (`read-doors.ts`, only with loose walls): a wall that runs on behind a door is opened there. The drawn leaf decides between two possible walls. Stretched door blocks and frame posts are understood.
+- **Windows and doorways** (`wall-gaps.ts`, only with loose walls): glass lines in a gap or in a running wall are windows. Two lines across a whole gap are a window, and the report says so. A gap of 600 to 1300 mm without a door is an opening without a door, listed under Guessed. Corridors, and gaps with a wall close beside them, are not doorways.
+- **Room names** (`room-names.ts`): the size is separated from the name, VER becomes Verandah, and notes such as TV or UP are not rooms.
+- **Written room sizes** are compared with the built rooms, wall face to wall face. Up to 2 inches still agree. This check does not depend on our reader. It is a section of its own in the report.
+- Named spaces are now counted in the room where the name stands. Before, two rooms with one name were both counted when one was closed.
+- Single lines on furniture layers are no longer furniture of zero depth.
+
+| Plan | Walls | Windows | Doors and openings | Closed rooms | Named spaces | Written sizes that agree |
+| --- | --- | --- | --- | --- | --- | --- |
+| A ground | 47 / 47 | 11 / 11 | 4 / 4 | 6 | 6 / 10 | 5 / 10 |
+| A first floor | 33 / 33 | 1 / 1 | 3 / 3 | 2 | 1 / 7 | 0 / 7 |
+| B flat (card 14) | 43 / 43 | 12 / 12 | 10 / 10 | 8 | 3 / 5 | 2 / 5 |
+| B duplex ground (card 11) | 33 / 33 | 10 / 10 | 7 / 7 | 3 | no names | none written |
+| B, card 5 | 56 / 56 | 10 / 10 | 9 / 9 | 11 | 1 / 1 | 0 / 1 |
+| C sanitation | 164 / 164 | 76 / 76 | 46 / 46 | 17 | no names | none written |
+| C flat | 28 / 28 | 0 | 6 / 6 | 1 | no names | none written |
+
+The numbers are built / found, with the layers as the app proposes them. Every size that agrees is the same to the inch.
+
+### The gate, and what is left
+
+The gate is met in part: walls, doors, windows and some closed rooms come from each file, but **not every room closes**.
+
+- A first floor: most windows are drawn with lines that do not agree with the walls, on the text layer. They are not read, so 6 of its 7 named spaces stay open.
+- A ground: the living room, the dining room and two verandahs stay open, at a bay, at a corner with a 45 mm step, and beside a parapet that does not reach the wall.
+- B: the kitchen and dining room have no wall between them and the outside line in the drawing.
+- C flat: its windows are wide gaps without any line, so nothing says that they are windows.
+- A sliding door drawn as closed thin boxes on the wall layer is read as wall.
+- A doorway between two crossing walls, with no wall end beside it, is not found.
+
+These places are finished in the app by drawing a wall or window, or with **Trace it instead**.
+
+**Not promised:** slanted and curved walls, and lines that are wrong in the drawing. They stay listed under Left out.
 
 ## Open questions for the owner
 
