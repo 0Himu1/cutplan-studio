@@ -5,7 +5,8 @@ import { add, angleOf, balconyOutline, beamOutline, closestOnSegment, columnOutl
 import { homeKey, isHosted, type Balcony, type Door, type Furniture, type HomeData, type HomeElement, type Hosted, type Vec, type Wall, type Window } from '@/lib/home/model';
 import { catalogItem } from '@/lib/home/catalog';
 import { planSymbol, type PlanShape } from '@/lib/home/furniture-models';
-import { newFurniture, resizeFromEdge, setWallDistance, snapFurniture, type Side } from '@/lib/home/placement';
+import { groupOf, moveWhole } from '@/lib/home/cabinet-group';
+import { moveFurnitureTo, newFurniture, resizeFromEdge, setWallDistance, snapFurniture, type Side } from '@/lib/home/placement';
 import { clearanceZones } from '@/lib/home/clearances';
 import { roomAt, type Room } from '@/lib/home/rooms';
 import { drawWall } from '@/lib/home/draw-wall';
@@ -36,7 +37,7 @@ type Drag =
   | { kind: 'hosted'; id: string; base: HomeData }
   | { kind: 'column'; id: string; start: Vec; base: HomeData }
   | { kind: 'beam'; id: string; start: Vec; base: HomeData }
-  | { kind: 'furniture'; id: string; start: Vec; origin: Vec; base: HomeData }
+  | { kind: 'furniture'; id: string; start: Vec; base: HomeData }
   | { kind: 'furniture-edge'; id: string; edge: Side; base: HomeData }
   | { kind: 'furniture-rotate'; id: string; base: HomeData }
   | { kind: 'trace'; start: Vec; from: TracePlace; last: TracePlace }
@@ -301,7 +302,7 @@ export function HomePlan({ home, onKitchen, rooms, tool, variants, params, selec
     if (!edit) return;
     const f = home.elements[edit.id], value = parseLength(text, unit);
     if (f?.kind !== 'furniture' || !Number.isFinite(value) || value < 0) return;
-    const next = updateElement(home, setWallDistance(home, f, edit.side, value));
+    const to = setWallDistance(home, f, edit.side, value), next = groupOf(home, f.id).length ? moveWhole(home, f, item => moveFurnitureTo(home, item, add(item, sub(to, f)))) : updateElement(home, to);
     if (next !== home) onCommit(next);
   }
 
@@ -418,7 +419,7 @@ export function HomePlan({ home, onKitchen, rooms, tool, variants, params, selec
         drag.current = element.kind === 'wall' ? { kind: 'wall', id, start: p, base: home }
           : isHosted(element) ? { kind: 'hosted', id, base: home }
             : element.kind === 'column' ? { kind: 'column', id, start: p, base: home }
-              : element.kind === 'furniture' ? { kind: 'furniture', id, start: p, origin: { x: element.x, y: element.y }, base: home }
+              : element.kind === 'furniture' ? { kind: 'furniture', id, start: p, base: home }
                 : { kind: 'beam', id, start: p, base: home };
       } else {
         const room = roomAt(rooms, p);
@@ -485,17 +486,14 @@ export function HomePlan({ home, onKitchen, rooms, tool, variants, params, selec
     if (current.kind === 'furniture' || current.kind === 'furniture-edge' || current.kind === 'furniture-rotate') {
       const element = current.base.elements[current.id];
       if (element?.kind === 'furniture') {
-        let moved: Furniture = element;
-        if (current.kind === 'furniture') moved = snapFurniture(current.base, element, add(current.origin, sub(p, current.start)), event.altKey, nudge);
-        if (current.kind === 'furniture-edge') moved = resizeFromEdge(current.base, element, current.edge, p, nudge);
+        const shift = current.kind === 'furniture' ? sub(p, current.start) : null;
+        if (shift) next = moveWhole(current.base, element, item => snapFurniture(current.base, item, add(item, shift), event.altKey, nudge));
+        if (current.kind === 'furniture-edge') next = updateElement(current.base, resizeFromEdge(current.base, element, current.edge, p, nudge));
         if (current.kind === 'furniture-rotate') {
           // Turn the front towards the pointer, in 15° steps (90° with Shift); rotating frees it from its wall.
           const step = event.shiftKey ? 90 : 15, raw = rotationFacing(sub(p, element));
-          const { anchor: _wall, ...free } = element;
-          void _wall;
-          moved = { ...free, rotation: ((Math.round(raw / step) * step) % 360 + 360) % 360 };
+          next = moveWhole(current.base, element, ({ anchor: _wall, ...free }) => { void _wall; return { ...free, rotation: ((Math.round(raw / step) * step) % 360 + 360) % 360 }; });
         }
-        next = updateElement(current.base, moved);
       }
     }
     if (next) { preview.current = next; onPreview(next); }

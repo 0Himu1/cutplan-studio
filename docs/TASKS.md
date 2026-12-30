@@ -28,7 +28,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | Pending migration | `202612230001_cabinet_design_options.sql` is written and tested locally, **not applied**. See T-02. |
 | Local environment | `.env.local` on the main development machine holds placeholder Supabase values, so sign-in, cloud projects and the catalog cannot work there. Guest drafts do. |
 | Next.js | 16.5.3 since 30 December 2026 (T-03) |
-| Unit tests | 422 of 422 pass on `main`; 470 of 470 with T-17, T-18 and T-19 (30 December 2026) |
+| Unit tests | 422 of 422 pass on `main`; 474 of 474 with T-17, T-18 and T-19 (30 December 2026) |
 | Browser tests | 148 of 175 pass in the full run of 30 December 2026 on `chore/next-16.5.3`, 16 minutes with 2 workers. The 27 failures are exactly the T-05 list. |
 | Launch and manufacturing | Not approved. See the [current handoff](delivery/HANDOFF.md). |
 
@@ -56,7 +56,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | T-16 | Make buttons, fields and colours consistent | Medium | done | – |
 | T-17 | Make the SketchUp file a useful start for a designer | High | in progress | – |
 | T-18 | Import plans from other offices: several plans, loose wall lines, no unit | High | in progress | All 3 phases are built, not pushed. The owner's check, then a pull request |
-| T-19 | Custom cabinet of any size on a wall of a home | High | in progress | Phase 1 is built, not pushed. The owner's check, then phase 2 |
+| T-19 | Custom cabinet of any size on a wall of a home | High | in progress | Phases 1 and 2 are built, not pushed. The owner's check |
 
 ### T-01 Restore the hosted Supabase project
 
@@ -305,7 +305,8 @@ Nine tests in six files passed on most runs but not all. Only test code changed.
 - **Branch:** `feature/custom-cabinet`, from `feature/sketchup-base`.
 - **Phase 1, 30 December 2026: built.** In a home, **Custom cabinet** (furniture catalog or Elevation) takes a wall, width, height, depth, doors and height above the floor. The app divides the width into parts of 300 to 1200 mm. A typed part width stays, and the others share the rest. Above 2400 mm it adds a second row, because a side is cut from a 2438 mm sheet. The outline shows on the wall while typing. Unit tests 470 of 470; types and lint pass; all 38 browser tests of the home and `cabinet-everywhere` pass, one of them new. The full browser run and the production build were not repeated.
 - **How:** each part is a normal cabinet of the home, so cut list, drawings, inspector and export work as before. Rules are in `src/lib/home/custom-cabinet.ts`, the five kinds of parts in `CUSTOM_PARTS` in `presets.ts` (not in the template library), the form in `home-custom-cabinet.tsx`. No new saved option, so no migration.
-- **Not yet, for phase 2:** changing, moving or deleting the placed cabinet as one piece; other insides for the wall-hung parts; sliding doors; filler strips. The size typed is the size built: a wall-to-wall cabinet has no space left for fitting, so type a smaller width.
+- **Phase 2, 30 December 2026: built.** The parts of one custom cabinet share a new optional field `group` on the furniture of a home. Dragging, arrow keys, turning, locking, copying and deleting take all parts; size, doors and inside stay edits of one part. **Change whole cabinet** reads the placed cabinet back into the form, and a part of the same kind at the same place keeps its tag, doors and hand-made layout. **Separate parts** and **Join parts** split and join, also for cabinets placed in phase 1. Rules are in `src/lib/home/cabinet-group.ts`. Keyboard shortcuts now work after a click in Elevation. Unit tests 474 of 474; types, lint and the build pass; full browser run: 157 of 184 in 17 minutes, and the 27 failures are exactly the T-05 list.
+- **Not yet:** other insides for the wall-hung parts; sliding doors; filler strips. The size typed is the size built: a wall-to-wall cabinet has no space left for fitting, so type a smaller width.
 
 ### T-17 A useful start for the SketchUp designer
 
@@ -363,3 +364,4 @@ Nine tests in six files passed on most runs but not all. Only test code changed.
 | 30 December 2026 | T-18 Phase 3: layer names, doors, windows and room names of other offices are read, and written room sizes are compared with the built rooms. 449 unit tests pass; import and trace browser tests 20 of 21, the same failure as before. Not every room closes. Not pushed. |
 | 30 December 2026 | T-17 and T-18 joined. Real DWG files were taken through import, export and SketchUp; three faults in the export found and repaired. |
 | 30 December 2026 | T-19 Phase 1: a custom cabinet of any size can be placed on a wall of a home, divided into parts that can be built. |
+| 30 December 2026 | T-19 Phase 2: a placed custom cabinet moves, copies, deletes and changes as one. |

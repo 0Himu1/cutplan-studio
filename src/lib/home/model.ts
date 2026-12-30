@@ -46,6 +46,8 @@ export type WallAnchor = { wallId: string; side: Side; offset: number; gap: numb
  * width runs across the front, depth front-to-back, height up from `elevation` (underside above the floor).
  */
 export interface Furniture extends Base { kind: 'furniture'; product: string; tag: string; x: number; y: number; rotation: number; width: number; depth: number; height: number; elevation: number; params: Record<string, ParamValue>; anchor?: WallAnchor; locked?: boolean;
+  /** Parts of one custom cabinet have the same group. */
+  group?: string;
   /** Cabinetry only: the cabinet-engine input that is manufactured (kept in step with the footprint). */
   cabinet?: FurnitureInput;
   /** Plain shapes and counters only: corner points as parts of the width and depth (-0.5 to 0.5), when the shape is not a rectangle. */
@@ -167,7 +169,7 @@ function parseElement(id: string, raw: unknown): HomeElement | null {
       if (!item || !isRecord(raw.params)) return null;
       const params = validParams(item, raw.params);
       const { limits } = item;
-      const base = all<Omit<Furniture, 'name' | 'anchor' | 'locked'>>({ id, kind: 'furniture', product: item.id, tag: typeof raw.tag === 'string' && /^[\w-]{1,16}$/.test(raw.tag) ? raw.tag : null,
+      const base = all<Omit<Furniture, 'name' | 'anchor' | 'locked' | 'group'>>({ id, kind: 'furniture', product: item.id, tag: typeof raw.tag === 'string' && /^[\w-]{1,16}$/.test(raw.tag) ? raw.tag : null,
         x: coord(raw.x), y: coord(raw.y), rotation: num(raw.rotation, -360, 360), width: num(raw.width, limits.width.min, limits.width.max), depth: num(raw.depth, limits.depth.min, limits.depth.max), height: num(raw.height, limits.height.min, limits.height.max), elevation: num(raw.elevation, 0, 3000), params });
       if (!base) return null;
       let anchor: WallAnchor | undefined;
@@ -178,6 +180,7 @@ function parseElement(id: string, raw: unknown): HomeElement | null {
         anchor = parsed;
       }
       if (raw.locked !== undefined && typeof raw.locked !== 'boolean') return null;
+      if (raw.group !== undefined && (typeof raw.group !== 'string' || !ID.test(raw.group))) return null;
       // Cabinetry must carry a valid cabinet whose size matches its footprint; other items must not.
       let cabinet: FurnitureInput | undefined;
       if (item.cabinet) {
@@ -187,7 +190,7 @@ function parseElement(id: string, raw: unknown): HomeElement | null {
       } else if (raw.cabinet !== undefined) return null;
       const outline = raw.outline === undefined ? undefined : item.outlined ? parseOutline(raw.outline) : null;
       if (outline === null) return null;
-      return { ...base, ...name, ...(outline ? { outline } : {}), ...(anchor ? { anchor } : {}), ...(raw.locked ? { locked: true } : {}), ...(cabinet ? { cabinet } : {}) };
+      return { ...base, ...name, ...(outline ? { outline } : {}), ...(anchor ? { anchor } : {}), ...(raw.locked ? { locked: true } : {}), ...(raw.group !== undefined ? { group: raw.group } : {}), ...(cabinet ? { cabinet } : {}) };
     }
     default: return null;
   }

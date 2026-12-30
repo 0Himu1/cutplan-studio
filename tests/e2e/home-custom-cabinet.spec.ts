@@ -24,3 +24,39 @@ test('a custom cabinet of any size goes on a wall, from floor to ceiling', async
   if (process.env.SHOT) { await page.screenshot({ path: process.env.SHOT + '-placed.png' }); await page.getByRole('button', { name: '3D', exact: true }).click(); await page.waitForTimeout(2500); await page.screenshot({ path: process.env.SHOT + '-3d.png' }); }
   expect(errors).toEqual([]);
 });
+
+test('a placed custom cabinet is moved, changed, copied and deleted as one', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  type Part = { product?: string; width: number; elevation: number; group?: string; anchor?: { offset: number } };
+  const parts = () => page.evaluate(() => { const home = JSON.parse(localStorage.getItem('cutplan.homes.v1')!).homes[0]; return (Object.values((home.home ?? home.data ?? home).elements) as Part[]).filter(e => e.product?.startsWith('cabinet:custom-')); });
+  await page.goto('/projects'); await page.waitForLoadState('networkidle');
+  await page.getByLabel('Floor plan file').setInputFiles('tests/fixtures/sample-flat-import.json'); await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.waitForURL(/\/projects\/home\//); await page.getByRole('button', { name: 'Elevation', exact: true }).click();
+  const wall = page.locator('.home-elevation-bar select'), longest = await wall.evaluate((element: HTMLSelectElement) => { const size = (text: string) => parseFloat(text.split('·').at(-1)!.replace(/,/g, '')); return [...element.options].sort((a, b) => size(b.text) - size(a.text))[0].value; });
+  await wall.selectOption(longest); await page.getByRole('button', { name: 'Custom cabinet' }).click();
+  const form = page.getByRole('form'); await form.getByLabel('Width', { exact: true }).fill('1800'); await form.getByRole('button', { name: 'Up to the ceiling' }).click(); await form.getByRole('button', { name: 'Place cabinet' }).click();
+  await expect.poll(async () => (await parts()).length).toBe(4);
+  const whole = page.getByRole('region', { name: 'Whole cabinet' }); await expect(whole).toContainText('One cabinet of 4 parts');
+  // Drag one part to the right: all parts go along.
+  const before = await parts(), box = (await page.locator('.home-elevation-svg [data-hit="move"]').first().boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 3); await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 20, box.y + box.height / 3, { steps: 4 }); await page.mouse.up();
+  await expect.poll(async () => { const after = await parts(); return new Set(after.map((part, i) => Math.round(part.anchor!.offset - before[i].anchor!.offset))).size; }).toBe(1);
+  await expect.poll(async () => Math.abs((await parts())[0].anchor!.offset - before[0].anchor!.offset)).toBeGreaterThan(50);
+  // The same in the plan.
+  await page.getByRole('button', { name: 'Plan', exact: true }).click();
+  const there = await parts(), symbol = (await page.locator('[data-hit="element"]').filter({ hasText: 'CW-01' }).first().boundingBox())!, x = symbol.x + symbol.width / 2, y = symbol.y + symbol.height / 2;
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x - 30, y, { steps: 5 }); await page.mouse.up();
+  await expect.poll(async () => { const after = await parts(), shifts = after.map((part, i) => Math.round(part.anchor!.offset - there[i].anchor!.offset)); return shifts.every(shift => shift === shifts[0]) && Math.abs(shifts[0]) > 50; }).toBe(true);
+  await page.getByRole('button', { name: 'Elevation', exact: true }).click();
+  // Change the whole cabinet.
+  await whole.getByRole('button', { name: 'Change whole cabinet' }).click(); await expect(form.getByLabel('Width', { exact: true })).toHaveValue('1800');
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-edit.png' });
+  await form.getByLabel('Number of parts').selectOption('3'); await form.getByLabel('Inside of part 3').selectOption({ label: 'Open shelves' }); await form.getByRole('button', { name: 'Apply changes' }).click();
+  await expect.poll(async () => (await parts()).map(part => Math.round(part.width))).toEqual([600, 600, 600, 600, 600, 600]);
+  await expect(whole).toContainText('One cabinet of 6 parts');
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-changed.png' });
+  await whole.getByRole('button', { name: 'Separate parts' }).click(); await expect(whole).toHaveCount(0); await page.getByRole('button', { name: 'Join 6 parts into one cabinet' }).click(); await expect(whole).toBeVisible();
+  await page.locator('.home-elevation-svg [data-hit="move"]').first().click(); await page.keyboard.press('Control+d'); await expect.poll(async () => (await parts()).length).toBe(12); expect(new Set((await parts()).map(part => part.group)).size).toBe(2);
+  await page.keyboard.press('Delete'); await expect.poll(async () => (await parts()).length).toBe(6);
+  expect(errors).toEqual([]);
+});

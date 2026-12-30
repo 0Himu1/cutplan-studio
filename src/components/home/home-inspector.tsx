@@ -48,8 +48,8 @@ const SIDES = { left: 'Left side', right: 'Right side' } as const;
 const HINGES = { left: 'Left', right: 'Right' } as const;
 const SHAPES = { rect: 'Rectangular', round: 'Round' } as const;
 
-export function HomeInspector({ home, rooms, selection, unit, onCommit, onRename }: {
-  home: HomeData; rooms: Room[]; selection: Selection; unit: MeasurementUnit;
+export function HomeInspector({ onEditWhole, home, rooms, selection, unit, onCommit, onRename }: {
+  onEditWhole?: () => void; home: HomeData; rooms: Room[]; selection: Selection; unit: MeasurementUnit;
   onCommit: (next: HomeData) => void;
   onRename: (key: string, patch: Partial<RoomMeta>) => void;
 }) {
@@ -140,7 +140,7 @@ export function HomeInspector({ home, rooms, selection, unit, onCommit, onRename
           <CoordField label="Y position" unit={unit} value={element.y} onCommit={y => change({ ...element, y })} />
           {element.shape === 'rect' && <label>Rotation (°)<input type="number" min={-360} max={360} step={15} defaultValue={element.rotation} key={`${element.id}-${element.rotation}`} onBlur={event => { const rotation = Number(event.target.value); if (Number.isFinite(rotation) && rotation !== element.rotation) change({ ...element, rotation }); }} /></label>}
         </fieldset>; break;
-        case 'furniture': body = isCabinetProduct(element.product) ? <CabinetInspector key={element.id} home={home} f={element} unit={unit} onCommit={onCommit} /> : <FurnitureInspector home={home} f={element} unit={unit} onCommit={onCommit} />; break;
+        case 'furniture': body = isCabinetProduct(element.product) ? <CabinetInspector key={element.id} onEditWhole={onEditWhole} home={home} f={element} unit={unit} onCommit={onCommit} /> : <FurnitureInspector home={home} f={element} unit={unit} onCommit={onCommit} />; break;
         case 'beam': body = <fieldset className="cad-fields">
           <LengthField label="Width" mm={element.width} onCommit={width => change({ ...element, width })} min={50} />
           <LengthField label="Depth (drop)" mm={element.depth} onCommit={depth => change({ ...element, depth })} min={50} />
