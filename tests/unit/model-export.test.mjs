@@ -41,7 +41,7 @@ test('collada document declares millimetres, references every geometry and mater
  const model=buildExportModel(DEFAULT_CABINET,empty,{name:'Base <A>'}),dae=toCollada(model,{},new Date('2026-01-02T03:04:05Z'));
  assert.match(dae,/^<\?xml version="1.0" encoding="utf-8"\?>/);
  assert.match(dae,/<unit name="millimeter" meter="0.001"\/>/);
- assert.match(dae,/<up_axis>Y_UP<\/up_axis>/);
+ assert.match(dae,/<up_axis>Z_UP<\/up_axis>/);
  assert.match(dae,/<created>2026-01-02T03:04:05Z<\/created>/);
  assert.match(dae,/name="Base &lt;A&gt;"/);
  assert.equal((dae.match(/<geometry id=/g)??[]).length,model.parts.length);

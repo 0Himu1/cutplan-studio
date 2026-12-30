@@ -80,14 +80,16 @@ export interface HomeEnvelope { schemaVersion: 1; homes: HomeProject[] }
 export type HomeState = { status: 'loading' | 'ready' | 'unavailable' | 'corrupt' | 'newer-version'; homes: HomeProject[] };
 
 export const WALL_DEFAULTS: Record<WallRole, { thickness: number }> = { exterior: { thickness: 200 }, interior: { thickness: 115 }, partition: { thickness: 75 } };
-export const DOOR_DEFAULTS: Record<DoorType, { width: number; height: number }> = { swing: { width: 900, height: 2100 }, 'double-swing': { width: 1200, height: 2100 }, sliding: { width: 1800, height: 2100 }, open: { width: 900, height: 2100 } };
+/** Top of doors and windows: 84 in, as the 3D designer builds them. The sill is 30 in, walls are 114 in and the slab is 6 in. */
+const HEAD = 2133.6, SILL = 762;
+export const DOOR_DEFAULTS: Record<DoorType, { width: number; height: number }> = { swing: { width: 900, height: HEAD }, 'double-swing': { width: 1200, height: HEAD }, sliding: { width: 1800, height: HEAD }, open: { width: 900, height: HEAD } };
 export const WINDOW_DEFAULTS: Record<WindowType, { width: number; height: number; sill: number }> = {
-  casement: { width: 1200, height: 1200, sill: 900 }, sliding: { width: 1500, height: 1200, sill: 900 }, fixed: { width: 1000, height: 1500, sill: 600 }, vent: { width: 600, height: 400, sill: 1800 }
+  casement: { width: 1200, height: HEAD - SILL, sill: SILL }, sliding: { width: 1500, height: HEAD - SILL, sill: SILL }, fixed: { width: 1000, height: HEAD - 600, sill: 600 }, vent: { width: 600, height: 400, sill: HEAD - 400 }
 };
 export const COLUMN_DEFAULT = { width: 300, depth: 300 };
 export const BEAM_DEFAULT = { width: 230, depth: 450 };
 export const BALCONY_DEFAULT = { width: 2400, projection: 1200, slabThickness: 150, railingHeight: 1050 };
-export const LEVEL_DEFAULT = { height: 2800, slabThickness: 150 };
+export const LEVEL_DEFAULT = { height: 2895.6, slabThickness: 152.4 };
 
 export const KIND_LABELS: Record<ElementKind, string> = { wall: 'Wall', door: 'Door', window: 'Window', column: 'Column', beam: 'Beam', balcony: 'Balcony', furniture: 'Furniture' };
 export const WALL_LABELS: Record<WallRole, string> = { exterior: 'Exterior wall', interior: 'Interior wall', partition: 'Partition' };

@@ -188,7 +188,7 @@ test('stairs, voids, beams and parapets are built; unmeasured areas are only rep
 
 test('heights are assumed, reported, and can be changed', () => {
   const first = run(sample());
-  assert.ok(first.report.assumed.length >= 3); assert.equal(first.home.level.height, 2800);
+  assert.ok(first.report.assumed.length >= 3); assert.equal(first.home.level.height, 2895.6);
   const { home } = run(sample(), { heights: { ceiling: 3048, door: 2134, windowSill: 762, window: 1372 } });
   assert.equal(home.level.height, 3048); of(home, 'column').forEach(c => assert.equal(c.height, 3048));
   of(home, 'door').forEach(d => assert.equal(d.height, 2134)); of(home, 'window').forEach(w => { assert.equal(w.sill, 762); assert.equal(w.height, 1372); });

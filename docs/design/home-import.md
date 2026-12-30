@@ -227,9 +227,20 @@ Frames cost less because shadows are drawn again only when something moves or ch
 
 - `export-model.ts` turns the home into the neutral model of the cabinet exporter. The same writers then make both files, so cabinets and homes cannot drift apart. `ExportPart.groups` is new and optional; a cabinet file has none and is written as before.
 - **Real size.** Lengths are mm in the `.dae` file and metres in the `.glb` file. The outer corner of the home is at the zero point.
-- **Groups:** Floors, Walls, Columns and beams, Doors and windows, Balconies, Furniture, Kitchens and Ceilings. Each wall, door or item is one group with the name shown in the app. A second part with the same name gets a number.
+- **Groups:** Floors, 2D plan, Walls, Columns and beams, Doors and windows, Balconies, Furniture, Kitchens and Ceilings. Each door or item is one group with the name shown in the app. A second part with the same name gets a number.
+- **Floors, Walls and 2D plan (T-17, 30 December 2026)** come from `export-shell.ts`, not from the pieces of the 3D view:
+  - the floor is one slab under the whole home, also under the walls, with the floor of each room on top;
+  - all walls are one closed solid without seams. A wall keeps a square end above a parapet;
+  - the plan is lines on the floor: walls, openings, beams, furniture symbols and room names. It stays when a wall is deleted. Only the `.dae` file has it.
+- `solid-union.ts` joins the outlines. It fills areas in strips, because the ear cutting of three.js laid triangles over each other when many rooms line up. It also gives touching triangles the same points; without that SketchUp leaves the solid open.
 - **Cabinets** are exported from their boards, with handles, hinges and chosen finishes, not from the simple boxes of the 3D view.
 - **Materials** keep name and colour. Tile, wood, stone and marble are drawn as PNG pictures at real size, so the `.dae` file comes in a zip with its pictures.
+- **Designer base** in the export window leaves out furniture, cabinets and kitchens. The furniture layout stays in the 2D plan.
+- **Doors and windows (T-17, 30 December 2026)** come from `export-openings.ts`, not from the 3D view. Their sizes were measured in the designer's own models:
+  - each one is exactly as large as its opening and is one group with its own axes, so its box follows a turned wall;
+  - door: frame up to 5 in deep at the face to which it opens, a 2 in leaf with eight raised panels, and a lever on both faces;
+  - window: frame 3 in deep at the outer face, and sashes in groups of their own, each with a frame and 1/4 in glass. Sliding sashes are in two tracks. Sliding doors are built the same way;
+  - **Leave door and window openings empty** keeps the holes and the lines on the floor, for the designer's own models.
 - Doors, windows and drawers are closed. Walls have full height and no dark cut tops. Ceilings are added only when **Include ceilings** is on.
 - `looks.ts` (palettes and finishes) and `prism-geometry.ts` moved out of the 3D view, so the view and the files use one source.
 
@@ -239,16 +250,18 @@ The files are read back by `tests/read-3d-files.ts`, which shares no code with t
 
 | Sample flat | Result |
 | --- | --- |
-| Parts in the file and in the home | 348 and 348 |
-| Outer wall size, 9144 x 6350 x 2800 mm | error below 0.01 mm |
+| Parts, apart from the walls, floors and plan | all of them |
+| Outer wall size, 9144 x 6350 mm and the storey height | error below 0.01 mm |
 | Same part in `.dae` and `.glb` | same names and materials, places within 0.01 mm |
-| Opened with the three.js loaders | both open: 348 parts, 23 materials, floor pictures shown |
+| Opened with the three.js loaders | both opened on 28 December 2026; not repeated after T-17 |
 
 ### Limits of Phase 8
 
 - SketchUp reads the `.dae` file only through **File > Import**. **File > Open** says that it is not a SketchUp model.
 - Room lamps are not exported as lights. Saved views are not exported.
-- Every item has its own geometry, so ten equal chairs are ten groups and not one SketchUp component.
+- Every item has its own geometry, so ten equal chairs are ten different SketchUp components.
+- SketchUp replaces the names of groups and parts with its own (`Component1`). Other programs keep them.
+- Since 30 December 2026 the `.dae` file is Z up and each group is a component (T-17). Before that, SketchUp melted the whole home into one lump.
 
 ## Open questions for the owner
 

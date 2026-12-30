@@ -13,7 +13,7 @@ import { catalogItem } from '@/lib/home/catalog';
 import { moveFurnitureTo, nextTag, withAnchor } from '@/lib/home/placement';
 import { layoutWarnings } from '@/lib/home/clearances';
 import { historyOf, pushHistory, redoHistory, undoHistory, type HistoryOf } from '@/lib/history';
-import { BEAM_DEFAULT, BALCONY_DEFAULT, COLUMN_DEFAULT, DOOR_DEFAULTS, WALL_DEFAULTS, WINDOW_DEFAULTS, elementLabel, homeKey, type HomeData, type HomeProject, type RoomMeta, type SavedView, type Vec } from '@/lib/home/model';
+import { BEAM_DEFAULT, BALCONY_DEFAULT, COLUMN_DEFAULT, DOOR_DEFAULTS, LEVEL_DEFAULT, WALL_DEFAULTS, WINDOW_DEFAULTS, elementLabel, homeKey, type HomeData, type HomeProject, type RoomMeta, type SavedView, type Vec } from '@/lib/home/model';
 import { detectRooms, totalArea } from '@/lib/home/rooms';
 import { SNAP_LABELS } from '@/lib/home/snap';
 import { deleteHome, renameHome, saveHome } from '@/lib/home/store';
@@ -38,7 +38,7 @@ type Mode = 'plan' | '3d' | 'walk' | 'elevation';
 type SaveState = 'saved' | 'saving' | 'unsaved' | 'error';
 
 const DEFAULT_PARAMS: ToolParams = {
-  wallThickness: WALL_DEFAULTS.exterior.thickness, wallHeight: 2800,
+  wallThickness: WALL_DEFAULTS.exterior.thickness, wallHeight: LEVEL_DEFAULT.height,
   doorWidth: DOOR_DEFAULTS.swing.width, doorHeight: DOOR_DEFAULTS.swing.height,
   windowWidth: WINDOW_DEFAULTS.casement.width, windowHeight: WINDOW_DEFAULTS.casement.height, windowSill: WINDOW_DEFAULTS.casement.sill,
   columnWidth: COLUMN_DEFAULT.width, columnDepth: COLUMN_DEFAULT.depth,

@@ -18,8 +18,10 @@ export type ExportPart={
  matrix:number[];
  positions:number[];normals:number[];uvs:number[];
  triangles:{material:number;indices:number[]}[];
+ /** Pairs of points joined by a line, for a drawing. Only the Collada file has them. */
+ lines?:number[];
 };
-export type ExportModel={name:string;materials:ExportMaterial[];parts:ExportPart[]};
+export type ExportModel={name:string;materials:ExportMaterial[];parts:ExportPart[];/** Own axes and zero point of a group, by JSON of its names. Only the .dae file has them. A group inside such a group has none. */places?:Map<string,number[]>};
 export type TextureSize={width:number;height:number};
 
 /** Face material slots used by panelGeometry: right, left, top, bottom edges, then front and back faces. */
@@ -124,15 +126,23 @@ const xml=(value:string)=>value.replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;
 const num=(value:number)=>{const rounded=Math.round(value*1e4)/1e4;return Object.is(rounded,-0)?'0':String(rounded);};
 const rgb=(hex:string)=>{const value=parseInt(hex.replace('#',''),16);return [(value>>16)&255,(value>>8)&255,value&255].map(channel=>num(channel/255)).join(' ');};
 
+/** The model is Y up and the Collada file is Z up: (x, y, z) becomes (x, -z, y). */
+const zUp=(values:number[])=>values.map((_,i)=>i%3===0?values[i]:i%3===1?-values[i+1]:values[i-1]);
+const AXIS=[0,2,1,3],SIGN=[1,-1,1,1];
+/** Row-major Z-up matrix from a column-major Y-up one. */
+const zUpMatrix=(m:number[])=>SIGN.flatMap((rowSign,r)=>SIGN.map((columnSign,c)=>rowSign*columnSign*m[AXIS[r]+4*AXIS[c]]));
+type ExportGroup={name:string;groups:Map<string,ExportGroup>;parts:number[]};
+
 /**
  * Collada 1.4.1 document, which SketchUp (File > Import) and most CAD tools read natively.
- * Each part becomes a named node inside one root node, so SketchUp imports a single grouped model.
+ * SketchUp ignores plain nested nodes and melts them into one lump. It keeps only `instance_node`s of `library_nodes`,
+ * as components. It also turns the shapes of a Y-up file but not the places of its components, so the file is Z up. So every part and every group is a library node, and the scene and the groups only refer to them.
  * `textureFiles` maps a material's texture URL to its path relative to the .dae file.
  */
 export function toCollada(model:ExportModel,textureFiles:Record<string,string>={},created=new Date()):string{
  const stamp=created.toISOString().replace(/\.\d+Z$/,'Z'),out:string[]=[];
  out.push('<?xml version="1.0" encoding="utf-8"?>','<COLLADA xmlns="http://www.collada.org/2005/11/COLLADASchema" version="1.4.1">');
- out.push(`<asset><contributor><authoring_tool>CutPlan Studio</authoring_tool></contributor><created>${stamp}</created><modified>${stamp}</modified><unit name="millimeter" meter="0.001"/><up_axis>Y_UP</up_axis></asset>`);
+ out.push(`<asset><contributor><authoring_tool>CutPlan Studio</authoring_tool></contributor><created>${stamp}</created><modified>${stamp}</modified><unit name="millimeter" meter="0.001"/><up_axis>Z_UP</up_axis></asset>`);
  const textured=model.materials.map(material=>material.textureUrl?textureFiles[material.textureUrl]:undefined);
  if(textured.some(Boolean)){out.push('<library_images>');textured.forEach((file,i)=>{if(file)out.push(`<image id="image-${i}" name="${xml(model.materials[i].name)}"><init_from>${xml(file)}</init_from></image>`);});out.push('</library_images>');}
  out.push('<library_effects>');
@@ -152,27 +162,42 @@ export function toCollada(model:ExportModel,textureFiles:Record<string,string>={
  model.parts.forEach((part,i)=>{
   const id=`geometry-${i}`;
   const source=(suffix:string,values:number[],params:string[])=>`<source id="${id}-${suffix}"><float_array id="${id}-${suffix}-array" count="${values.length}">${values.map(num).join(' ')}</float_array><technique_common><accessor source="#${id}-${suffix}-array" count="${values.length/params.length}" stride="${params.length}">${params.map(param=>`<param name="${param}" type="float"/>`).join('')}</accessor></technique_common></source>`;
-  out.push(`<geometry id="${id}" name="${xml(part.name)}"><mesh>`,source('positions',part.positions,['X','Y','Z']),source('normals',part.normals,['X','Y','Z']),source('uvs',part.uvs,['S','T']));
+  out.push(`<geometry id="${id}" name="${xml(part.name)}"><mesh>`,source('positions',zUp(part.positions),['X','Y','Z']),...(part.triangles.length?[source('normals',zUp(part.normals),['X','Y','Z']),source('uvs',part.uvs,['S','T'])]:[]));
   out.push(`<vertices id="${id}-vertices"><input semantic="POSITION" source="#${id}-positions"/></vertices>`);
   for(const triangles of part.triangles)out.push(`<triangles material="slot-${triangles.material}" count="${triangles.indices.length/3}"><input semantic="VERTEX" source="#${id}-vertices" offset="0"/><input semantic="NORMAL" source="#${id}-normals" offset="0"/><input semantic="TEXCOORD" source="#${id}-uvs" offset="0" set="0"/><p>${triangles.indices.join(' ')}</p></triangles>`);
+  if(part.lines?.length)out.push(`<lines count="${part.lines.length/2}"><input semantic="VERTEX" source="#${id}-vertices" offset="0"/><p>${part.lines.join(' ')}</p></lines>`);
   out.push('</mesh></geometry>');
  });
  out.push('</library_geometries>');
- out.push(`<library_visual_scenes><visual_scene id="scene" name="${xml(model.name)}"><node id="model" name="${xml(model.name)}" type="NODE">`);
- let open:string[]=[];
- const enter=(groups:string[])=>{
-  let same=0;while(same<open.length&&open[same]===groups[same])same++;
-  out.push('</node>'.repeat(open.length-same));
-  groups.slice(same).forEach(group=>out.push(`<node id="group-${++groupCount}" name="${xml(group)}" type="NODE">`));open=groups;
- };
- let groupCount=0;
+ const library:string[]=[],root:ExportGroup={name:model.name,groups:new Map(),parts:[]};
  model.parts.forEach((part,i)=>{
-  enter(part.groups??[]);
-  const m=part.matrix,rowMajor=[0,4,8,12,1,5,9,13,2,6,10,14,3,7,11,15].map(k=>num(m[k]));
-  const bindings=part.triangles.map(({material})=>`<instance_material symbol="slot-${material}" target="#${model.materials[material].id}"><bind_vertex_input semantic="UVSET0" input_semantic="TEXCOORD" input_set="0"/></instance_material>`).join('');
-  out.push(`<node id="part-${i}" name="${xml(part.name)}" type="NODE"><matrix sid="transform">${rowMajor.join(' ')}</matrix><instance_geometry url="#geometry-${i}"><bind_material><technique_common>${bindings}</technique_common></bind_material></instance_geometry></node>`);
+  let at=root;
+  for(const name of part.groups??[]){let next=at.groups.get(name);if(!next){next={name,groups:new Map(),parts:[]};at.groups.set(name,next);}at=next;}
+  at.parts.push(i);
  });
- enter([]);
+ const matrixTag=(m:number[])=>`<matrix sid="transform">${zUpMatrix(m).map(num).join(' ')}</matrix>`;
+ // A part inside a group with a place of its own is written from there.
+ const placed=(i:number,base?:THREE.Matrix4)=>matrixTag(base?base.clone().multiply(new THREE.Matrix4().fromArray(model.parts[i].matrix)).elements:model.parts[i].matrix);
+ const shape=(i:number)=>!model.parts[i].triangles.length?`<instance_geometry url="#geometry-${i}"/>`:`<instance_geometry url="#geometry-${i}"><bind_material><technique_common>${model.parts[i].triangles.map(({material})=>`<instance_material symbol="slot-${material}" target="#${model.materials[material].id}"><bind_vertex_input semantic="UVSET0" input_semantic="TEXCOORD" input_set="0"/></instance_material>`).join('')}</technique_common></bind_material></instance_geometry>`;
+ let groupCount=0;
+ const content=(group:ExportGroup,path:string[],base?:THREE.Matrix4):string=>{
+  // A group of one part is that part, so that it opens with one double-click.
+  if(path.length&&!group.groups.size&&group.parts.length===1){const i=group.parts[0];return `<node id="part-${i}" name="${xml(model.parts[i].name)}" type="NODE">${placed(i,base)}${shape(i)}</node>`;}
+  const groups=[...group.groups.values()].map(child=>{
+   const id=`group-${++groupCount}`,own=[...path,child.name],place=model.places?.get(JSON.stringify(own)),inside=content(child,own,place?new THREE.Matrix4().fromArray(place).invert():base);
+   library.push(`<node id="${id}-definition" name="${xml(child.name)}" type="NODE">${inside}</node>`);
+   return `<node id="${id}" name="${xml(child.name)}" type="NODE">${place?matrixTag(place):''}<instance_node url="#${id}-definition"/></node>`;
+  });
+  const parts=group.parts.map(i=>{
+   const name=xml(model.parts[i].name);
+   library.push(`<node id="part-${i}-definition" name="${name}" type="NODE">${shape(i)}</node>`);
+   return `<node id="part-${i}" name="${name}" type="NODE">${placed(i,base)}<instance_node url="#part-${i}-definition"/></node>`;
+  });
+  return [...groups,...parts].join('\n');
+ };
+ const scene=content(root,[]);
+ if(library.length)out.push('<library_nodes>',...library,'</library_nodes>');
+ out.push(`<library_visual_scenes><visual_scene id="scene" name="${xml(model.name)}"><node id="model" name="${xml(model.name)}" type="NODE">`,scene);
  out.push('</node></visual_scene></library_visual_scenes><scene><instance_visual_scene url="#scene"/></scene></COLLADA>');
  return out.join('\n');
 }
@@ -196,6 +221,7 @@ export function toScene(model:ExportModel,image:(url:string)=>unknown=()=>undefi
   return group;
  };
  for(const part of model.parts){
+  if(!part.triangles.length)continue;
   const geometry=new THREE.BufferGeometry(),indices:number[]=[],used:THREE.Material[]=[];
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(part.positions,3));geometry.setAttribute('normal',new THREE.Float32BufferAttribute(part.normals,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(part.uvs,2));
   part.triangles.forEach((triangles,i)=>{geometry.addGroup(indices.length,triangles.indices.length,i);indices.push(...triangles.indices);used.push(materials[triangles.material]);});

@@ -45,7 +45,7 @@ CutPlan Studio is a web app for flat-pack furniture in Dhaka. A person designs a
 | Item | State on 28 December 2026 |
 | --- | --- |
 | `main` and live site | Pull requests 5 (plan import, 3D home, export) and 6 (one look for the app), merged on 28 December, and 7 (its last phase), merged on 30 December |
-| Work in progress | None. T-16 (one look) and T-03 (Next.js security upgrade) are finished |
+| Work in progress | T-17 (30 December): SketchUp export for a designer, on `feature/sketchup-base`. All four phases are built; the check by the designer is open |
 | Hosted database | Unreachable. The live material library returns 503 (last checked 26 December) |
 | Unit tests | 422 of 422 pass (30 December) |
 | Browser tests | 148 of 175 pass in the full run of 30 December 2026 with Next.js 16.5.3. The 27 failures are the known T-05 list |

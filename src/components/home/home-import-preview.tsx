@@ -146,7 +146,7 @@ function Section({ title, count, alert, children }: { title: string; count: numb
 /** Keeps what is typed; reports a value only while it is inside the limits. */
 function NumberInput({ value, min, max, label, placeholder, onChange }: { value: number | ''; min: number; max: number; label?: string; placeholder?: string; onChange: (value: number) => void }) {
   const [text, setText] = useState(String(value)), typed = Number(text), bad = text !== '' && !(typed >= min && typed <= max);
-  return <input type="number" inputMode="numeric" className={`${field} mt-1`} aria-label={label} placeholder={placeholder} aria-invalid={bad || undefined} title={`${min} to ${max} mm`} min={min} max={max} value={text} onChange={event => { setText(event.target.value); const next = Number(event.target.value); if (event.target.value !== '' && next >= min && next <= max) onChange(next); }} />;
+  return <input type="number" inputMode="decimal" step="any" className={`${field} mt-1`} aria-label={label} placeholder={placeholder} aria-invalid={bad || undefined} title={`${min} to ${max} mm`} min={min} max={max} value={text} onChange={event => { setText(event.target.value); const next = Number(event.target.value); if (event.target.value !== '' && next >= min && next <= max) onChange(next); }} />;
 }
 
 function TableSize({ name, onChange }: { name: string; onChange: (size: { width: number; depth: number }) => void }) {

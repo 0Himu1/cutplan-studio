@@ -1,6 +1,6 @@
 # Task record
 
-One place for any AI agent or developer to see what is pending, what was done and why. Last updated: **28 December 2026**.
+One place for any AI agent or developer to see what is pending, what was done and why. Last updated: **30 December 2026**.
 
 ## How to use this file
 
@@ -21,14 +21,14 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | Item | State |
 | --- | --- |
 | Production branch | `main`, last changed by [pull request 8](https://github.com/0Himu1/cutplan-studio/pull/8) on 30 December 2026 (T-03) |
-| Work not on `main` | None from the tasks below |
+| Work not on `main` | T-17 and T-18, joined on `feature/sketchup-base`, not pushed |
 | Live site | [cutplan-studio.vercel.app](https://cutplan-studio.vercel.app). Merging into `main` deploys it. A new cabinet opened there without page errors on 23 December. |
 | Live material library | **Broken.** `/api/catalog` returned 503 on 23 and 25 December. See T-01. |
 | Hosted database | **Unreachable.** The address of the CutPlan Studio Supabase project does not exist in public DNS (checked 25 December). See T-01. |
 | Pending migration | `202612230001_cabinet_design_options.sql` is written and tested locally, **not applied**. See T-02. |
 | Local environment | `.env.local` on the main development machine holds placeholder Supabase values, so sign-in, cloud projects and the catalog cannot work there. Guest drafts do. |
 | Next.js | 16.5.3 since 30 December 2026 (T-03) |
-| Unit tests | 422 of 422 pass (30 December 2026) |
+| Unit tests | 422 of 422 pass on `main`; 436 of 436 with T-17 (30 December 2026) |
 | Browser tests | 148 of 175 pass in the full run of 30 December 2026 on `chore/next-16.5.3`, 16 minutes with 2 workers. The 27 failures are exactly the T-05 list. |
 | Launch and manufacturing | Not approved. See the [current handoff](delivery/HANDOFF.md). |
 
@@ -54,6 +54,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | T-14 | Keep the owner's local folders out of `npm run lint` | Low | open | – |
 | T-15 | Select a part in 3D when it was picked in 2D or the cut list | Medium | open | – |
 | T-16 | Make buttons, fields and colours consistent | Medium | done | – |
+| T-17 | Make the SketchUp file a useful start for a designer | High | in progress | – |
 
 ### T-01 Restore the hosted Supabase project
 
@@ -286,6 +287,25 @@ Nine tests in six files passed on most runs but not all. Only test code changed.
 - **The 3D scene is created once.** Update it in place and do not move the camera on an edit.
 - **Screen, print and PDF share one list of lines.** Do not draw them separately.
 
+### T-17 A useful start for the SketchUp designer
+
+- **Why:** a 3D designer tried an exported home and could not work with it: nothing was grouped, there was no 2D plan on the floor, windows did not fit their openings, sashes had no frame and the floor had no thickness.
+- **Branch:** `feature/sketchup-base`. Four phases. The owner wants the browser tests only in the last one.
+- **Phase 1, groups: done on 30 December 2026.** Measured in SketchUp 2021: its `.dae` import melts plain nested nodes into one lump and keeps only `instance_node`s of `library_nodes`, as components. It also turns the shapes of a Y-up file but not the places of components. `toCollada` now writes every group and part as a component, in a Z-up file. The sample flat then has the right groups and sizes in SketchUp. This also covers single cabinets. Unit tests 423 of 423; types and lint pass. No browser test yet.
+- **The designer's usual way of working** (from the owner): a 2D layout with furniture in AutoCAD, then import into SketchUp, then 3D. So the app should take her DWG or DXF and give back the same layout on the floor, with slab and walls ready.
+- **Phase 2, floor, walls and plan: done on 30 December 2026.** One slab, all walls as one solid, and the 2D plan with furniture symbols on the floor. New homes and imports use the sizes below. Details are in [home-import.md](design/home-import.md#phase-8-export-the-whole-home). Checked in SketchUp 2021 with a real flat of 43 walls and 11 rooms and with the sample flat: slab and walls are closed solids, and SketchUp's volumes equal the app's. Unit tests 430 of 430; types and lint pass. `home-export.spec.ts` was changed but not run.
+- **Left from Phase 2:** the lines on the floor are drawn from the home, not copied from the CAD file. Her own dimensions, notes and hatches are not there. Ask the owner whether they are needed. A real DWG from her was not tested.
+- **Phase 3, doors and windows: done on 30 December 2026.** Each one is exactly as large as its opening and is one component with its own axes. Leaves and sashes are components inside it, with the sizes of the designer's own models. A new choice in the export window leaves the openings empty. Details are in [home-import.md](design/home-import.md#phase-8-export-the-whole-home). Checked in SketchUp 2021 with the real flat (11 doors and windows) and the sample flat (8): sizes are right and every piece is a closed solid. Unit tests 435 of 435; types and lint pass. No browser test was run, and the new choice was not looked at on screen. Not made: the window grille of her models.
+- **Phase 4, designer export: built on 30 December 2026; the check by the designer is open.** The export window has a choice between **Whole home** and **Designer base**: slab, 2D plan with the furniture layout, walls, columns, beams, balconies, doors and windows, without 3D furniture. The choices for ceilings and empty openings work with both.
+  - Unit tests 436 of 436; types and lint pass; the build passed.
+  - Browser tests: all home, kitchen and import files, `reference-built-in` and `reference-dining` pass. The 8 failures in `guest-drafts` are on the T-05 list. Two tests of `cabinet-everywhere` failed as the first ones on a cold server and passed when the file ran again (6 of 6). `home-export` passed again after the last text change. The other browser tests were not run.
+  - Looked at in light and dark, at 1440 px and 390 px and in a low window. SketchUp 2021: no open solid in the real flat (58 pieces) and the sample flat (45).
+- **Real DWG files are not read well yet.** Three architect files were tried on the owner's computer; it is not known whether they are the designer's. One gives no unit, one gives 89 of 105 walls and no rooms, one gives 1 of 4 walls. Their drawings spread far beyond one plan, and many layer names are unknown. Proposed as a task of its own.
+- **Default sizes, chosen by the owner:** walls 114 in, top of doors and windows 84 in, slab 6 in, window sill 30 in (her files have 24 and 30). Existing homes keep their sizes.
+- **The designer's own models, measured from her files:** door frame 5 in deep and 3 in wide with a 2 in leaf; window frame 3 in deep, two sashes of 1.5 in with a 2 in frame and 0.2 in glass.
+- **Limit:** SketchUp gives its own names (`Component1`) to imported components and drops ours. Tags and material names are not kept either.
+- **Not in this task:** furniture. The owner has more to say about it.
+
 ## Session log
 
 | Date | What happened |
@@ -316,3 +336,4 @@ Nine tests in six files passed on most runs but not all. Only test code changed.
 | 28 December 2026 | T-16 Phase 5: cabinet editor, 3D and drawing sheet moved to the shared look. Browser tests skipped at the owner's request. `AGENTS.md` now holds the working instructions for any agent. With the owner's approval, [pull request 6](https://github.com/0Himu1/cutplan-studio/pull/6) brings Phases 2 to 5 into `main`. |
 | 30 December 2026 | T-16 Phase 6: last odd sizes and pale texts repaired, two touch faults from Phase 5 repaired, style suite renewed, all suites run. With the owner's approval, [pull request 7](https://github.com/0Himu1/cutplan-studio/pull/7) brings it into `main`. |
 | 30 December 2026 | T-03: Next.js 16.5.3 and developer tool fixes, all suites run. With the owner's approval, [pull request 8](https://github.com/0Himu1/cutplan-studio/pull/8) brings it into `main`. |
+| 30 December 2026 | T-17 started after a designer's review. Phase 1: groups and sizes now survive the import into SketchUp. Phase 2: one slab, one solid for all walls, and the 2D plan with furniture on the floor. Phase 3: doors and windows like the designer's own. Phase 4: the **Designer base** export, browser tests of the changed screens and a build. |
