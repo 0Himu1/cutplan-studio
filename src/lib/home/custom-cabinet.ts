@@ -21,7 +21,7 @@ export const PART_WIDTH = { min: 300, max: 1200, usual: 900 };
 export const MAX_PARTS = 20;
 /** Tallest floor part: a side is cut from a sheet of 2438 mm. */
 const TALL = 2400;
-const LOFT = { min: 300, max: 1200 };
+export const LOFT = { min: 300, max: 1200 };
 /** Usual height of the lower body, 84 in. What is above it is a separate body, the loft. */
 export const MAIN_HEIGHT = 2133.6;
 /** Space left under the ceiling, 1 in: a ceiling is never quite level. */
@@ -105,7 +105,7 @@ const partParams = (id: CustomPartId, doors: string): Record<string, ParamValue>
 export function readCustom(home: HomeData, parts: Furniture[]): { face: Face; cabinet: CustomCabinet } | Problem {
   const anchor = parts[0]?.anchor, face = anchor && { wallId: anchor.wallId, side: anchor.side }, g = face && faceGeometry(home, face), items = g ? g.items.filter(item => parts.some(part => part.id === item.id)) : [];
   if (!face || items.length !== parts.length) return { error: 'Attach the cabinet to a wall to change it as a whole.' };
-  if (parts.some(part => !part.product.startsWith('cabinet:custom-'))) return { error: 'One part is another kind of cabinet now, so the whole cannot be changed. Change its parts one by one.' };
+  if (parts.some(part => !part.product.startsWith('cabinet:custom-'))) return { error: 'One part is not a custom part, so the whole cannot be changed at once. Change its parts one by one.' };
   const elevation = Math.min(...items.map(item => item.z0)), row = items.filter(item => item.z0 < elevation + 1).sort((a, b) => a.x0 - b.x0), from = Math.min(...items.map(item => item.x0)), width = Math.max(...items.map(item => item.x1)) - from;
   // Widths that differ were typed; the ones like the last part share the rest.
   const last = row.at(-1)!.f.width, loft = items.filter(item => item.z0 >= elevation + 1).map(item => item.f), top = loft.length ? loft : elevation > 0 ? row.map(item => item.f) : [];

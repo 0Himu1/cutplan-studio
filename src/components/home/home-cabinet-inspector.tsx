@@ -13,7 +13,8 @@ import { updateElement, wallClearances } from '@/lib/home/geometry';
 import { homeData, type Furniture, type HomeData } from '@/lib/home/model';
 import { layoutWarnings } from '@/lib/home/clearances';
 import { groupBox, groupOf, join, partsOf, separate } from '@/lib/home/cabinet-group';
-import { readCustom } from '@/lib/home/custom-cabinet';
+import { CEILING_GAP, MAIN_HEIGHT, readCustom } from '@/lib/home/custom-cabinet';
+import { addLoft, loftRow } from '@/lib/home/loft';
 import { nextTag } from '@/lib/home/placement';
 import type { FurnitureInput } from '@/lib/furniture/families';
 import { formatMeasurement, measurementNumber, type MeasurementUnit } from '@/lib/measurement';
@@ -41,6 +42,25 @@ function Length({ label, mm, onCommit }: { label: string; mm: number; onCommit: 
   const [raw, setRaw] = useState<string | null>(null);
   const commit = () => { if (raw === null) return; const next = measurementNumber(raw); setRaw(null); if (Number.isFinite(next) && next !== mm) onCommit(next); };
   return <div onBlur={commit} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }}><MeasurementInput label={label} value={raw ?? String(Math.round(mm * 10) / 10)} onChange={setRaw} /></div>;
+}
+
+/** Offers a loft for a placed wardrobe, and for the wardrobes side by side with it. */
+function LoftOffer({ home, f, unit, onCommit }: { home: HomeData; f: Furniture; unit: MeasurementUnit; onCommit: (next: HomeData) => void }) {
+  const show = useMemo(() => (mm: number) => formatMeasurement(Math.round(mm * 10) / 10, unit), [unit]);
+  const row = useMemo(() => loftRow(home, f.id), [home, f.id]);
+  const one = useMemo(() => row.length ? addLoft(home, row.slice(0, 1), () => crypto.randomUUID(), show) : null, [home, row, show]);
+  const all = useMemo(() => row.length > 1 ? addLoft(home, row, () => crypto.randomUUID(), show) : null, [home, row, show]);
+  if (!one) return null;
+  const best = all && !('error' in all) ? all : one, locked = row.some(item => item.locked);
+  return <section aria-label="Loft" className="mb-3 p-3 rounded-[var(--radius-surface)] [border:1px_solid_var(--border)] text-[length:12px]">
+    <p><strong>Up to the ceiling</strong></p>
+    <p className="mt-1 text-muted">{'error' in best ? best.error : `The wardrobe becomes ${show(MAIN_HEIGHT)} high, and a separate empty body of ${show(best.height)} stands on it. ${show(CEILING_GAP)} stays free for fitting.`}</p>
+    {all && 'error' in all && !('error' in one) && <p className="mt-1 text-muted">Not above all {row.length}: {all.error}</p>}
+    <div className="flex flex-wrap gap-2 mt-2">
+      {all && !('error' in all) && <button type="button" className="btn btn-main" disabled={locked} onClick={() => onCommit(all.home)}>Add loft above all {row.length}</button>}
+      <button type="button" className={best === one ? 'btn btn-main' : 'btn'} disabled={'error' in one || f.locked} onClick={() => { if (!('error' in one)) onCommit(one.home); }}>{row.length > 1 ? `Only above ${f.tag}` : 'Add loft above'}</button>
+    </div>
+  </section>;
 }
 
 /** Step-by-step guide for a cabinet placed in the home; every step starts from working defaults. */
@@ -93,6 +113,7 @@ export function CabinetInspector({ onEditWhole, home, f, unit, onCommit }: { onE
         {joined ? <button type="button" className="btn" onClick={() => onCommit(separate(home, f.id))}>Separate parts</button>
           : parts.length > 1 && <button type="button" className="btn" onClick={() => onCommit(join(home, f.id, crypto.randomUUID()))}>Join {parts.length} parts into one cabinet</button>}</div>
     </section>}
+    <LoftOffer home={home} f={f} unit={unit} onCommit={onCommit} />
     <div className="home-cabinet-preview">
       <CabinetFrontView input={f.cabinet} labels unit={unit} />
       <p>{preset.label}{custom ? ' · custom layout' : ''} · made in our workshop</p>

@@ -62,3 +62,27 @@ test('a placed custom cabinet is moved, changed, copied and deleted as one', asy
   await page.keyboard.press('Delete'); await expect.poll(async () => (await parts()).length).toBe(6);
   expect(errors).toEqual([]);
 });
+
+test('a placed wardrobe gets a loft up to the ceiling, alone or with the ones beside it', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  type Part = { product?: string; elevation: number; height: number; group?: string };
+  const parts = () => page.evaluate(() => { const home = JSON.parse(localStorage.getItem('cutplan.homes.v1')!).homes[0]; return (Object.values((home.home ?? home.data ?? home).elements) as Part[]).filter(e => e.product?.startsWith('cabinet:wardrobe-') || e.product === 'cabinet:custom-loft'); });
+  await page.goto('/projects'); await page.waitForLoadState('networkidle');
+  await page.getByLabel('Floor plan file').setInputFiles('tests/fixtures/sample-flat-import.json'); await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.waitForURL(/\/projects\/home\//); await page.getByRole('button', { name: 'Elevation', exact: true }).click();
+  const wall = page.locator('.home-elevation-bar select'), longest = await wall.evaluate((element: HTMLSelectElement) => { const size = (text: string) => parseFloat(text.split('·').at(-1)!.replace(/,/g, '')); return [...element.options].sort((a, b) => size(b.text) - size(a.text))[0].value; });
+  await wall.selectOption(longest); const before = (await parts()).length;
+  await page.getByRole('button', { name: 'Fill this wall' }).click(); const form = page.locator('form.home-fill');
+  await form.locator('select').first().selectOption({ label: 'Wardrobe – 2 doors' }); await form.getByLabel('Where').selectOption('1'); await form.getByLabel(/^Widest module/).fill('1100'); await form.getByRole('button', { name: /^(Place|Fill|Add)/ }).click();
+  await expect.poll(async () => (await parts()).length).toBeGreaterThan(before + 1); const count = (await parts()).length - before;
+  await page.locator('.home-elevation-svg [data-hit="move"]').first().click();
+  const loft = page.getByRole('region', { name: 'Loft' }); await expect(loft).toContainText('a separate empty body');
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-offer.png' });
+  await loft.getByRole('button', { name: `Add loft above all ${count}` }).click();
+  await expect.poll(async () => (await parts()).filter(part => part.product === 'cabinet:custom-loft').length).toBe(count);
+  const made = (await parts()).filter(part => part.group); expect(made.length).toBe(2 * count); expect(new Set(made.map(part => part.group)).size).toBe(1);
+  expect(new Set(made.filter(part => part.elevation === 0).map(part => Math.round(part.height)))).toEqual(new Set([2134]));
+  await expect(loft).toHaveCount(0); await expect(page.getByRole('region', { name: 'Whole cabinet' })).toContainText(`One cabinet of ${2 * count} parts`);
+  if (process.env.SHOT) { await page.screenshot({ path: process.env.SHOT + '-loft.png' }); await page.getByRole('button', { name: '3D', exact: true }).click(); await page.waitForTimeout(2000); await page.screenshot({ path: process.env.SHOT + '-loft3d.png' }); }
+  expect(errors).toEqual([]);
+});
