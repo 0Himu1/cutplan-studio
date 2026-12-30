@@ -4,7 +4,7 @@
  * and are built by the cabinet engine instead.
  */
 import type { Furniture, ParamValue } from './model.ts';
-import { CABINET_PRESETS, type CabinetPresetId } from '../furniture/presets.ts';
+import { CABINET_PRESETS, CUSTOM_PARTS, type CabinetPresetId } from '../furniture/presets.ts';
 import { syncCabinet } from './cabinetry.ts';
 import { FIXTURES } from './catalog-fixtures.ts';
 
@@ -33,7 +33,7 @@ export interface CatalogItem {
   liftable?: boolean;
   /** Set on cabinetry: the cabinet-engine preset that builds it (made in our workshop, goes to the cut list). */
   cabinet?: CabinetPresetId;
-  /** Made by importing a plan; not offered in the catalog panel. */
+  /** Made by importing a plan or by the Custom cabinet form; not offered in the catalog panel. */
   hidden?: boolean;
   /** The plan shows the item's own name instead of its tag. */
   named?: boolean;
@@ -148,6 +148,12 @@ const READY_MADE: CatalogItem[] = [
     wallFriendly: false, liftable: true, solid: true, hidden: true,
   },
   {
+    id: 'filler', label: 'Filler strip', tagPrefix: 'FL', rooms: [], description: 'A board that closes the space between a cabinet and the ceiling or a wall. It belongs to the cabinet beside it.',
+    limits: { width: { min: 3, max: 2438 }, depth: { min: 18, max: 18 }, height: { min: 3, max: 2438 } },
+    defaults: { width: 50, depth: 18, height: 2100, elevation: 0, params: {} }, presets: [], params: [],
+    wallFriendly: true, liftable: true, solid: true, hidden: true,
+  },
+  {
     id: 'floor-mark', label: 'Floor mark', tagPrefix: 'FM', rooms: [], description: 'Stairs or a void, marked on the floor at the real size.', named: true,
     limits: { width: { min: 10, max: 30_000 }, depth: { min: 10, max: 30_000 }, height: { min: 5, max: 100 } },
     defaults: { width: 1000, depth: 1000, height: 10, elevation: 0, params: { mark: 'void', treads: 0 } }, presets: [],
@@ -159,8 +165,8 @@ const READY_MADE: CatalogItem[] = [
   },
 ];
 
-const OPEN_FRONT: CabinetPresetId[] = ['open-shelf', 'corner-shelf', 'bookshelf', 'partition', 'study-hutch'];
-const CABINET_TAGS: Record<CabinetPresetId, string> = { 'kitchen-base-doors': 'KB', 'kitchen-base-drawers': 'KD', 'kitchen-sink': 'KS', 'kitchen-wall': 'KW', 'kitchen-wall-lift': 'KL', 'kitchen-wall-glass': 'KG', 'bookcase-glass-doors': 'BG', 'tall-pantry': 'TP', 'tall-appliance-housing': 'TA', 'tall-fridge-housing': 'TF', 'wardrobe-3-door-mirror': 'WM', 'wardrobe-2-door-panelled': 'WP', 'wardrobe-sliding-open-ends': 'WS', 'wardrobe-corner-doors': 'WC', 'wardrobe-corner-open': 'WL', 'wardrobe-kids-legs': 'WK', 'dresser-6-drawer': 'D6', 'chest-2-4-drawer': 'C6', 'chest-3-drawer': 'C3', 'dresser-8-drawer': 'D8', 'vanity-wall-2-drawer': 'VW', 'vanity-legs-2-drawer': 'VL', 'sideboard-2-door-legs': 'S2', 'sideboard-grooved-open': 'SG', 'sideboard-4-door-2-drawer': 'S4', 'sideboard-doors-drawers': 'SD', 'cupboard-2-door': 'CP', 'cupboard-with-base': 'CB', 'cupboard-glass-hutch': 'CH', 'tv-cube-staggered': 'TS', 'tv-bench-drop-doors': 'TD', 'tv-bench-open-drawers': 'TO', 'tv-cube-storage': 'TC', 'tv-bench-glass-doors': 'TG', 'pedestal-5-drawer': 'P5', 'pedestal-file-drawer': 'PF', 'drawer-unit-castors': 'DC', 'shoe-cabinet-2-bins': 'H2', 'shoe-cabinet-3-bins-open': 'H3', 'shoe-cabinet-4-bins-legs': 'H4', 'shoe-cabinet-drawer-bins-legs': 'HD', 'crockery-wall-recess': 'CW', 'display-tower-glass': 'DT', 'crockery-wall-loft': 'CL', 'display-wall-glass': 'DG', 'display-niche-drawers': 'DN', 'dressing-mirror-wall': 'DM', 'wash-display-wall': 'WD', 'entry-arch': 'EA', 'kitchen-stepped': 'KT', 'kitchen-pantry-wall': 'KP', 'dining-stepped': 'DS', 'dining-curved': 'DCW', 'study-bridge': 'STB', 'tv-bridge': 'TWB', 'wardrobe-lit-glass': 'WLG', 'vitrine-framed': 'VFG', 'arched-shop': 'ASW', 'tv-unit': 'TVU', 'open-shelf': 'OS', 'corner-shelf': 'CS', bookshelf: 'BK', partition: 'PT', showcase: 'SC', 'crockery-unit': 'CR', 'dressing-unit': 'DR', 'study-unit': 'SU', 'study-hutch': 'SH', 'wardrobe-2-door': 'WR', 'wardrobe-2-door-sliding': 'WR', 'wardrobe-3-door': 'WR', 'bedside-table': 'BS' };
+const OPEN_FRONT: CabinetPresetId[] = ['open-shelf', 'corner-shelf', 'bookshelf', 'partition', 'study-hutch', 'custom-open'];
+const CABINET_TAGS: Record<CabinetPresetId, string> = { 'kitchen-base-doors': 'KB', 'kitchen-base-drawers': 'KD', 'kitchen-sink': 'KS', 'kitchen-wall': 'KW', 'kitchen-wall-lift': 'KL', 'kitchen-wall-glass': 'KG', 'bookcase-glass-doors': 'BG', 'tall-pantry': 'TP', 'tall-appliance-housing': 'TA', 'tall-fridge-housing': 'TF', 'wardrobe-3-door-mirror': 'WM', 'wardrobe-2-door-panelled': 'WP', 'wardrobe-sliding-open-ends': 'WS', 'wardrobe-corner-doors': 'WC', 'wardrobe-corner-open': 'WL', 'wardrobe-kids-legs': 'WK', 'dresser-6-drawer': 'D6', 'chest-2-4-drawer': 'C6', 'chest-3-drawer': 'C3', 'dresser-8-drawer': 'D8', 'vanity-wall-2-drawer': 'VW', 'vanity-legs-2-drawer': 'VL', 'sideboard-2-door-legs': 'S2', 'sideboard-grooved-open': 'SG', 'sideboard-4-door-2-drawer': 'S4', 'sideboard-doors-drawers': 'SD', 'cupboard-2-door': 'CP', 'cupboard-with-base': 'CB', 'cupboard-glass-hutch': 'CH', 'tv-cube-staggered': 'TS', 'tv-bench-drop-doors': 'TD', 'tv-bench-open-drawers': 'TO', 'tv-cube-storage': 'TC', 'tv-bench-glass-doors': 'TG', 'pedestal-5-drawer': 'P5', 'pedestal-file-drawer': 'PF', 'drawer-unit-castors': 'DC', 'shoe-cabinet-2-bins': 'H2', 'shoe-cabinet-3-bins-open': 'H3', 'shoe-cabinet-4-bins-legs': 'H4', 'shoe-cabinet-drawer-bins-legs': 'HD', 'crockery-wall-recess': 'CW', 'display-tower-glass': 'DT', 'crockery-wall-loft': 'CL', 'display-wall-glass': 'DG', 'display-niche-drawers': 'DN', 'dressing-mirror-wall': 'DM', 'wash-display-wall': 'WD', 'entry-arch': 'EA', 'kitchen-stepped': 'KT', 'kitchen-pantry-wall': 'KP', 'dining-stepped': 'DS', 'dining-curved': 'DCW', 'study-bridge': 'STB', 'tv-bridge': 'TWB', 'wardrobe-lit-glass': 'WLG', 'vitrine-framed': 'VFG', 'arched-shop': 'ASW', 'tv-unit': 'TVU', 'open-shelf': 'OS', 'corner-shelf': 'CS', bookshelf: 'BK', partition: 'PT', showcase: 'SC', 'crockery-unit': 'CR', 'dressing-unit': 'DR', 'study-unit': 'SU', 'study-hutch': 'SH', 'wardrobe-2-door': 'WR', 'wardrobe-2-door-sliding': 'WR', 'wardrobe-3-door': 'WR', 'bedside-table': 'BS', 'custom-hanging': 'CC', 'custom-shelves': 'CC', 'custom-drawers': 'CC', 'custom-open': 'CC', 'custom-wall': 'CW', 'custom-loft': 'LF' };
 const CABINET_PARAMS: ParamSpec[] = [
   { key: 'doors', label: 'Doors', kind: 'choice', options: [{ value: 'preset', label: 'As designed' }, { value: 'slab', label: 'Wooden' }, { value: 'shaker', label: 'Shaker' }, { value: 'grooved', label: 'Grooved' }, { value: 'mirror', label: 'Mirror' }, { value: 'glass-alu', label: 'Glass · aluminium frame' }, { value: 'glass-wood', label: 'Glass · wooden frame' }, { value: 'none', label: 'No doors' }] },
   { key: 'doorKind', label: 'Opening', kind: 'choice', options: [{ value: 'preset', label: 'As designed' }, { value: 'hinged', label: 'Hinged' }, { value: 'sliding', label: 'Sliding' }] },
@@ -169,13 +175,13 @@ const CABINET_PARAMS: ParamSpec[] = [
   { key: 'custom', label: 'Custom layout', kind: 'choice', options: [{ value: 'no', label: 'No' }, { value: 'yes', label: 'Yes' }] },
 ];
 /** Cabinetry products: one catalog entry per cabinet-engine preset. */
-const CABINETRY: CatalogItem[] = CABINET_PRESETS.map(p => ({
+const CABINETRY: CatalogItem[] = [...CABINET_PRESETS, ...CUSTOM_PARTS].map(p => ({
   id: `cabinet:${p.id}`, label: p.label, tagPrefix: CABINET_TAGS[p.id], rooms: p.rooms, description: p.description, cabinet: p.id,
   limits: { width: { min: p.limits.widthMm[0], max: p.limits.widthMm[1] }, depth: { min: p.limits.depthMm[0], max: p.limits.depthMm[1] }, height: { min: p.limits.heightMm[0], max: p.limits.heightMm[1] } },
   defaults: { width: p.widthMm, depth: p.depthMm, height: p.heightMm, elevation: p.elevationMm, params: { doors: 'preset', doorKind: 'preset', handle: 'preset', hinge: 'auto', custom: 'no' } },
   presets: [], params: CABINET_PARAMS,
   clearance: OPEN_FRONT.includes(p.id) ? undefined : { front: p.id.startsWith('wardrobe') ? 700 : 600, reason: 'Leave room to open the doors and drawers' },
-  wallFriendly: true, liftable: p.mounting === 'wall', solid: true,
+  wallFriendly: true, liftable: p.mounting === 'wall', solid: true, ...(p.id.startsWith('custom-') ? { hidden: true } : {}),
 }));
 export const CATALOG: CatalogItem[] = [...READY_MADE, ...FIXTURES, ...CABINETRY];
 

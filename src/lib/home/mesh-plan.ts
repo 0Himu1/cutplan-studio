@@ -83,7 +83,7 @@ function cutOut(polygon: Vec[], hole: Vec[]): Vec[][] | null {
 }
 
 /** A wall and a column that fill the same space show stripes, so the column keeps it and the wall gives way. */
-function cutColumns(prisms: Prism[], columns: Column[]): Prism[] {
+export function cutColumns(prisms: Prism[], columns: Column[]): Prism[] {
   return columns.reduce((list, column) => {
     const hole = columnFootprint(column);
     return list.flatMap(prism => {
@@ -148,7 +148,7 @@ function doorPrimitives(home: HomeData, wall: Wall, door: Door, top: number, ope
 }
 
 /** +1 or -1: the wall side that is outside every room (casements open outward). */
-function outwardSide(home: HomeData, wall: Wall, offset: number, rooms: Room[]): 1 | -1 {
+export function outwardSide(home: HomeData, wall: Wall, offset: number, rooms: Room[]): 1 | -1 {
   const probe = fromWallLocal(home, wall, offset, wall.thickness / 2 + 300);
   return rooms.some(room => pointInPolygon(probe, room.inner)) ? -1 : 1;
 }

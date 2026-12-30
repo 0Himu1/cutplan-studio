@@ -7,18 +7,28 @@ export function readDae(text: string): ReadModel {
   const attr = (tag: string, name: string) => plain(tag.match(new RegExp(` ${name}="([^"]*)"`))?.[1] ?? ''), numbers = (s: string) => s.trim().split(/\s+/).map(Number);
   const names = new Map([...text.matchAll(/<material [^>]*>/g)].map(([tag]) => [attr(tag, 'id'), attr(tag, 'name')]));
   const shapes = new Map([...text.matchAll(/<geometry id="([^"]+)"[^>]*>([\s\S]*?)<\/geometry>/g)].map(([, id, body]) => [id, { points: numbers(body.match(/-positions-array" count="\d+">([^<]*)</)![1]), used: [...body.matchAll(/<p>([^<]*)<\/p>/g)].flatMap(m => numbers(m[1])) }]));
+  // Corners are given with Y up, whatever the file has.
+  const high = text.includes('<up_axis>Z_UP</up_axis>');
+  // Put the content of each library node in the place where it is used.
+  const library = new Map<string, string>(), open: { id: string; from: number }[] = [], shelf = text.match(/<library_nodes>([\s\S]*)<\/library_nodes>/)?.[1] ?? '';
+  for (const m of shelf.matchAll(/<node [^>]*>|<\/node>/g)) {
+    if (m[0] !== '</node>') { open.push({ id: attr(m[0], 'id'), from: m.index + m[0].length }); continue; }
+    const { id, from } = open.pop()!; if (!open.length) library.set(id, shelf.slice(from, m.index));
+  }
+  const filled = (body: string): string => body.replace(/<instance_node url="#([^"]+)"\/>/g, (_, id) => { const inside = library.get(id); if (inside === undefined) throw new Error('A component is not in the file.'); return filled(inside); });
   const stack: { name: string; matrix?: number[] }[] = [], parts: ReadPart[] = [];
-  for (const [tag] of text.slice(text.indexOf('<visual_scene ')).matchAll(/<node [^>]*>|<\/node>|<matrix[^>]*>[^<]*<\/matrix>|<instance_geometry [^>]*>|<instance_material [^>]*>/g)) {
+  for (const [tag] of filled(text.slice(text.indexOf('<visual_scene '))).matchAll(/<node [^>]*>|<\/node>|<matrix[^>]*>[^<]*<\/matrix>|<instance_geometry [^>]*>|<instance_material [^>]*>/g)) {
     if (tag.startsWith('<node')) stack.push({ name: attr(tag, 'name') });
     else if (tag === '</node>') { if (!stack.pop()) throw new Error('A node is closed twice.'); }
     else if (tag.startsWith('<matrix')) stack.at(-1)!.matrix = numbers(tag.replace(/<[^>]*>/g, ''));
     else if (tag.startsWith('<instance_material')) { const name = names.get(attr(tag, 'target').slice(1)); if (!name) throw new Error('A part uses a material that is not in the file.'); parts.at(-1)!.materials.push(name); }
     else {
-      const shape = shapes.get(attr(tag, 'url').slice(1)), m = stack.at(-1)!.matrix!;
-      if (!shape || stack.slice(0, -1).some(n => n.matrix)) throw new Error('Unexpected part in the file.');
+      const shape = shapes.get(attr(tag, 'url').slice(1));
+      if (!shape || !stack.at(-1)!.matrix) throw new Error('Unexpected part in the file.');
       parts.push({ name: stack.at(-1)!.name, groups: stack.slice(1, -1).map(n => n.name), materials: [], corners: shape.used.map(i => {
         const p = shape.points.slice(i * 3, i * 3 + 3); if (p.length < 3) throw new Error('A triangle has no corner.');
-        return [0, 4, 8].map(r => m[r] * p[0] + m[r + 1] * p[1] + m[r + 2] * p[2] + m[r + 3]);
+        const [x, y, z] = stack.reduceRight((q, { matrix: m }) => m ? [0, 4, 8].map(r => m[r] * q[0] + m[r + 1] * q[1] + m[r + 2] * q[2] + m[r + 3]) : q, p);
+        return high ? [x, z, -y] : [x, y, z];
       }) });
     }
   }

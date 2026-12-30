@@ -8,19 +8,20 @@ import { ArrowLeft, Bookmark, Camera, Check, DoorOpen, Download, Expand, Footpri
 import { ThemeToggle } from '@/components/theme-toggle';
 import { EditorDialog } from '@/components/furniture/editor-dialog';
 import { UnitOptions, useMeasurementUnit } from '@/components/measurement/unit-provider';
-import { deleteElements, updateElement } from '@/lib/home/geometry';
+import { deleteElements } from '@/lib/home/geometry';
 import { catalogItem } from '@/lib/home/catalog';
-import { moveFurnitureTo, nextTag, withAnchor } from '@/lib/home/placement';
+import { copyWhole, moveWhole, wholeOf } from '@/lib/home/cabinet-group';
+import { moveFurnitureTo } from '@/lib/home/placement';
 import { layoutWarnings } from '@/lib/home/clearances';
 import { historyOf, pushHistory, redoHistory, undoHistory, type HistoryOf } from '@/lib/history';
-import { BEAM_DEFAULT, BALCONY_DEFAULT, COLUMN_DEFAULT, DOOR_DEFAULTS, WALL_DEFAULTS, WINDOW_DEFAULTS, elementLabel, homeKey, type HomeData, type HomeProject, type RoomMeta, type SavedView, type Vec } from '@/lib/home/model';
+import { type Furniture, BEAM_DEFAULT, BALCONY_DEFAULT, COLUMN_DEFAULT, DOOR_DEFAULTS, LEVEL_DEFAULT, WALL_DEFAULTS, WINDOW_DEFAULTS, elementLabel, homeKey, type HomeData, type HomeProject, type RoomMeta, type SavedView, type Vec } from '@/lib/home/model';
 import { detectRooms, totalArea } from '@/lib/home/rooms';
 import { SNAP_LABELS } from '@/lib/home/snap';
 import { deleteHome, renameHome, saveHome } from '@/lib/home/store';
 import { UNIT_LABELS, UNIT_SHORT, formatArea, formatMeasurement, lengthText, parseLength, type MeasurementUnit } from '@/lib/measurement';
 import { HomePlan, type CursorInfo, type Placing, type Selection, type ToolParams, type ViewCommand } from './home-plan';
 import { HomeCatalog } from './home-catalog';
-import { HomeElevation } from './home-elevation';
+import { HomeElevation, type ElevationForm } from './home-elevation';
 import { faceOf, roomFaces, type Face } from '@/lib/home/elevation';
 import { HomeInspector } from './home-inspector';
 import { TracePanel } from './home-trace-panel';
@@ -38,7 +39,7 @@ type Mode = 'plan' | '3d' | 'walk' | 'elevation';
 type SaveState = 'saved' | 'saving' | 'unsaved' | 'error';
 
 const DEFAULT_PARAMS: ToolParams = {
-  wallThickness: WALL_DEFAULTS.exterior.thickness, wallHeight: 2800,
+  wallThickness: WALL_DEFAULTS.exterior.thickness, wallHeight: LEVEL_DEFAULT.height,
   doorWidth: DOOR_DEFAULTS.swing.width, doorHeight: DOOR_DEFAULTS.swing.height,
   windowWidth: WINDOW_DEFAULTS.casement.width, windowHeight: WINDOW_DEFAULTS.casement.height, windowSill: WINDOW_DEFAULTS.casement.sill,
   columnWidth: COLUMN_DEFAULT.width, columnDepth: COLUMN_DEFAULT.depth,
@@ -142,7 +143,7 @@ export function HomeEditor({ project }: { project: HomeProject }) {
     });
   };
   const selectedId = selection?.kind === 'element' ? selection.id : null;
-  const remove = () => { if (!selectedId) return; commit(deleteElements(present, [selectedId])); setSelection(null); };
+  const remove = () => { if (!selectedId) return; commit(deleteElements(present, wholeOf(present, selectedId))); setSelection(null); };
   const renameRoom = (key: string, patch: Partial<RoomMeta>) => {
     const room = rooms.find(item => item.key === key);
     if (!room) return;
@@ -167,7 +168,7 @@ export function HomeEditor({ project }: { project: HomeProject }) {
   };
   const view = (kind: ViewCommand['kind']) => setViewCommand(previous => ({ kind, serial: previous.serial + 1 }));
   const faces = useMemo(() => roomFaces(current, rooms), [current, rooms]);
-  const [elevationFace, setElevationFace] = useState<Face | null>(null);
+  const [elevationFace, setElevationFace] = useState<Face | null>(null), [elevationForm, setElevationForm] = useState<ElevationForm>(null);
   /** Elevation of the selected wall/item's wall face, else the last one viewed, else the first room wall. */
   const enterElevation = () => {
     const fromSelection = selectedId ? faceOf(present, rooms, selectedId) : null;
@@ -188,23 +189,21 @@ export function HomeEditor({ project }: { project: HomeProject }) {
   function furnitureKey(event: ReactKeyboardEvent<HTMLElement>, key: string): boolean {
     const f = selectedId ? present.elements[selectedId] : undefined;
     if (f?.kind !== 'furniture' || mode === 'walk') return false;
-    const apply = (next: typeof f) => { const result = updateElement(present, next); if (result !== present) commit(result); };
-    if (key === 'l' && event.shiftKey) { event.preventDefault(); apply({ ...f, locked: !f.locked || undefined }); return true; }
+    // A part of a custom cabinet takes the whole cabinet along.
+    const apply = (move: (item: Furniture) => Furniture) => { const result = moveWhole(present, f, move); if (result !== present) commit(result); };
+    if (key === 'l' && event.shiftKey) { event.preventDefault(); apply(item => ({ ...item, locked: !f.locked || undefined })); return true; }
     if (f.locked) return false;
-    if (key === 'r') { event.preventDefault(); const { anchor: _wall, ...free } = f; void _wall; apply({ ...free, rotation: (f.rotation + 90) % 360 }); return true; }
+    if (key === 'r') { event.preventDefault(); apply(({ anchor: _wall, ...free }) => { void _wall; return { ...free, rotation: (f.rotation + 90) % 360 }; }); return true; }
     const arrows: Record<string, Vec> = { arrowleft: { x: -1, y: 0 }, arrowright: { x: 1, y: 0 }, arrowup: { x: 0, y: -1 }, arrowdown: { x: 0, y: 1 } };
-    if (arrows[key]) { event.preventDefault(); const step = event.shiftKey ? 100 : 10; apply(moveFurnitureTo(present, f, { x: f.x + arrows[key].x * step, y: f.y + arrows[key].y * step })); return true; }
+    if (arrows[key]) { event.preventDefault(); const step = event.shiftKey ? 100 : 10; apply(item => moveFurnitureTo(present, item, { x: item.x + arrows[key].x * step, y: item.y + arrows[key].y * step })); return true; }
     return false;
   }
   /** Ctrl+D: copy the selected item next to itself (along its wall when attached). */
   function duplicate() {
-    const f = selectedId ? present.elements[selectedId] : undefined, item = f?.kind === 'furniture' ? catalogItem(f.product) : undefined;
-    if (f?.kind !== 'furniture' || !item) return;
-    const id = crypto.randomUUID(), base = { ...f, id, tag: nextTag(present, item.tagPrefix), locked: undefined };
-    let copy = f.anchor ? withAnchor(present, base, { ...f.anchor, offset: f.anchor.offset + f.width + 100 }) : null;
-    copy ??= { ...base, anchor: undefined, x: f.x + 300, y: f.y + 300 };
-    commit(updateElement({ ...present, elements: { ...present.elements, [id]: copy } }, copy));
-    setSelection({ kind: 'element', id });
+    const f = selectedId ? present.elements[selectedId] : undefined, copy = f?.kind === 'furniture' && catalogItem(f.product) ? copyWhole(present, f, () => crypto.randomUUID()) : null;
+    if (!copy) return;
+    commit(copy.home);
+    setSelection({ kind: 'element', id: copy.id });
   }
 
   function keyboard(event: ReactKeyboardEvent<HTMLElement>) {
@@ -288,14 +287,14 @@ export function HomeEditor({ project }: { project: HomeProject }) {
           warned={warned} showClearances={toggles.clearances} trace={trace.picture && trace.place ? { url: trace.url, picture: trace.picture, place: trace.place, mode: traceOpen && !selection ? trace.mode : null, points: trace.points, thickness: trace.thickness, onPoint: trace.onPoint, onPlace: trace.change } : null} placing={tool === 'furniture' ? placing : null} onPlaced={id => { setPlacing(null); setTool('select'); setSelection({ kind: 'element', id }); }}
           onSelect={setSelection} onCommit={commit} onPreview={setPreview} onCursor={setCursor}
           onEnterRoom={point => enterWalk(point)} onCancel={() => { if (placing) setPlacing(null); else if (selection) setSelection(null); else setTool('select'); }} />
-          : mode === 'elevation' && elevationFace ? <HomeElevation home={current} face={elevationFace} faces={faces} selectedId={selectedId} unit={unit} onFace={setElevationFace} onSelect={id => setSelection(id ? { kind: 'element', id } : null)} onCommit={commit} onPreview={setPreview} />
+          : mode === 'elevation' && elevationFace ? <HomeElevation form={elevationForm} onForm={setElevationForm} home={current} face={elevationFace} faces={faces} selectedId={selectedId} unit={unit} onFace={setElevationFace} onSelect={id => setSelection(id ? { kind: 'element', id } : null)} onCommit={commit} onPreview={setPreview} />
           : <HomeViewport home={current} rooms={rooms} mode={mode === 'walk' ? 'walk' : 'orbit'} cutaway={toggles.cutaway} bright={toggles.bright} ceiling={toggles.ceiling} lights={toggles.lights} handle={viewport} goTo={goTo} openAll={toggles.open} selectedId={selectedId} walkStart={walkStart} viewCommand={viewCommand}
             onSelect={id => setSelection(!id || id.startsWith('kitchen:') ? null : id.startsWith('room:') ? { kind: 'room', key: id.slice(5) } : { kind: 'element', id })} onUnavailable={() => { setWebgl(false); setMode('plan'); }} />}
         {mode === 'plan' && empty && !trace.picture && <p className="cad-center pointer-events-none" role="status">An empty floor. Press <b>W</b> or choose the Wall tool, then click to place corners.</p>}
-        {mode === 'plan' && tool === 'furniture' && <HomeCatalog onKitchen={()=>{chooseTool('select');setKitchen({id:present.kitchens?.[0]?.id});}} placing={placing} onPick={(product, preset) => setPlacing({ product, preset })} onClose={() => { setPlacing(null); setTool('select'); }} />}
+        {mode === 'plan' && tool === 'furniture' && <HomeCatalog onCustom={faces.length ? () => { setPlacing(null); setTool('select'); setElevationForm('custom'); enterElevation(); } : undefined} onKitchen={()=>{chooseTool('select');setKitchen({id:present.kitchens?.[0]?.id});}} placing={placing} onPick={(product, preset) => setPlacing({ product, preset })} onClose={() => { setPlacing(null); setTool('select'); }} />}
         {mode === 'plan' && !(traceOpen && !selection) && <p className="home-hint">{HINTS[tool]}</p>}
         {mode === 'plan' && trace.place && !trace.place.scale && !trace.place.hidden && tool !== 'select' && tool !== 'pan' && <p role="status" className="home-notice">The picture behind the plan has no size yet, so walls drawn on it will be wrong. Open Trace a picture and set its size.</p>}
-        {mode === 'elevation' && <p className="home-hint">Drag an item to slide it along the wall (and up, for wall-hung units) · drag its side or top handles to resize · Fill this wall adds equal modules.</p>}
+        {mode === 'elevation' && <p className="home-hint">Drag an item to slide it along the wall (and up, for wall-hung units) · Ctrl+D copies it · drag its side or top handles to resize · Custom cabinet makes one of any size · Fill this wall adds equal modules.</p>}
         {mode === '3d' && <p className="home-hint">Drag to orbit · right-drag to pan · scroll to zoom · double-click a door or window to open or close it.</p>}
         {pictureError && (mode === '3d' || mode === 'walk') && <p role="alert" className="home-notice">{pictureError}</p>}
         {mode === 'walk' && <p className="home-hint">Drag to look around · W A S D or arrow keys to move · click a door or window to open or close it · O opens or closes everything.</p>}
@@ -319,7 +318,7 @@ export function HomeEditor({ project }: { project: HomeProject }) {
       <HomeInspector home={present} rooms={rooms} selection={null} unit={unit} onCommit={commit} onRename={renameRoom} />
     </EditorDialog>}
     {selection && <EditorDialog docked title={selectedLabel ?? 'Properties'} onClose={() => setSelection(null)}>
-      <HomeInspector key={selection.kind === 'room' ? selection.key : selection.id} home={present} rooms={rooms} selection={selection} unit={unit} onCommit={commit} onRename={renameRoom} />
+      <HomeInspector key={selection.kind === 'room' ? selection.key : selection.id} onEditWhole={() => { if (!selectedId) return; enterElevation(); setElevationForm({ edit: selectedId }); setSelection(null); }} home={present} rooms={rooms} selection={selection} unit={unit} onCommit={commit} onRename={renameRoom} />
     </EditorDialog>}
     {kitchen&&<KitchenEditor key={kitchen.id??'new'} home={present} initialId={kitchen.id} initialBay={kitchen.bay}
       onSwitch={id=>setKitchen({id})} onClose={()=>setKitchen(null)}

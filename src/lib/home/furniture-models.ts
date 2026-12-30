@@ -139,6 +139,7 @@ export function furniturePrimitives(f: Furniture): Primitive[] {
       return [lcyl(p, 0, 0, r * 0.55, 0, f.height * 0.32, 'pot'), lcyl(p, 0, 0, r, f.height * 0.32, f.height * 0.8, 'leaf'), lcyl(p, 0, 0, r * 0.6, f.height * 0.8, f.height, 'leaf')];
     }
     case 'shape': return f.outline ? [{ type: 'prism', elementId: p.id, material: 'wood', z0: p.elevation, z1: p.elevation + f.height, polygon: f.outline.map(([x, y]) => furnitureToPlan(p, x * f.width, y * f.depth)) }] : [lbox(p, 0, 0, f.width, f.depth, 0, f.height, 'wood')];
+    case 'filler': return [lbox(p, 0, 0, f.width, f.depth, 0, f.height, 'cab-front')];
     case 'floor-mark': return [lbox(p, 0, 0, f.width, f.depth, 0, f.height, f.params.mark === 'void' ? 'screen' : 'column')];
     default: return fixtureModel(p, f) ?? [lbox(p, 0, 0, f.width, f.depth, 0, f.height, 'wood')];
   }
@@ -199,6 +200,7 @@ export function planSymbol(f: Pick<Furniture, 'product' | 'width' | 'depth' | 'h
     case 'tv': return [rect(0, 0, w, d, 'fill'), { kind: 'line', x1: -w / 2, y1: d / 2 + 60, x2: w / 2, y2: d / 2 + 60, style: 'dash' }];
     case 'rug': return [rect(0, 0, w, d, 'dash'), rect(0, 0, w - 120, d - 120, 'detail')];
     case 'plant': { const r = Math.min(w, d) / 2; return [{ kind: 'circle', cx: 0, cy: 0, r, style: 'soft' }, ...[0, 60, 120].map(a => ({ kind: 'line' as const, x1: -r * Math.cos(a * DEG), y1: -r * Math.sin(a * DEG), x2: r * Math.cos(a * DEG), y2: r * Math.sin(a * DEG), style: 'detail' as const }))]; }
+    case 'filler': return [rect(0, 0, w, d, 'outline')];
     case 'shape': return [f.outline ? { kind: 'poly', style: 'outline', points: f.outline.map(([x, y]) => [x * w, y * d]) } : rect(0, 0, w, d, 'outline')];
     case 'floor-mark': {
       if (f.params.mark === 'void') return [rect(0, 0, w, d, 'dash'), { kind: 'line', x1: -w / 2, y1: top, x2: w / 2, y2: -top, style: 'dash' }, { kind: 'line', x1: w / 2, y1: top, x2: -w / 2, y2: -top, style: 'dash' }];

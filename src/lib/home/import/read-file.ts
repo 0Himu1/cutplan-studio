@@ -1,5 +1,6 @@
 /** Chooses a reader for a file from its content and name. Nothing leaves the computer. */
 import { guessRoles } from './layer-roles.ts';
+import { likelyUnit } from './likely-unit.ts';
 import { is360, read360 } from './read-360.ts';
 import type { DrawingFile } from './read-drawing.ts';
 import { DWG_HELP, type OpenDwg } from './read-dwg.ts';
@@ -27,9 +28,10 @@ export async function readPlanFile(name: string, bytes: Uint8Array, loadPdf: () 
   }
   if (type === 'dxf' || type === 'dwg') {
     if (type === 'dwg' && !options.openDwg) throw new ImportError(`DWG files cannot be opened here. ${DWG_HELP}`);
-    const { drawing, unit, lost } = type === 'dwg' ? await options.openDwg!(bytes) : readDxf(bytes);
+    const { drawing, unit, feetInches, lost } = type === 'dwg' ? await options.openDwg!(bytes) : readDxf(bytes);
     if (!drawing.inks.length) throw new ImportError([`There are no lines in this ${type.toUpperCase()} file.`, ...lost.slice(0, 3)].join(' '));
-    return { kind: 'drawing', file: { source: type, name: plain, drawing, guess: guessRoles(drawing.layers), scale: unit, lost } };
+    const guess = guessRoles(drawing.layers, drawing.labels), likely = unit === null ? likelyUnit(drawing, guess.roles, feetInches === true) : undefined;
+    return { kind: 'drawing', file: { source: type, name: plain, drawing, guess, scale: unit, ...(likely ? { likely } : {}), lost } };
   }
   const raw = parseJson(bytes);
   if (is360(raw)) return { kind: 'plan', draft: read360(raw) };

@@ -46,6 +46,8 @@ export type WallAnchor = { wallId: string; side: Side; offset: number; gap: numb
  * width runs across the front, depth front-to-back, height up from `elevation` (underside above the floor).
  */
 export interface Furniture extends Base { kind: 'furniture'; product: string; tag: string; x: number; y: number; rotation: number; width: number; depth: number; height: number; elevation: number; params: Record<string, ParamValue>; anchor?: WallAnchor; locked?: boolean;
+  /** Parts of one custom cabinet have the same group. */
+  group?: string;
   /** Cabinetry only: the cabinet-engine input that is manufactured (kept in step with the footprint). */
   cabinet?: FurnitureInput;
   /** Plain shapes and counters only: corner points as parts of the width and depth (-0.5 to 0.5), when the shape is not a rectangle. */
@@ -80,14 +82,16 @@ export interface HomeEnvelope { schemaVersion: 1; homes: HomeProject[] }
 export type HomeState = { status: 'loading' | 'ready' | 'unavailable' | 'corrupt' | 'newer-version'; homes: HomeProject[] };
 
 export const WALL_DEFAULTS: Record<WallRole, { thickness: number }> = { exterior: { thickness: 200 }, interior: { thickness: 115 }, partition: { thickness: 75 } };
-export const DOOR_DEFAULTS: Record<DoorType, { width: number; height: number }> = { swing: { width: 900, height: 2100 }, 'double-swing': { width: 1200, height: 2100 }, sliding: { width: 1800, height: 2100 }, open: { width: 900, height: 2100 } };
+/** Top of doors and windows: 84 in, as the 3D designer builds them. The sill is 30 in, walls are 114 in and the slab is 6 in. */
+const HEAD = 2133.6, SILL = 762;
+export const DOOR_DEFAULTS: Record<DoorType, { width: number; height: number }> = { swing: { width: 900, height: HEAD }, 'double-swing': { width: 1200, height: HEAD }, sliding: { width: 1800, height: HEAD }, open: { width: 900, height: HEAD } };
 export const WINDOW_DEFAULTS: Record<WindowType, { width: number; height: number; sill: number }> = {
-  casement: { width: 1200, height: 1200, sill: 900 }, sliding: { width: 1500, height: 1200, sill: 900 }, fixed: { width: 1000, height: 1500, sill: 600 }, vent: { width: 600, height: 400, sill: 1800 }
+  casement: { width: 1200, height: HEAD - SILL, sill: SILL }, sliding: { width: 1500, height: HEAD - SILL, sill: SILL }, fixed: { width: 1000, height: HEAD - 600, sill: 600 }, vent: { width: 600, height: 400, sill: HEAD - 400 }
 };
 export const COLUMN_DEFAULT = { width: 300, depth: 300 };
 export const BEAM_DEFAULT = { width: 230, depth: 450 };
 export const BALCONY_DEFAULT = { width: 2400, projection: 1200, slabThickness: 150, railingHeight: 1050 };
-export const LEVEL_DEFAULT = { height: 2800, slabThickness: 150 };
+export const LEVEL_DEFAULT = { height: 2895.6, slabThickness: 152.4 };
 
 export const KIND_LABELS: Record<ElementKind, string> = { wall: 'Wall', door: 'Door', window: 'Window', column: 'Column', beam: 'Beam', balcony: 'Balcony', furniture: 'Furniture' };
 export const WALL_LABELS: Record<WallRole, string> = { exterior: 'Exterior wall', interior: 'Interior wall', partition: 'Partition' };
@@ -165,7 +169,7 @@ function parseElement(id: string, raw: unknown): HomeElement | null {
       if (!item || !isRecord(raw.params)) return null;
       const params = validParams(item, raw.params);
       const { limits } = item;
-      const base = all<Omit<Furniture, 'name' | 'anchor' | 'locked'>>({ id, kind: 'furniture', product: item.id, tag: typeof raw.tag === 'string' && /^[\w-]{1,16}$/.test(raw.tag) ? raw.tag : null,
+      const base = all<Omit<Furniture, 'name' | 'anchor' | 'locked' | 'group'>>({ id, kind: 'furniture', product: item.id, tag: typeof raw.tag === 'string' && /^[\w-]{1,16}$/.test(raw.tag) ? raw.tag : null,
         x: coord(raw.x), y: coord(raw.y), rotation: num(raw.rotation, -360, 360), width: num(raw.width, limits.width.min, limits.width.max), depth: num(raw.depth, limits.depth.min, limits.depth.max), height: num(raw.height, limits.height.min, limits.height.max), elevation: num(raw.elevation, 0, 3000), params });
       if (!base) return null;
       let anchor: WallAnchor | undefined;
@@ -176,6 +180,7 @@ function parseElement(id: string, raw: unknown): HomeElement | null {
         anchor = parsed;
       }
       if (raw.locked !== undefined && typeof raw.locked !== 'boolean') return null;
+      if (raw.group !== undefined && (typeof raw.group !== 'string' || !ID.test(raw.group))) return null;
       // Cabinetry must carry a valid cabinet whose size matches its footprint; other items must not.
       let cabinet: FurnitureInput | undefined;
       if (item.cabinet) {
@@ -185,7 +190,7 @@ function parseElement(id: string, raw: unknown): HomeElement | null {
       } else if (raw.cabinet !== undefined) return null;
       const outline = raw.outline === undefined ? undefined : item.outlined ? parseOutline(raw.outline) : null;
       if (outline === null) return null;
-      return { ...base, ...name, ...(outline ? { outline } : {}), ...(anchor ? { anchor } : {}), ...(raw.locked ? { locked: true } : {}), ...(cabinet ? { cabinet } : {}) };
+      return { ...base, ...name, ...(outline ? { outline } : {}), ...(anchor ? { anchor } : {}), ...(raw.locked ? { locked: true } : {}), ...(raw.group !== undefined ? { group: raw.group } : {}), ...(cabinet ? { cabinet } : {}) };
     }
     default: return null;
   }

@@ -11,7 +11,7 @@ type Block = { base: Vec; entities: Entity[]; /** Its content is in another file
 /** Millimetres for each $INSUNITS value that a plan can use. */
 const UNITS: Record<number, number> = { 1: 25.4, 2: 304.8, 4: 1, 5: 10, 6: 1000, 14: 100 };
 const MAX_DEPTH = 8, STEPS = 48;
-export type DxfFile = { drawing: Drawing; /** Size of one drawing unit in mm, or null when the file does not say. */ unit: number | null; /** Things in the drawing that cannot be read, in words. */ lost: string[] };
+export type DxfFile = { drawing: Drawing; /** Size of one drawing unit in mm, or null when the file does not say. */ unit: number | null; /** Lengths are written as feet and inches, so one unit is one inch. */ feetInches?: boolean; /** Things in the drawing that cannot be read, in words. */ lost: string[] };
 /** Objects that never hold a wall or furniture line, so leaving them out needs no note. */
 const PLAIN = new Set(['HATCH', 'DIMENSION', 'ARC_DIMENSION', 'LARGE_RADIAL_DIMENSION', 'SOLID', 'TRACE', 'POINT', 'ATTRIB', 'ATTDEF', 'SEQEND', 'VERTEX', 'VIEWPORT', 'LEADER', 'MULTILEADER', 'MLEADER', 'TOLERANCE', 'WIPEOUT', 'XLINE', 'RAY']);
 const DRAWN = new Set(['LINE', 'ARC', 'CIRCLE', 'ELLIPSE', 'LWPOLYLINE', 'POLYLINE', 'SPLINE']);
@@ -93,15 +93,17 @@ function strokes(e: Entity): { points: Vec[]; closed: boolean; curve: boolean }[
   }
 }
 
-/** Text without DXF's own codes: %%d, \P, {\f...;}, \U+0041. */
-const plainText = (value: string) => cleanText(value.replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))).replace(/%%[dD]/g, '°').replace(/%%[cC]/g, 'Ø').replace(/%%[pP]/g, '±').replace(/%%[uUoO]/g, '').replace(/\\[PX~]/g, ' ').replace(/\\[A-Za-z][^;\\{}]*;/g, '').replace(/[{}]/g, ''), 120);
+/** Text without DXF's own codes: %%d, \P, {\f...;}, \U+0041, \L. */
+const plainText = (value: string) => cleanText(value.replace(/\\U\+([0-9A-Fa-f]{4})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))).replace(/%%[dD]/g, '°').replace(/%%[cC]/g, 'Ø').replace(/%%[pP]/g, '±').replace(/%%[uUoO]/g, '').replace(/\\[PX~]/g, ' ').replace(/\\[LlOoKk]/g, '').replace(/\\[A-Za-z][^;\\{}]*;/g, '').replace(/[{}]/g, ''), 120);
 
 export function readDxf(bytes: Uint8Array): DxfFile {
   const pairs = pairsOf(decode(bytes)), blocks = new Map<string, Block>(), hidden = new Set<string>();
-  let unit: number | null = null, entities: Entity[] | null = null;
+  let unit: number | null = null, feetInches = false, entities: Entity[] | null = null;
   for (let i = 0; i < pairs.length; i++) {
     const [code, value] = pairs[i];
     if (code === 9 && value === '$INSUNITS') unit = UNITS[Number(pairs[i + 1]?.[1])] ?? null;
+    // Architectural and engineering formats exist only for drawings in inches.
+    if (code === 9 && value === '$LUNITS') feetInches = ['3', '4'].includes(pairs[i + 1]?.[1]);
     if (code === 0 && value === 'LAYER') {
       const layer: Entity = { type: 'LAYER', codes: [] };
       for (let j = i + 1; j < pairs.length && pairs[j][0] !== 0; j++) layer.codes.push(pairs[j]);
@@ -164,7 +166,7 @@ export function readDxf(bytes: Uint8Array): DxfFile {
     }
   };
   visit(entities, IDENTITY, '0', undefined, 0);
-  return { drawing: { inks, labels, groups, layers: [...layers].sort() }, unit, lost: [
+  return { drawing: { inks, labels, groups, layers: [...layers].sort() }, unit, feetInches, lost: [
     ...[...linked].slice(0, 20).map(name => `${name}: this part is in another drawing file. Bind it in your CAD program, then save again.`),
     ...[...skipped].slice(0, 20).map(([type, count]) => `${count} × ${type}: this kind of object cannot be read.`)] };
 }

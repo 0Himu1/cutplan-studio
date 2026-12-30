@@ -6,7 +6,7 @@ export type DraftPart = { id: string; box: Box };
 export type DraftOpening = DraftPart & { label: string; kind: 'swing' | 'double' | 'sliding' | 'open'; /** Plan side of the hinge jamb. */ hinge: PlanSide | null; swing: PlanSide | null };
 export type DraftFurniture = { id: string; item: string | null; builtIn: boolean; name: string; front: PlanSide; mirror: boolean; x: number; y: number; width: number; depth: number; shape?: { x: number; y: number }[] };
 export type DraftStairs = DraftPart & { treads: number; /** Plan side the flight climbs to, when the drawing says so. */ up?: PlanSide | null };
-export type DraftRoom = { name: string; open: boolean; boxes: Box[] };
+export type DraftRoom = { name: string; open: boolean; boxes: Box[]; /** Width and depth written in the drawing, in either order. */ written?: [number, number] };
 /** Where the drawing sits on the PDF page, in PDF points from the bottom-left corner; plan units are inches, y up. */
 export type DraftPage = { index: number; pointsPerUnit: number; origin: [number, number]; /** Degrees the plan is turned on the page. */ angle?: number };
 export interface PlanDraft {

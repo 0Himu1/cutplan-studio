@@ -12,6 +12,10 @@ import { scheduleTotals } from '@/lib/furniture/purchased';
 import { updateElement, wallClearances } from '@/lib/home/geometry';
 import { homeData, type Furniture, type HomeData } from '@/lib/home/model';
 import { layoutWarnings } from '@/lib/home/clearances';
+import { groupBox, groupOf, join, partsOf, separate } from '@/lib/home/cabinet-group';
+import { CEILING_GAP, MAIN_HEIGHT, readCustom } from '@/lib/home/custom-cabinet';
+import { FILLER_GAP, addFillers, cutListCsv, fillersFit, fitOf, fittingNotes, isFiller, removeFillers } from '@/lib/home/fillers';
+import { addLoft, loftRow } from '@/lib/home/loft';
 import { nextTag } from '@/lib/home/placement';
 import type { FurnitureInput } from '@/lib/furniture/families';
 import { formatMeasurement, measurementNumber, type MeasurementUnit } from '@/lib/measurement';
@@ -41,8 +45,52 @@ function Length({ label, mm, onCommit }: { label: string; mm: number; onCommit: 
   return <div onBlur={commit} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }}><MeasurementInput label={label} value={raw ?? String(Math.round(mm * 10) / 10)} onChange={setRaw} /></div>;
 }
 
+/** Offers a loft for a placed wardrobe, and for the wardrobes side by side with it. */
+function LoftOffer({ home, f, unit, onCommit }: { home: HomeData; f: Furniture; unit: MeasurementUnit; onCommit: (next: HomeData) => void }) {
+  const show = useMemo(() => (mm: number) => formatMeasurement(Math.round(mm * 10) / 10, unit), [unit]);
+  const row = useMemo(() => loftRow(home, f.id), [home, f.id]);
+  const one = useMemo(() => row.length ? addLoft(home, row.slice(0, 1), () => crypto.randomUUID(), show) : null, [home, row, show]);
+  const all = useMemo(() => row.length > 1 ? addLoft(home, row, () => crypto.randomUUID(), show) : null, [home, row, show]);
+  if (!one) return null;
+  const best = all && !('error' in all) ? all : one, locked = row.some(item => item.locked);
+  return <section aria-label="Loft" className="mb-3 p-3 rounded-[var(--radius-surface)] [border:1px_solid_var(--border)] text-[length:12px]">
+    <p><strong>Up to the ceiling</strong></p>
+    <p className="mt-1 text-muted">{'error' in best ? best.error : `The wardrobe becomes ${show(MAIN_HEIGHT)} high, and a separate empty body of ${show(best.height)} stands on it. ${show(CEILING_GAP)} stays free for fitting.`}</p>
+    {all && 'error' in all && !('error' in one) && <p className="mt-1 text-muted">Not above all {row.length}: {all.error}</p>}
+    <div className="flex flex-wrap gap-2 mt-2">
+      {all && !('error' in all) && <button type="button" className="btn btn-main" disabled={locked} onClick={() => onCommit(all.home)}>Add loft above all {row.length}</button>}
+      <button type="button" className={best === one ? 'btn btn-main' : 'btn'} disabled={'error' in one || f.locked} onClick={() => { if (!('error' in one)) onCommit(one.home); }}>{row.length > 1 ? `Only above ${f.tag}` : 'Add loft above'}</button>
+    </div>
+  </section>;
+}
+
+/** Filler strips, the cut list and the fitting notes of a whole cabinet. */
+function Fitting({ home, parts, unit, onCommit }: { home: HomeData; parts: Furniture[]; unit: MeasurementUnit; onCommit: (next: HomeData) => void }) {
+  const show = (mm: number) => formatMeasurement(Math.round(mm * 10) / 10, unit);
+  const fit = useMemo(() => fitOf(home, parts), [home, parts]), ok = useMemo(() => fillersFit(home, parts), [home, parts]);
+  const strips = parts.filter(isFiller), locked = parts.some(part => part.locked);
+  if (!fit) return null;
+  const says = (gap: number | null) => gap === null ? 'door or window' : gap < FILLER_GAP.min ? 'closed' : gap > FILLER_GAP.max ? `${show(gap)}, too wide for a strip` : show(gap);
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([cutListCsv(parts)], { type: 'text/csv;charset=utf-8' })), link = document.createElement('a');
+    link.href = url; link.download = `cut-list-${parts[0].tag.replace(/[^\w-]+/g, '-')}.csv`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  return <section aria-label="Fitting" className="mb-3 p-3 rounded-[var(--radius-surface)] [border:1px_solid_var(--border)] text-[length:12px]">
+    <p><strong>Fitting</strong></p>
+    <p className="mt-1 text-muted">Space on the left: {says(fit.gaps.left)}. Right: {says(fit.gaps.right)}. Ceiling: {says(fit.gaps.top)}.</p>
+    {strips.length > 0 && <p className="mt-1 text-muted">{ok ? `${strips.length} filler ${strips.length > 1 ? 'strips close' : 'strip closes'} the space.` : 'The cabinet was moved or changed, so its filler strips no longer fit.'}</p>}
+    <div className="flex flex-wrap gap-2 mt-2">
+      {fit.strips.length > 0 && !(strips.length && ok) && <button type="button" className="btn btn-main" disabled={locked} onClick={() => onCommit(addFillers(home, parts, () => crypto.randomUUID()))}>{strips.length ? 'Update fillers' : 'Add fillers'}</button>}
+      {strips.length > 0 && <button type="button" className="btn" disabled={locked} onClick={() => onCommit(removeFillers(home, parts))}>Remove fillers</button>}
+      <button type="button" className="btn" onClick={download}>Cut list (CSV)</button>
+    </div>
+    <details className="mt-2"><summary>Fitting notes</summary><ol className="mt-1 pl-4 list-decimal text-muted">{fittingNotes(parts).map(note => <li key={note} className="mt-1">{note}</li>)}</ol>
+      <p className="mt-1 text-muted">Proposed. The workshop and the fitter must check joints, wall fixings and loads.</p></details>
+  </section>;
+}
+
 /** Step-by-step guide for a cabinet placed in the home; every step starts from working defaults. */
-export function CabinetInspector({ home, f, unit, onCommit }: { home: HomeData; f: Furniture; unit: MeasurementUnit; onCommit: (next: HomeData) => void }) {
+export function CabinetInspector({ onEditWhole, home, f, unit, onCommit }: { onEditWhole?: () => void; home: HomeData; f: Furniture; unit: MeasurementUnit; onCommit: (next: HomeData) => void }) {
   const [step, setStep] = useState<Step>('Type');
   const [errors, setErrors] = useState<string[]>([]);
   const [draft, setDraft] = useState<FurnitureInput | null>(null);
@@ -52,7 +100,7 @@ export function CabinetInspector({ home, f, unit, onCommit }: { home: HomeData; 
   if (!item || !preset || !f.cabinet) return <p className="cad-help">This cabinet is not in the catalog.</p>;
   const custom = f.params.custom === 'yes';
   const hasDoors = (f.cabinet.compartments ?? []).some(c => c.doorCount > 0) || f.cabinet.doorCount > 0;
-  const hints = cabinetHints(presetId, f.cabinet);
+  const hints = cabinetHints(presetId, f.cabinet), all = partsOf(home, f.id), parts = all.filter(part => !isFiller(part)), joined = groupOf(home, f.id).length > 0 && parts.length > 1, whole = parts.length ? groupBox(home, f, parts) : null, read = whole ? readCustom(home, parts) : null;
 
   /** Apply a change; blocking engine errors keep the previous design and explain why. */
   const change = (next: Furniture) => {
@@ -82,6 +130,17 @@ export function CabinetInspector({ home, f, unit, onCommit }: { home: HomeData; 
   };
 
   return <div className="home-inspector home-cabinet">
+    {whole && <section aria-label="Whole cabinet" className="mb-3 p-3 rounded-[var(--radius-surface)] [border:1px_solid_var(--border)] text-[length:12px]">
+      <p><strong>{joined ? `One cabinet of ${parts.length} parts` : parts.length > 1 ? `${parts.length} separate parts side by side` : 'Custom cabinet, one part'}</strong> · {formatMeasurement(Math.round(whole.width), unit)} wide × {formatMeasurement(Math.round(whole.height), unit)} high</p>
+      {parts.length > 1 && <p className="mt-1 text-muted">{joined ? 'Moving, copying and deleting take all parts.' : 'Join them to move, copy and delete them together.'} The steps below change only {f.tag}.</p>}
+      {read && 'error' in read && <p className="mt-1 text-muted">{read.error}</p>}
+      <div className="flex flex-wrap gap-2 mt-2">
+        <button type="button" className="btn btn-main" disabled={!read || 'error' in read || !onEditWhole || f.locked} onClick={onEditWhole}>Change whole cabinet</button>
+        {joined ? <button type="button" className="btn" onClick={() => onCommit(separate(home, f.id))}>Separate parts</button>
+          : parts.length > 1 && <button type="button" className="btn" onClick={() => onCommit(join(home, f.id, crypto.randomUUID()))}>Join {parts.length} parts into one cabinet</button>}</div>
+    </section>}
+    {whole && <Fitting home={home} parts={all} unit={unit} onCommit={onCommit} />}
+    <LoftOffer home={home} f={f} unit={unit} onCommit={onCommit} />
     <div className="home-cabinet-preview">
       <CabinetFrontView input={f.cabinet} labels unit={unit} />
       <p>{preset.label}{custom ? ' · custom layout' : ''} · made in our workshop</p>
@@ -99,7 +158,7 @@ export function CabinetInspector({ home, f, unit, onCommit }: { home: HomeData; 
         </button>; })}
       </div>
       <details className="home-other-cabinets"><summary>Change to a different cabinet</summary>
-        <div className="home-chip-row">{CATALOG.filter(entry => entry.cabinet && !layoutsFor(presetId).includes(entry.cabinet)).map(entry => <button key={entry.id} type="button" onClick={() => switchLayout(entry.cabinet!)}>{entry.label}</button>)}</div>
+        <div className="home-chip-row">{CATALOG.filter(entry => entry.cabinet && !entry.hidden && !layoutsFor(presetId).includes(entry.cabinet)).map(entry => <button key={entry.id} type="button" onClick={() => switchLayout(entry.cabinet!)}>{entry.label}</button>)}</div>
       </details>
     </>}
 

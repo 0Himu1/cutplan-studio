@@ -1,6 +1,6 @@
 # Task record
 
-One place for any AI agent or developer to see what is pending, what was done and why. Last updated: **28 December 2026**.
+One place for any AI agent or developer to see what is pending, what was done and why. Last updated: **30 December 2026**.
 
 ## How to use this file
 
@@ -21,14 +21,14 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | Item | State |
 | --- | --- |
 | Production branch | `main`, last changed by [pull request 8](https://github.com/0Himu1/cutplan-studio/pull/8) on 30 December 2026 (T-03) |
-| Work not on `main` | None from the tasks below |
+| Work not on `main` | T-17 and T-18, joined on `feature/sketchup-base`, not pushed. T-19 on `feature/custom-cabinet`, which starts from it, not pushed |
 | Live site | [cutplan-studio.vercel.app](https://cutplan-studio.vercel.app). Merging into `main` deploys it. A new cabinet opened there without page errors on 23 December. |
 | Live material library | **Broken.** `/api/catalog` returned 503 on 23 and 25 December. See T-01. |
 | Hosted database | **Unreachable.** The address of the CutPlan Studio Supabase project does not exist in public DNS (checked 25 December). See T-01. |
 | Pending migration | `202612230001_cabinet_design_options.sql` is written and tested locally, **not applied**. See T-02. |
 | Local environment | `.env.local` on the main development machine holds placeholder Supabase values, so sign-in, cloud projects and the catalog cannot work there. Guest drafts do. |
 | Next.js | 16.5.3 since 30 December 2026 (T-03) |
-| Unit tests | 422 of 422 pass (30 December 2026) |
+| Unit tests | 422 of 422 pass on `main`; 485 of 485 with T-17, T-18 and T-19 (30 December 2026) |
 | Browser tests | 148 of 175 pass in the full run of 30 December 2026 on `chore/next-16.5.3`, 16 minutes with 2 workers. The 27 failures are exactly the T-05 list. |
 | Launch and manufacturing | Not approved. See the [current handoff](delivery/HANDOFF.md). |
 
@@ -54,6 +54,9 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | T-14 | Keep the owner's local folders out of `npm run lint` | Low | open | – |
 | T-15 | Select a part in 3D when it was picked in 2D or the cut list | Medium | open | – |
 | T-16 | Make buttons, fields and colours consistent | Medium | done | – |
+| T-17 | Make the SketchUp file a useful start for a designer | High | in progress | – |
+| T-18 | Import plans from other offices: several plans, loose wall lines, no unit | High | in progress | All 3 phases are built, not pushed. The owner's check, then a pull request |
+| T-19 | Custom cabinet of any size on a wall of a home | High | in progress | Phases 1 to 5 are built, not pushed. The owner's check |
 
 ### T-01 Restore the hosted Supabase project
 
@@ -211,6 +214,16 @@ Phase 1 is in `main` (pull request 5), and so are Phases 2 to 5 (pull request 6)
 - **New unit test:** `ui-scale.test.mjs` fails when a component brings its own text or corner size.
 - **Not checked:** cloud project screens against the real database (T-01), and a real phone (T-07).
 
+### T-18 Import plans from other offices
+
+- **Goal:** the owner chooses one floor from a drawing made by another office and gets its walls, doors, windows and rooms.
+- **State, 30 December 2026:** causes confirmed on three private drawings, and a wall reader for loose lines tried outside the app. Causes, trial and the three phases are under Phase 9 in [home-import.md](design/home-import.md).
+- **Phase 1, 30 December 2026:** the owner chooses one plan from a file, or draws a box, and a missing unit is proposed. Tried on the three drawings in the browser. Unit tests 433 of 433; types and lint pass; the build passes. Import and tracing browser tests 19 of 20. The one failure, `a dropped file opens the same preview`, fails the same way on the code before this work: without `.env.local` in the worktree, the sign-in check never answers and the test waits for it. The drop itself works. The full browser suite was not run.
+- **Phase 2, 30 December 2026:** walls are read from pairs of loose lines, without stairs and steps. Rooms close at columns drawn over walls. A few slanted lines no longer turn a level plan. Tried on seven plans from the three drawings: all found walls are built in B and C, and 45 of 48 and 30 of 33 in A. The numbers are in [home-import.md](design/home-import.md). Unit tests 444 of 444; types, lint and the build pass. Import and tracing browser tests 19 of 20, with the same known failure. The full browser suite was not run.
+- **Phase 3, 30 December 2026:** layer names, doors, windows, doorways and room names are read, and written room sizes are compared with the built rooms. On seven plans every wall, window and door that is found is built within 3.2 mm. 7 of 23 written room sizes agree, all to the inch; most of the others stand in spaces that do not close. Unit tests 449 of 449; types, lint and the build pass. Import and tracing browser tests 20 of 21, with the same known failure. The full browser suite was not run.
+- **Not finished:** some rooms do not close, mostly on the first floor of A and in the flat of C. The reasons are in [home-import.md](design/home-import.md).
+- **Next:** the owner tries the three drawings. It is joined with T-17 on `feature/sketchup-base`. Then ask for a pull request.
+- **Rule:** the three drawings, their names and their pictures stay out of this repository. Tests use invented drawings.
 ## Completed work
 
 ### The click editor (22–23 December 2026)
@@ -286,6 +299,40 @@ Nine tests in six files passed on most runs but not all. Only test code changed.
 - **The 3D scene is created once.** Update it in place and do not move the camera on an edit.
 - **Screen, print and PDF share one list of lines.** Do not draw them separately.
 
+### T-19 Custom cabinet of any size
+
+- **Why:** the owner could not put a 96 inch cabinet on a bedroom wall. Every template has its own largest width, and no wardrobe goes up to the ceiling.
+- **Branch:** `feature/custom-cabinet`, from `feature/sketchup-base`.
+- **Phase 1, 30 December 2026: built.** In a home, **Custom cabinet** (furniture catalog or Elevation) takes a wall, width, height, depth, doors and height above the floor. The app divides the width into parts of 300 to 1200 mm. A typed part width stays, and the others share the rest. Above 2400 mm it adds a second row, because a side is cut from a 2438 mm sheet (changed in phase 3). The outline shows on the wall while typing. Unit tests 470 of 470; types and lint pass; all 38 browser tests of the home and `cabinet-everywhere` pass, one of them new. The full browser run and the production build were not repeated.
+- **How:** each part is a normal cabinet of the home, so cut list, drawings, inspector and export work as before. Rules are in `src/lib/home/custom-cabinet.ts`, the five kinds of parts in `CUSTOM_PARTS` in `presets.ts` (not in the template library), the form in `home-custom-cabinet.tsx`. No new saved option, so no migration.
+- **Phase 2, 30 December 2026: built.** The parts of one custom cabinet share a new optional field `group` on the furniture of a home. Dragging, arrow keys, turning, locking, copying and deleting take all parts; size, doors and inside stay edits of one part. **Change whole cabinet** reads the placed cabinet back into the form, and a part of the same kind at the same place keeps its tag, doors and hand-made layout. **Separate parts** and **Join parts** split and join, also for cabinets placed in phase 1. **Change whole cabinet** also shows for custom parts that are not joined and for a cabinet of one part (added after the owner could not find the button). Rules are in `src/lib/home/cabinet-group.ts`. Keyboard shortcuts now work after a click in Elevation. Unit tests 474 of 474; types, lint and the build pass; full browser run: 157 of 184 in 17 minutes, and the 27 failures are exactly the T-05 list.
+- **Phase 3, loft, 30 December 2026: built.** The owner: in a full-height cabinet, what is above 7 ft is a different body. The lower body is now 84 in high and the loft on it has its own sides, top, bottom, back and doors. The owner chose 84 in, the depth of the lower body and no shelf. All of these can be changed in the form, also the doors of the loft. A rest under 300 mm stays part of the lower body when that fits a sheet. **Up to the ceiling** leaves 1 in for fitting. A cabinet placed before keeps its own division until it is changed. New kind of part: `custom-loft`. Unit tests 475 of 475; types and lint pass. Browser tests of the home and `cabinet-everywhere`: 34 of 39 passed; the 5 failures, all in `cabinet-everywhere`, waited for the 3D editor while other checks ran, and that file passed 6 of 6 when run alone. The full browser run and the production build were not repeated.
+- **Phase 4, loft on a placed wardrobe, 30 December 2026: built.** A straight wardrobe from a template that stands against a wall offers **Add loft above**, and **Add loft above all** for the wardrobes side by side with it. The wardrobe becomes 84 in high, also when it was lower. Empty bodies stand on it up to 1 in below the ceiling, with door lines above the door lines below, and the doors and handles of the wardrobe. All of it moves, copies and deletes as one. Not offered for corner wardrobes and the low children's wardrobe. Rules are in `src/lib/home/loft.ts`. Unit tests 479 of 479; types, lint and the build pass. Full browser run: 157 of 185 in 20 minutes; 27 failures are the T-05 list. The other one, `tables-nesting` (sheet view), waits 5 seconds for the 3D picture and failed 2 of 5 times when run alone. It does not use the files of this phase; it was not compared with an older version.
+- **Limits of phase 4:** a single door of 600 mm or wider gets two loft doors above it. A cabinet with a template wardrobe in it cannot be changed with **Change whole cabinet**.
+- **Phase 5, fillers, cut list and notes, 30 December 2026: built.** A placed custom cabinet, or wardrobes with a loft, has a section **Fitting**. It shows the free space at both sides and the ceiling. **Add fillers** closes a space of 3 to 100 mm with 18 mm strips behind the line of the doors; not beside a door or window. The strips are parts of the cabinet (new hidden item `filler`), so they move, copy, delete and export with it. After a move the section says that they no longer fit; **Change whole cabinet** makes them again. **Cut list (CSV)** has all boards and glass of the whole cabinet, the strips (10 mm wider, for trimming on site) and the fitting notes. The form has a new field **Free at each side**. Rules are in `src/lib/home/fillers.ts`.
+  - Unit tests 485 of 485; types, lint and the build pass. Full browser run on the dev server: 151 of 186 in 24 minutes; 27 failures are the T-05 list. The other 8 (6 in `cabinet-studio`, 2 in `casework-families`) waited more than 5 seconds for the 3D editor. On the dev server, which had run for many hours, other tests of `cabinet-studio` then failed in the same way. Against the production build of the same code, `cabinet-studio`, `casework-families` and `tables-nesting` passed 32 of 32. So the delay belongs to the dev server.
+  - **Limits:** the cut list has no hardware and is not a nesting plan. Screw sizes in the notes are a proposal for 18 mm boards. The workshop and the fitter decide joints, anchors and loads.
+- **Not yet:** other insides for the wall-hung parts than empty or shelves; sliding doors in the form. The size typed is the size built: type the space for fitting in **Free at each side**.
+
+### T-17 A useful start for the SketchUp designer
+
+- **Why:** a 3D designer tried an exported home and could not work with it: nothing was grouped, there was no 2D plan on the floor, windows did not fit their openings, sashes had no frame and the floor had no thickness.
+- **Branch:** `feature/sketchup-base`. Four phases. The owner wants the browser tests only in the last one.
+- **Phase 1, groups: done on 30 December 2026.** Measured in SketchUp 2021: its `.dae` import melts plain nested nodes into one lump and keeps only `instance_node`s of `library_nodes`, as components. It also turns the shapes of a Y-up file but not the places of components. `toCollada` now writes every group and part as a component, in a Z-up file. The sample flat then has the right groups and sizes in SketchUp. This also covers single cabinets. Unit tests 423 of 423; types and lint pass. No browser test yet.
+- **The designer's usual way of working** (from the owner): a 2D layout with furniture in AutoCAD, then import into SketchUp, then 3D. So the app should take her DWG or DXF and give back the same layout on the floor, with slab and walls ready.
+- **Phase 2, floor, walls and plan: done on 30 December 2026.** One slab, all walls as one solid, and the 2D plan with furniture symbols on the floor. New homes and imports use the sizes below. Details are in [home-import.md](design/home-import.md#phase-8-export-the-whole-home). Checked in SketchUp 2021 with a real flat of 43 walls and 11 rooms and with the sample flat: slab and walls are closed solids, and SketchUp's volumes equal the app's. Unit tests 430 of 430; types and lint pass. `home-export.spec.ts` was changed but not run.
+- **Left from Phase 2:** the lines on the floor are drawn from the home, not copied from the CAD file. Her own dimensions, notes and hatches are not there. Ask the owner whether they are needed. A real DWG from her was not tested.
+- **Phase 3, doors and windows: done on 30 December 2026.** Each one is exactly as large as its opening and is one component with its own axes. Leaves and sashes are components inside it, with the sizes of the designer's own models. A new choice in the export window leaves the openings empty. Details are in [home-import.md](design/home-import.md#phase-8-export-the-whole-home). Checked in SketchUp 2021 with the real flat (11 doors and windows) and the sample flat (8): sizes are right and every piece is a closed solid. Unit tests 435 of 435; types and lint pass. No browser test was run, and the new choice was not looked at on screen. Not made: the window grille of her models.
+- **Phase 4, designer export: built on 30 December 2026; the check by the designer is open.** The export window has a choice between **Whole home** and **Designer base**: slab, 2D plan with the furniture layout, walls, columns, beams, balconies, doors and windows, without 3D furniture. The choices for ceilings and empty openings work with both.
+  - Unit tests 436 of 436; types and lint pass; the build passed.
+  - Browser tests: all home, kitchen and import files, `reference-built-in` and `reference-dining` pass. The 8 failures in `guest-drafts` are on the T-05 list. Two tests of `cabinet-everywhere` failed as the first ones on a cold server and passed when the file ran again (6 of 6). `home-export` passed again after the last text change. The other browser tests were not run.
+  - Looked at in light and dark, at 1440 px and 390 px and in a low window. SketchUp 2021: no open solid in the real flat (58 pieces) and the sample flat (45).
+- **Joined with T-18 on 30 December 2026, on `feature/sketchup-base`.** Eight plans from three real DWG files went through import and export, and four of them were imported into SketchUp 2021. This found three faults, now repaired: solids stayed open when a drawing is a few tenths of a mm uneven, a plan with 307 walls took 19 seconds (now about 4), and spaces with open walls had no slab. SketchUp shows closed slabs. Walls have no holes, but in a few places two wall corners only touch along a line, so SketchUp does not call those walls a solid. Unit tests 465 of 465; types, lint and the build pass. Full browser run: 153 of 182 in 18 minutes. 27 failures are the T-05 list. The other two, in `cabinet-studio`, waited more than 5 seconds for the 3D editor to open on a cold server and passed 6 of 6 when run again.
+- **Default sizes, chosen by the owner:** walls 114 in, top of doors and windows 84 in, slab 6 in, window sill 30 in (her files have 24 and 30). Existing homes keep their sizes.
+- **The designer's own models, measured from her files:** door frame 5 in deep and 3 in wide with a 2 in leaf; window frame 3 in deep, two sashes of 1.5 in with a 2 in frame and 0.2 in glass.
+- **Limit:** SketchUp gives its own names (`Component1`) to imported components and drops ours. Tags and material names are not kept either.
+- **Not in this task:** furniture. The owner has more to say about it.
+
 ## Session log
 
 | Date | What happened |
@@ -316,3 +363,14 @@ Nine tests in six files passed on most runs but not all. Only test code changed.
 | 28 December 2026 | T-16 Phase 5: cabinet editor, 3D and drawing sheet moved to the shared look. Browser tests skipped at the owner's request. `AGENTS.md` now holds the working instructions for any agent. With the owner's approval, [pull request 6](https://github.com/0Himu1/cutplan-studio/pull/6) brings Phases 2 to 5 into `main`. |
 | 30 December 2026 | T-16 Phase 6: last odd sizes and pale texts repaired, two touch faults from Phase 5 repaired, style suite renewed, all suites run. With the owner's approval, [pull request 7](https://github.com/0Himu1/cutplan-studio/pull/7) brings it into `main`. |
 | 30 December 2026 | T-03: Next.js 16.5.3 and developer tool fixes, all suites run. With the owner's approval, [pull request 8](https://github.com/0Himu1/cutplan-studio/pull/8) brings it into `main`. |
+| 30 December 2026 | T-17 started after a designer's review. Phase 1: groups and sizes now survive the import into SketchUp. Phase 2: one slab, one solid for all walls, and the 2D plan with furniture on the floor. Phase 3: doors and windows like the designer's own. Phase 4: the **Designer base** export, browser tests of the changed screens and a build. |
+| 30 December 2026 | T-18 started: why drawings from other offices fail to import is confirmed, and a plan in three phases is written. No app code changed. |
+| 30 December 2026 | T-18 Phase 1: one plan can be chosen from a drawing with several, by picture or by box, and a missing unit is proposed. Not pushed. |
+| 30 December 2026 | T-18 Phase 2: walls are read from loose lines, rooms close at columns drawn over walls, and slanted lines no longer turn a level plan. 444 unit tests pass; import and trace browser tests 19 of 20, the same failure as before (no `.env.local`). Not pushed. |
+| 30 December 2026 | T-18 Phase 3: layer names, doors, windows and room names of other offices are read, and written room sizes are compared with the built rooms. 449 unit tests pass; import and trace browser tests 20 of 21, the same failure as before. Not every room closes. Not pushed. |
+| 30 December 2026 | T-17 and T-18 joined. Real DWG files were taken through import, export and SketchUp; three faults in the export found and repaired. |
+| 30 December 2026 | T-19 Phase 1: a custom cabinet of any size can be placed on a wall of a home, divided into parts that can be built. |
+| 30 December 2026 | T-19 Phase 2: a placed custom cabinet moves, copies, deletes and changes as one. |
+| 30 December 2026 | T-19 Phase 3: a full-height custom cabinet has a separate loft body above 84 in. |
+| 30 December 2026 | T-19 Phase 4: a placed wardrobe can get a loft up to the ceiling. |
+| 30 December 2026 | T-19 Phase 5: filler strips, a cut list and fitting notes for a whole cabinet. |
