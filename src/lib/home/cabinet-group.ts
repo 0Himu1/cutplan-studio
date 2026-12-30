@@ -88,4 +88,11 @@ export function touching(home: HomeData, id: string): Furniture[] {
   }
   return found.size > 1 ? [...found] : [];
 }
+/** The parts that “Change whole cabinet” works on: the group, or custom parts side by side, or one custom part alone. */
+export function partsOf(home: HomeData, id: string | null): Furniture[] {
+  const f = id ? home.elements[id] : undefined, group = groupOf(home, id);
+  if (group.length || f?.kind !== 'furniture' || !f.product.startsWith('cabinet:custom-')) return group;
+  const beside = touching(home, f.id);
+  return beside.length ? beside : [f];
+}
 export const join = (home: HomeData, id: string, group: string): HomeData => put(home, touching(home, id).map(part => ({ ...part, group })));

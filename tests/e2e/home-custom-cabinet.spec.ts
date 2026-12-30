@@ -55,7 +55,7 @@ test('a placed custom cabinet is moved, changed, copied and deleted as one', asy
   await expect.poll(async () => (await parts()).map(part => Math.round(part.width))).toEqual([600, 600, 600, 600, 600, 600]);
   await expect(whole).toContainText('One cabinet of 6 parts');
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-changed.png' });
-  await whole.getByRole('button', { name: 'Separate parts' }).click(); await expect(whole).toHaveCount(0); await page.getByRole('button', { name: 'Join 6 parts into one cabinet' }).click(); await expect(whole).toBeVisible();
+  await whole.getByRole('button', { name: 'Separate parts' }).click(); await expect(whole).toContainText('6 separate parts side by side'); await expect(whole.getByRole('button', { name: 'Change whole cabinet' })).toBeEnabled(); await page.getByRole('button', { name: 'Join 6 parts into one cabinet' }).click(); await expect(whole).toContainText('One cabinet of 6 parts');
   await page.locator('.home-elevation-svg [data-hit="move"]').first().click(); await page.keyboard.press('Control+d'); await expect.poll(async () => (await parts()).length).toBe(12); expect(new Set((await parts()).map(part => part.group)).size).toBe(2);
   await page.keyboard.press('Delete'); await expect.poll(async () => (await parts()).length).toBe(6);
   expect(errors).toEqual([]);

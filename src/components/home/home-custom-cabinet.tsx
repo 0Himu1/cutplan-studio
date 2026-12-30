@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { DOOR_STYLES } from '@/lib/home/cabinetry';
-import { groupOf } from '@/lib/home/cabinet-group';
+import { partsOf } from '@/lib/home/cabinet-group';
 import { deleteElements } from '@/lib/home/geometry';
 import { KEEP, MAX_PARTS, PART_INSIDES, partCount, partWidths, customPieces, placeCustom, readCustom, type CustomCabinet, type CustomPart, type PartInside } from '@/lib/home/custom-cabinet';
 import { faceGeometry, freeSpans, type Face } from '@/lib/home/elevation';
@@ -19,8 +19,8 @@ function LengthInput({ label, mm, placeholder, unit, onChange }: { label: string
 
 /** One cabinet of any size on this wall. The app divides it into parts that the workshop can build. */
 export function CustomCabinetForm({ edit, home: all, face, unit, onOutlines, onDone, onClose }: { edit: string | null; home: HomeData; face: Face; unit: MeasurementUnit; onOutlines: (outlines: Outline[]) => void; onDone: (next: HomeData, ids: string[]) => void; onClose: () => void }) {
-  const g = useMemo(() => faceGeometry(deleteElements(all, groupOf(all, edit).map(part => part.id)), face), [all, edit, face]);
-  const [first] = useState(() => { const old = groupOf(all, edit), read = old.length ? readCustom(all, old) : null; return read && !('error' in read) ? read.cabinet : null; });
+  const g = useMemo(() => faceGeometry(deleteElements(all, partsOf(all, edit).map(part => part.id)), face), [all, edit, face]);
+  const [first] = useState(() => { const old = partsOf(all, edit), read = old.length ? readCustom(all, old) : null; return read && !('error' in read) ? read.cabinet : null; });
   const [height, setHeight] = useState(first?.height ?? 2100), [depth, setDepth] = useState(first?.depth ?? 600), [elevation, setElevation] = useState(first?.elevation ?? 0), [doors, setDoors] = useState(first?.doors ?? 'preset');
   const [start, setStart] = useState<number | null>(null), [typed, setTyped] = useState<number | null>(first?.width ?? null), [parts, setParts] = useState<CustomPart[] | null>(first?.parts ?? null);
   const spans = useMemo(() => g ? freeSpans(g, elevation, elevation + height).filter(([a, b]) => b - a >= 300).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0])) : [], [g, elevation, height]);
@@ -30,7 +30,7 @@ export function CustomCabinetForm({ edit, home: all, face, unit, onOutlines, onD
   const list = useMemo<CustomPart[]>(() => parts ?? Array.from({ length: partCount(width) }, () => ({ inside: 'custom-hanging' })), [parts, width]);
   const cabinet = useMemo<CustomCabinet | null>(() => span ? { from: own && first ? Math.max(span[0], Math.min(first.from, span[1] - width)) : span[0], width, height, depth, elevation, doors, parts: list } : null, [own, first, span, width, height, depth, elevation, doors, list]);
   const show = useMemo(() => (mm: number) => formatMeasurement(Math.round(mm * 10) / 10, unit), [unit]);
-  const result = useMemo(() => cabinet ? placeCustom(all, face, cabinet, () => crypto.randomUUID(), show, groupOf(all, edit)) : { error: 'This wall has no free space at this height.' }, [all, edit, face, cabinet, show]);
+  const result = useMemo(() => cabinet ? placeCustom(all, face, cabinet, () => crypto.randomUUID(), show, partsOf(all, edit)) : { error: 'This wall has no free space at this height.' }, [all, edit, face, cabinet, show]);
   const error = 'error' in result ? result.error : '', hung = elevation > 0, widths = partWidths(width, list, show);
   useEffect(() => { const pieces = cabinet ? customPieces(cabinet) : []; onOutlines(Array.isArray(pieces) ? pieces : []); return () => onOutlines([]); }, [cabinet, onOutlines]);
 

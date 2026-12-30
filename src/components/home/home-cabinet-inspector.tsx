@@ -12,7 +12,7 @@ import { scheduleTotals } from '@/lib/furniture/purchased';
 import { updateElement, wallClearances } from '@/lib/home/geometry';
 import { homeData, type Furniture, type HomeData } from '@/lib/home/model';
 import { layoutWarnings } from '@/lib/home/clearances';
-import { groupBox, groupOf, join, separate, touching } from '@/lib/home/cabinet-group';
+import { groupBox, groupOf, join, partsOf, separate } from '@/lib/home/cabinet-group';
 import { readCustom } from '@/lib/home/custom-cabinet';
 import { nextTag } from '@/lib/home/placement';
 import type { FurnitureInput } from '@/lib/furniture/families';
@@ -54,7 +54,7 @@ export function CabinetInspector({ onEditWhole, home, f, unit, onCommit }: { onE
   if (!item || !preset || !f.cabinet) return <p className="cad-help">This cabinet is not in the catalog.</p>;
   const custom = f.params.custom === 'yes';
   const hasDoors = (f.cabinet.compartments ?? []).some(c => c.doorCount > 0) || f.cabinet.doorCount > 0;
-  const hints = cabinetHints(presetId, f.cabinet), group = groupOf(home, f.id), whole = group.length ? groupBox(home, f, group) : null, read = whole ? readCustom(home, group) : null, beside = whole ? [] : touching(home, f.id);
+  const hints = cabinetHints(presetId, f.cabinet), parts = partsOf(home, f.id), joined = groupOf(home, f.id).length > 0, whole = parts.length ? groupBox(home, f, parts) : null, read = whole ? readCustom(home, parts) : null;
 
   /** Apply a change; blocking engine errors keep the previous design and explain why. */
   const change = (next: Furniture) => {
@@ -85,14 +85,14 @@ export function CabinetInspector({ onEditWhole, home, f, unit, onCommit }: { onE
 
   return <div className="home-inspector home-cabinet">
     {whole && <section aria-label="Whole cabinet" className="mb-3 p-3 rounded-[var(--radius-surface)] [border:1px_solid_var(--border)] text-[length:12px]">
-      <p><strong>One cabinet of {group.length} parts</strong> · {formatMeasurement(Math.round(whole.width), unit)} wide × {formatMeasurement(Math.round(whole.height), unit)} high</p>
-      <p className="mt-1 text-muted">Moving, copying and deleting take all parts. The steps below change only {f.tag}.</p>
+      <p><strong>{joined ? `One cabinet of ${parts.length} parts` : parts.length > 1 ? `${parts.length} separate parts side by side` : 'Custom cabinet, one part'}</strong> · {formatMeasurement(Math.round(whole.width), unit)} wide × {formatMeasurement(Math.round(whole.height), unit)} high</p>
+      {parts.length > 1 && <p className="mt-1 text-muted">{joined ? 'Moving, copying and deleting take all parts.' : 'Join them to move, copy and delete them together.'} The steps below change only {f.tag}.</p>}
       {read && 'error' in read && <p className="mt-1 text-muted">{read.error}</p>}
       <div className="flex flex-wrap gap-2 mt-2">
         <button type="button" className="btn btn-main" disabled={!read || 'error' in read || !onEditWhole || f.locked} onClick={onEditWhole}>Change whole cabinet</button>
-        <button type="button" className="btn" onClick={() => onCommit(separate(home, f.id))}>Separate parts</button></div>
+        {joined ? <button type="button" className="btn" onClick={() => onCommit(separate(home, f.id))}>Separate parts</button>
+          : parts.length > 1 && <button type="button" className="btn" onClick={() => onCommit(join(home, f.id, crypto.randomUUID()))}>Join {parts.length} parts into one cabinet</button>}</div>
     </section>}
-    {beside.length > 0 && <div className="mb-3"><button type="button" className="btn" onClick={() => onCommit(join(home, f.id, crypto.randomUUID()))}>Join {beside.length} parts into one cabinet</button></div>}
     <div className="home-cabinet-preview">
       <CabinetFrontView input={f.cabinet} labels unit={unit} />
       <p>{preset.label}{custom ? ' · custom layout' : ''} · made in our workshop</p>

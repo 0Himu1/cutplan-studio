@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { copyWhole, groupBox, groupOf, join, moveWhole, separate, touching, wholeOf } from '../../src/lib/home/cabinet-group.ts';
+import { copyWhole, groupBox, groupOf, join, moveWhole, partsOf, separate, touching, wholeOf } from '../../src/lib/home/cabinet-group.ts';
 import { placeCustom, readCustom } from '../../src/lib/home/custom-cabinet.ts';
 import { faceGeometry } from '../../src/lib/home/elevation.ts';
 import { deleteElements } from '../../src/lib/home/geometry.ts';
@@ -21,6 +21,7 @@ test('the parts are one cabinet, also after saving', () => {
   assert.equal(parts.length, 6); assert.deepEqual(wholeOf(home, parts[4]).sort(), [...parts].sort());
   assert.deepEqual(homeData(JSON.parse(JSON.stringify(home))), home);
   const single = separate(home, parts[0]); assert.deepEqual(groupOf(single, parts[0]), []); assert.equal(touching(single, parts[0]).length, 6);
+  assert.equal(partsOf(single, parts[0]).length, 6); const alone = placed({ width: 800, height: 2100, parts: [{ inside: 'custom-hanging' }] }); assert.equal(partsOf(alone.home, alone.ids[0]).length, 1); assert.equal(readCustom(alone.home, partsOf(alone.home, alone.ids[0])).cabinet.width, 800); assert.deepEqual(partsOf(home, 'ab'), []);
   assert.equal(groupOf(join(single, parts[2], 'again'), parts[0]).length, 6);
   assert.equal(homeData({ ...home, elements: { ...home.elements, [parts[0]]: { ...home.elements[parts[0]], group: 'not allowed!' } } }), null);
 });

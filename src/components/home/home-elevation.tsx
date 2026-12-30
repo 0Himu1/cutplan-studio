@@ -6,7 +6,7 @@ import { CATALOG, catalogItem } from '@/lib/home/catalog';
 import { cabinetFront } from '@/lib/home/cabinetry';
 import { moveFurnitureTo, withAnchor } from '@/lib/home/placement';
 import { faceGeometry, fillSpan, freeSpans, placeOnFace, type Face } from '@/lib/home/elevation';
-import { groupOf, moveWhole, wholeOf } from '@/lib/home/cabinet-group';
+import { groupOf, moveWhole, partsOf, wholeOf } from '@/lib/home/cabinet-group';
 import { deleteElements, updateElement } from '@/lib/home/geometry';
 import { homeKey, type Furniture, type HomeData } from '@/lib/home/model';
 import { UNIT_SHORT, formatMeasurement, lengthText, parseLength, type MeasurementUnit } from '@/lib/measurement';
@@ -41,7 +41,7 @@ export function HomeElevation({ form: formOpen, onForm, home, face, faces, selec
   }, []);
   const editing = formOpen !== null && typeof formOpen === 'object' ? formOpen.edit : null, custom = formOpen === 'custom' || editing !== null;
   // The form's outline takes the place of the cabinet that is being changed.
-  const g = useMemo(() => faceGeometry(editing ? deleteElements(home, wholeOf(home, editing)) : home, face), [home, face, editing]);
+  const g = useMemo(() => faceGeometry(editing ? deleteElements(home, partsOf(home, editing).map(part => part.id)) : home, face), [home, face, editing]);
   const fmt = (mm: number) => formatMeasurement(Math.round(mm), unit);
   if (!g) return <p className="cad-center">This wall no longer exists. Pick another wall above.</p>;
 
