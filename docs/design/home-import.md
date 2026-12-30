@@ -252,7 +252,7 @@ The files are read back by `tests/read-3d-files.ts`, which shares no code with t
 
 ## Phase 9 plan: drawings from other offices (T-18)
 
-Phase 1 is built (30 December 2026). Phases 2 and 3 are not. Measured on 30 December 2026 with three private DWG files, called A, B and C here.
+Phases 1 and 2 are built (30 December 2026). Phase 3 is not. Measured on 30 December 2026 with three private DWG files, called A, B and C here.
 
 ### Causes, confirmed
 
@@ -302,11 +302,38 @@ Almost all of the time is reading the DWG. After a plan is chosen, the preview t
 
 ### Limits of Phase 1
 
-- **Walls are still missing** in A, B and C, because loose lines are not read before Phase 2. The preview of such a plan shows only a few walls, and its small error does not mean that the plan is complete.
 - Two plans closer than about 1.2 to 2.4 m can be offered as one. Draw a box then.
 - A plan smaller than 3 m on one side is not offered. Draw a box then.
 - A box needs a mouse or a finger; the cards also work from the keyboard.
-- **Found for Phase 2:** when columns are drawn over the ends of walls, instead of between them, rooms do not close. This is older than Phase 9.
+
+### What was built in Phase 2
+
+- **`loose-walls.ts`** pairs loose faces. It runs only when more than 10% of the line length on a wall or parapet layer does not close, or when a closed outline is far too thick for a wall. Other drawings keep the reader they had.
+- The usual thicknesses come from the drawing. A thickness with less than 4% of the length is left out. The most usual one chooses first, so the gap between two walls is not a third wall.
+- Corners, T-junctions and crossings are filled. A break of up to 300 mm in one face is bridged when the other face runs on.
+- Rows of equal lines (stairs, steps) and rows of equal boxes (slats) are not walls.
+- **Columns over walls** (`stopAtColumns` in `wall-runs.ts`): a wall that ends inside a column stops at its face, so rooms close.
+- **An old fault is repaired:** a few slanted lines on the wall layer turned a level plan by about 0.25 degrees, and then few of its walls were read. The most common direction now decides.
+- The report says under Guessed that walls come from loose lines, and under Left out how much of the wall lines is not built.
+
+| Plan | Walls built / found | Rooms | Wall line length explained |
+| --- | --- | --- | --- |
+| A ground | 45 / 48 | 1 | 65% |
+| A first floor | 30 / 33 | 1 | 64% |
+| B flat (card 14) | 43 / 43 | 8 | 98% |
+| B duplex ground (card 11) | 33 / 33 | 3 | 73% |
+| B, card 5 | 56 / 56 | 10 | 80% |
+| C sanitation | 164 / 164 | 1 | 92% |
+| C flat | 28 / 28 | 0 | 87% |
+
+A was measured with COLUM set to columns and Glass set to windows by hand. "Built" compares the home with the walls that were found; it does not prove that every wall in the drawing was found. The pictures were compared by eye.
+
+### Limits of Phase 2
+
+- **Most rooms in A and C stay open.** Their doors and windows are gaps that are not read before Phase 3. In A, 3 walls are wrong because of wrongly read doors.
+- The balcony walls that share a line with a window, and some duct walls, can be wrong or missing.
+- A wall layer with more than 6000 straight lines is not paired.
+
 
 **Not promised:** slanted and curved walls, and lines that are wrong in the drawing. They stay listed under Left out.
 

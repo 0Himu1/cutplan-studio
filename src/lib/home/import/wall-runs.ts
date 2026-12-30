@@ -30,6 +30,36 @@ function subtract(box: Box, hole: Box): Box[] {
   return [toBox(axis, a.from, from, a.lo, a.hi), toBox(axis, to, a.to, a.lo, a.hi), toBox(axis, from, to, a.lo, lo), toBox(axis, from, to, hi, a.hi)].filter(b => boxWidth(b) > SAME && boxHeight(b) > SAME);
 }
 
+/** A wall that ends inside a column as wide as itself stops at the column's face, as in a drawing where the column stands between the walls. */
+export function stopAtColumns(parts: RunPart[]): RunPart[] {
+  const columns = parts.filter(p => p.kind === 'column'), isWall = (p: RunPart) => p.kind === 'wall' || p.kind === 'parapet';
+  const stopped = parts.flatMap(part => {
+    if (!isWall(part)) return [part];
+    const axis = longAxis(part.box), s = span(part.box, axis);
+    // Two columns can stand side by side, so the new end is checked again.
+    for (let again = true, n = 0; again && n < 4; n++) {
+      again = false;
+      for (const column of columns) {
+        const c = span(column.box, axis);
+        if (c.lo > s.lo + 1 || c.hi < s.hi - 1) continue;
+        if (c.from <= s.from + SAME && c.to > s.from + SAME) { s.from = c.to; again = true; }
+        if (c.to >= s.to - SAME && c.from < s.to - SAME) { s.to = c.from; again = true; }
+        if (s.to - s.from <= SAME) return [];
+      }
+    }
+    return [{ ...part, box: toBox(axis, s.from, s.to, s.lo, s.hi) }];
+  });
+  // Where another wall arrives at a column, the wall that runs through it is two walls that meet the column.
+  const busy = columns.filter(({ box: c }) => stopped.some(p => { if (!isWall(p)) return false; const axis = longAxis(p.box), s = span(p.box, axis), k = span(c, axis); return s.lo >= k.lo - 1 && s.hi <= k.hi + 1 && (Math.abs(s.from - k.to) <= SAME || Math.abs(s.to - k.from) <= SAME); }));
+  return stopped.flatMap(part => {
+    if (!isWall(part)) return [part];
+    const axis = longAxis(part.box), { lo, hi, from, to } = span(part.box, axis), cuts = busy.map(c => span(c.box, axis)).filter(c => c.lo <= lo + 1 && c.hi >= hi - 1 && c.from > from + SAME && c.to < to - SAME).sort((a, b) => a.from - b.from);
+    let start = from;
+    const pieces = cuts.flatMap(c => { const piece = c.from - start > SAME ? [{ ...part, box: toBox(axis, start, c.from, lo, hi) }] : []; start = Math.max(start, c.to); return piece; });
+    return [...pieces, { ...part, box: toBox(axis, start, to, lo, hi) }];
+  });
+}
+
 export function wallRuns(parts: RunPart[]): Run[] {
   const rank = { opening: 0, wall: 1, parapet: 2, column: 3 }, size = (p: RunPart) => Math.max(boxWidth(p.box), boxHeight(p.box));
   const placed: RunPart[] = [];

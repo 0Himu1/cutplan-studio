@@ -5,7 +5,7 @@ import { defaultFloor, detectRooms, roomAt } from '../rooms.ts';
 import { boxCenter, boxHeight, boxWidth, type DraftOpening, type DraftPart, type Note, type PlanDraft, type PlanSide } from './plan-draft.ts';
 import { kitchenCounters } from './counters.ts';
 import { furnish, type FurnishOptions } from './furnish.ts';
-import { wallGraph, wallRuns, type RunPart } from './wall-runs.ts';
+import { stopAtColumns, wallGraph, wallRuns, type RunPart } from './wall-runs.ts';
 
 export type ImportHeights = { ceiling: number; door: number; windowSill: number; window: number };
 export const IMPORT_HEIGHTS: ImportHeights = { ceiling: LEVEL_DEFAULT.height, door: DOOR_DEFAULTS.swing.height, windowSill: WINDOW_DEFAULTS.sliding.sill, window: WINDOW_DEFAULTS.sliding.height };
@@ -34,7 +34,7 @@ export function buildHome(draft: PlanDraft, newId: () => string, options: BuildO
 
   // Walls with their windows, doors and openings.
   for (const part of draft.columns) parts.push({ ...part, kind: 'column' });
-  const graph = wallGraph(wallRuns(parts));
+  const graph = wallGraph(wallRuns(stopAtColumns(parts)));
   const node = (id: string) => { let made = names.get(id); if (!made) { made = newId(); names.set(id, made); nodes[made] = graph.nodes[id]; } return made; };
   for (const segment of graph.segments) {
     const { run } = segment, thick = run.hi - run.lo;

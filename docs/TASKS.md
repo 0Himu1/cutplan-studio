@@ -54,7 +54,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | T-14 | Keep the owner's local folders out of `npm run lint` | Low | open | – |
 | T-15 | Select a part in 3D when it was picked in 2D or the cut list | Medium | open | – |
 | T-16 | Make buttons, fields and colours consistent | Medium | done | – |
-| T-18 | Import plans from other offices: several plans, loose wall lines, no unit | High | in progress | Phase 1 of 3 is built. The owner's OK for Phase 2 |
+| T-18 | Import plans from other offices: several plans, loose wall lines, no unit | High | in progress | Phases 1 and 2 of 3 are built. The owner's OK for Phase 3 |
 
 ### T-01 Restore the hosted Supabase project
 
@@ -217,8 +217,9 @@ Phase 1 is in `main` (pull request 5), and so are Phases 2 to 5 (pull request 6)
 - **Goal:** the owner chooses one floor from a drawing made by another office and gets its walls, doors, windows and rooms.
 - **State, 30 December 2026:** causes confirmed on three private drawings, and a wall reader for loose lines tried outside the app. Causes, trial and the three phases are under Phase 9 in [home-import.md](design/home-import.md).
 - **Phase 1, 30 December 2026:** the owner chooses one plan from a file, or draws a box, and a missing unit is proposed. Tried on the three drawings in the browser. Unit tests 433 of 433; types and lint pass; the build passes. Import and tracing browser tests 19 of 20. The one failure, `a dropped file opens the same preview`, fails the same way on the code before this work: without `.env.local` in the worktree, the sign-in check never answers and the test waits for it. The drop itself works. The full browser suite was not run.
-- **Not finished:** most walls of these drawings are still not read. That is Phase 2.
-- **Next:** the owner's OK, then Phase 2 (walls from loose lines, and columns drawn over wall ends).
+- **Phase 2, 30 December 2026:** walls are read from pairs of loose lines, without stairs and steps. Rooms close at columns drawn over walls. A few slanted lines no longer turn a level plan. Tried on seven plans from the three drawings: all found walls are built in B and C, and 45 of 48 and 30 of 33 in A. The numbers are in [home-import.md](design/home-import.md). Unit tests 444 of 444; types, lint and the build pass. Import and tracing browser tests 19 of 20, with the same known failure. The full browser suite was not run.
+- **Not finished:** most rooms in A and C stay open, because their doors and windows are not read yet. That is Phase 3.
+- **Next:** the owner's OK, then Phase 3 (layer names, doors, windows, rooms, and a check against the written room sizes).
 - **Rule:** the three drawings, their names and their pictures stay out of this repository. Tests use invented drawings.
 - **Care:** T-17 also changes `home-import-preview.tsx`, `home-import.md` and this file. Join the two branches before a pull request.
 
@@ -329,3 +330,4 @@ Nine tests in six files passed on most runs but not all. Only test code changed.
 | 30 December 2026 | T-03: Next.js 16.5.3 and developer tool fixes, all suites run. With the owner's approval, [pull request 8](https://github.com/0Himu1/cutplan-studio/pull/8) brings it into `main`. |
 | 30 December 2026 | T-18 started: why drawings from other offices fail to import is confirmed, and a plan in three phases is written. No app code changed. |
 | 30 December 2026 | T-18 Phase 1: one plan can be chosen from a drawing with several, by picture or by box, and a missing unit is proposed. Not pushed. |
+| 30 December 2026 | T-18 Phase 2: walls are read from loose lines, rooms close at columns drawn over walls, and slanted lines no longer turn a level plan. 444 unit tests pass; import and trace browser tests 19 of 20, the same failure as before (no `.env.local`). Not pushed. |
