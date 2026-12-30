@@ -20,15 +20,15 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 
 | Item | State |
 | --- | --- |
-| Production branch | `main`, last changed by [pull request 8](https://github.com/0Himu1/cutplan-studio/pull/8) on 30 December 2026 (T-03) |
-| Work not on `main` | T-17 and T-18, joined on `feature/sketchup-base`, not pushed. T-19 on `feature/custom-cabinet`, which starts from it, not pushed |
+| Production branch | `main`, last changed by [pull request 9](https://github.com/0Himu1/cutplan-studio/pull/9) on 30 December 2026 (T-17, T-18, T-19) |
+| Work not on `main` | None |
 | Live site | [cutplan-studio.vercel.app](https://cutplan-studio.vercel.app). Merging into `main` deploys it. A new cabinet opened there without page errors on 23 December. |
 | Live material library | **Broken.** `/api/catalog` returned 503 on 23 and 25 December. See T-01. |
 | Hosted database | **Unreachable.** The address of the CutPlan Studio Supabase project does not exist in public DNS (checked 25 December). See T-01. |
 | Pending migration | `202612230001_cabinet_design_options.sql` is written and tested locally, **not applied**. See T-02. |
 | Local environment | `.env.local` on the main development machine holds placeholder Supabase values, so sign-in, cloud projects and the catalog cannot work there. Guest drafts do. |
 | Next.js | 16.5.3 since 30 December 2026 (T-03) |
-| Unit tests | 422 of 422 pass on `main`; 485 of 485 with T-17, T-18 and T-19 (30 December 2026) |
+| Unit tests | 485 of 485 pass (30 December 2026) |
 | Browser tests | 148 of 175 pass in the full run of 30 December 2026 on `chore/next-16.5.3`, 16 minutes with 2 workers. The 27 failures are exactly the T-05 list. |
 | Launch and manufacturing | Not approved. See the [current handoff](delivery/HANDOFF.md). |
 
@@ -54,9 +54,9 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | T-14 | Keep the owner's local folders out of `npm run lint` | Low | open | – |
 | T-15 | Select a part in 3D when it was picked in 2D or the cut list | Medium | open | – |
 | T-16 | Make buttons, fields and colours consistent | Medium | done | – |
-| T-17 | Make the SketchUp file a useful start for a designer | High | in progress | – |
-| T-18 | Import plans from other offices: several plans, loose wall lines, no unit | High | in progress | All 3 phases are built, not pushed. The owner's check, then a pull request |
-| T-19 | Custom cabinet of any size on a wall of a home | High | in progress | Phases 1 to 5 are built, not pushed. The owner's check |
+| T-17 | Make the SketchUp file a useful start for a designer | High | in progress | On `main` (pull request 9). The designer's check |
+| T-18 | Import plans from other offices: several plans, loose wall lines, no unit | High | in progress | All 3 phases are on `main` (pull request 9). The owner's check with a DWG file |
+| T-19 | Custom cabinet of any size on a wall of a home | High | in progress | Phases 1 to 5 are on `main` (pull request 9). The owner's check |
 
 ### T-01 Restore the hosted Supabase project
 
@@ -374,3 +374,4 @@ Nine tests in six files passed on most runs but not all. Only test code changed.
 | 30 December 2026 | T-19 Phase 3: a full-height custom cabinet has a separate loft body above 84 in. |
 | 30 December 2026 | T-19 Phase 4: a placed wardrobe can get a loft up to the ceiling. |
 | 30 December 2026 | T-19 Phase 5: filler strips, a cut list and fitting notes for a whole cabinet. |
+| 30 December 2026 | Pull request 9 (T-17, T-18, T-19) merged at the owner's request. The 4 custom cabinet browser tests pass on the live site. |
