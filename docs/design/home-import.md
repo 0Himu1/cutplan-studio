@@ -250,6 +250,42 @@ The files are read back by `tests/read-3d-files.ts`, which shares no code with t
 - Room lamps are not exported as lights. Saved views are not exported.
 - Every item has its own geometry, so ten equal chairs are ten groups and not one SketchUp component.
 
+## Phase 9 plan: drawings from other offices (T-18)
+
+Not built yet. The owner must approve the plan first. Measured on 30 December 2026 with three private DWG files, called A, B and C here.
+
+### Causes, confirmed
+
+1. **Several drawings in one file.** A holds two floors. B holds about 13 plan drawings, mostly copies of the same floors, some inside large sheet frames. C holds two plans and a large library of blocks. The import takes the group with the most wall area, so a sheet frame or a legend can win. Cutting at empty bands is not enough, because a frame joins the plans inside it.
+2. **Walls are loose lines, not closed outlines.** This is the larger cause. With one floor cut out by hand, between 30 and 100% of the pieces on the wall layers still do not close, and 0 to 26 walls are found. Choosing a floor does not repair this by itself.
+3. **No unit.** A has no unit in its header. Its length format is architectural (feet and inches), where one unit is one inch.
+4. **Layer names.** Misspelled and short names, such as COLUM and Glass, are not known. Wall layers also hold stairs, frames, title blocks and tables.
+5. **Smaller faults.** A stray block far away makes the plan tiny in the raw picture. Text codes such as `\L` stay in room names. All of B at once takes about 13 seconds on the page; one floor of it takes less than 0.1 second.
+
+### Trial of a wall reader for loose lines
+
+Outside the app: two parallel lines a usual wall thickness apart, with nothing between them, are one wall. The usual thickness comes from the drawing. In all six plans tried it was 5 inches, and 10 inches in three of them.
+
+| Plan | Wall line length explained |
+| --- | --- |
+| A, two floors | 80% and 86% |
+| B, a flat and a duplex floor | 83% and 70% |
+| C, two plans | 87% and 96% |
+
+This is a share of the line length, not a count of correct walls. The rest is mostly frames, steps, wall ends and lines that are not walls. Stair treads and entrance steps were wrongly taken as walls, so rows of equal lines must be left out.
+
+### Phases
+
+Each phase starts with failing tests on invented drawings and stops for the owner's OK.
+
+1. **Choose one plan.** Find the separate plans, ignore sheet frames, and show them as pictures with their written titles. The user picks one or draws a box. A likely unit is proposed when the file has none, and the user confirms it. A file with one plan opens as it does today.
+2. **Walls from loose lines.** Pair the faces, leave out stairs and steps, and close corners at columns and crossing walls. Closed outlines keep today's reader. Every paired wall is listed as read from loose lines.
+3. **Names, doors, windows and rooms.** More layer spellings, windows and doors that lie in a running wall, clean room names. Written room sizes, such as 11'-2" x 13'-4", are compared with the built rooms, as a check that does not depend on our own reader.
+
+**Gate:** the owner picks one floor from each file and gets walls, doors, windows and closed rooms. All existing import tests pass. The sample flat keeps its present errors.
+
+**Not promised:** slanted and curved walls, and lines that are wrong in the drawing. They stay listed under Left out.
+
 ## Open questions for the owner
 
 1. **The sample's Living area does not agree with its walls.** The room box ends at 95 inches, which is the column's face. The wall face is at 100 inches. Between the walls the area is 230.9 sft, not 218.8 sft (5.5% more). The other three rooms agree. Until answered, no test uses the Living number.

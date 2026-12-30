@@ -54,6 +54,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | T-14 | Keep the owner's local folders out of `npm run lint` | Low | open | – |
 | T-15 | Select a part in 3D when it was picked in 2D or the cut list | Medium | open | – |
 | T-16 | Make buttons, fields and colours consistent | Medium | done | – |
+| T-18 | Import plans from other offices: several plans, loose wall lines, no unit | High | needs owner | The owner's OK for the plan |
 
 ### T-01 Restore the hosted Supabase project
 
@@ -211,6 +212,14 @@ Phase 1 is in `main` (pull request 5), and so are Phases 2 to 5 (pull request 6)
 - **New unit test:** `ui-scale.test.mjs` fails when a component brings its own text or corner size.
 - **Not checked:** cloud project screens against the real database (T-01), and a real phone (T-07).
 
+### T-18 Import plans from other offices
+
+- **Goal:** the owner chooses one floor from a drawing made by another office and gets its walls, doors, windows and rooms.
+- **State, 30 December 2026:** causes confirmed on three private drawings, and a wall reader for loose lines tried outside the app. No app code changed. Causes, trial and the three phases are under Phase 9 in [home-import.md](design/home-import.md).
+- **Next:** the owner's OK, then Phase 1 (choose one plan).
+- **Rule:** the three drawings, their names and their pictures stay out of this repository. Tests use invented drawings.
+- **Care:** T-17 also changes `home-import-preview.tsx`, `home-import.md` and this file. Join the two branches before a pull request.
+
 ## Completed work
 
 ### The click editor (22–23 December 2026)
@@ -316,3 +325,4 @@ Nine tests in six files passed on most runs but not all. Only test code changed.
 | 28 December 2026 | T-16 Phase 5: cabinet editor, 3D and drawing sheet moved to the shared look. Browser tests skipped at the owner's request. `AGENTS.md` now holds the working instructions for any agent. With the owner's approval, [pull request 6](https://github.com/0Himu1/cutplan-studio/pull/6) brings Phases 2 to 5 into `main`. |
 | 30 December 2026 | T-16 Phase 6: last odd sizes and pale texts repaired, two touch faults from Phase 5 repaired, style suite renewed, all suites run. With the owner's approval, [pull request 7](https://github.com/0Himu1/cutplan-studio/pull/7) brings it into `main`. |
 | 30 December 2026 | T-03: Next.js 16.5.3 and developer tool fixes, all suites run. With the owner's approval, [pull request 8](https://github.com/0Himu1/cutplan-studio/pull/8) brings it into `main`. |
+| 30 December 2026 | T-18 started: why drawings from other offices fail to import is confirmed, and a plan in three phases is written. No app code changed. |
