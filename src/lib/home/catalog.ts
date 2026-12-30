@@ -148,6 +148,12 @@ const READY_MADE: CatalogItem[] = [
     wallFriendly: false, liftable: true, solid: true, hidden: true,
   },
   {
+    id: 'filler', label: 'Filler strip', tagPrefix: 'FL', rooms: [], description: 'A board that closes the space between a cabinet and the ceiling or a wall. It belongs to the cabinet beside it.',
+    limits: { width: { min: 3, max: 2438 }, depth: { min: 18, max: 18 }, height: { min: 3, max: 2438 } },
+    defaults: { width: 50, depth: 18, height: 2100, elevation: 0, params: {} }, presets: [], params: [],
+    wallFriendly: true, liftable: true, solid: true, hidden: true,
+  },
+  {
     id: 'floor-mark', label: 'Floor mark', tagPrefix: 'FM', rooms: [], description: 'Stairs or a void, marked on the floor at the real size.', named: true,
     limits: { width: { min: 10, max: 30_000 }, depth: { min: 10, max: 30_000 }, height: { min: 5, max: 100 } },
     defaults: { width: 1000, depth: 1000, height: 10, elevation: 0, params: { mark: 'void', treads: 0 } }, presets: [],

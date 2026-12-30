@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactP
 import { PanelsTopLeft, Ruler } from 'lucide-react';
 import { CATALOG, catalogItem } from '@/lib/home/catalog';
 import { cabinetFront } from '@/lib/home/cabinetry';
+import { isFiller } from '@/lib/home/fillers';
 import { moveFurnitureTo, withAnchor } from '@/lib/home/placement';
 import { faceGeometry, fillSpan, freeSpans, placeOnFace, type Face } from '@/lib/home/elevation';
 import { groupOf, moveWhole, partsOf, wholeOf } from '@/lib/home/cabinet-group';
@@ -75,7 +76,7 @@ export function HomeElevation({ form: formOpen, onForm, home, face, faces, selec
       : d.kind === 'left' ? { x0: d.x0 + dx, width: d.width - dx }
         : d.kind === 'right' ? { x0: d.x0, width: d.width + dx } : { height: d.height + dz };
     if (d.kind === 'move' && groupOf(d.base, f.id).length) {
-      const side = base.toU(1) - base.toU(0), hung = groupOf(d.base, f.id).every(part => catalogItem(part.product)?.liftable);
+      const side = base.toU(1) - base.toU(0), hung = groupOf(d.base, f.id).filter(part => !isFiller(part)).every(part => catalogItem(part.product)?.liftable);
       preview.current = moveWhole(d.base, f, item => { const up = { ...item, elevation: hung ? Math.max(0, item.elevation + dz) : item.elevation }; return item.anchor ? withAnchor(d.base, up, { ...item.anchor, offset: item.anchor.offset + dx * side }) ?? up : moveFurnitureTo(d.base, up, item); });
     } else {
       const placed = placeOnFace(d.base, base, f, patch);
@@ -135,7 +136,7 @@ export function HomeElevation({ form: formOpen, onForm, home, face, faces, selec
             <rect x={i.x0} y={-i.z1} width={w} height={h} fill="transparent" stroke={selected || along ? 'var(--home-wall-selected)' : 'none'} strokeWidth={(along ? 1 : 2) * px} />
             <title>{`${item?.label ?? 'Item'} ${i.f.tag} · ${fmt(w)} × ${fmt(h)}`}</title>
           </g>
-          <text x={i.x0 + w / 2} y={-i.z1 - 14 * px} {...label(11)} fontWeight={600} pointerEvents="none">{i.f.tag}</text>
+          <text x={i.x0 + w / 2} y={-i.z1 - 14 * px} {...label(11)} fontWeight={600} pointerEvents="none">{isFiller(i.f) ? '' : i.f.tag}</text>
           {selected && <text x={i.x0 + w / 2} y={-i.z0 - h / 2} {...label(11)} pointerEvents="none">{fmt(w)} × {fmt(h)}{i.z0 > 0 ? ` · ${fmt(i.z0)} above floor` : ''}</text>}
           {selected && !i.f.locked && <>
             {(['left', 'right'] as const).map(side => <rect key={side} data-hit={side} data-id={i.id} x={(side === 'left' ? i.x0 : i.x1) - 6 * px} y={-i.z0 - h / 2 - 12 * px} width={12 * px} height={24 * px} rx={3 * px} fill="var(--bg-base)" stroke="var(--home-wall-selected)" strokeWidth={1.5 * px} style={{ cursor: 'ew-resize' }}><title>Drag to change width</title></rect>)}

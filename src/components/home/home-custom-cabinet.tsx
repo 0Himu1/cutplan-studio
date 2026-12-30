@@ -24,12 +24,14 @@ export function CustomCabinetForm({ edit, home: all, face, unit, onOutlines, onD
   const [height, setHeight] = useState(first?.height ?? 2100), [depth, setDepth] = useState(first?.depth ?? 600), [elevation, setElevation] = useState(first?.elevation ?? 0), [doors, setDoors] = useState(first?.doors ?? 'preset');
   const [start, setStart] = useState<number | null>(null), [typed, setTyped] = useState<number | null>(first?.width ?? null), [parts, setParts] = useState<CustomPart[] | null>(first?.parts ?? null);
   const [main, setMain] = useState(first?.main ?? MAIN_HEIGHT), [loftDepth, setLoftDepth] = useState(first?.loftDepth), [loftDoors, setLoftDoors] = useState(first?.loftDoors), [loftInside, setLoftInside] = useState<LoftInside | undefined>(first?.loftInside);
+  /** Free space at each side; `null` keeps a placed cabinet where it is. */
+  const [sides, setSides] = useState<number | null>(first ? null : 0);
   const spans = useMemo(() => g ? freeSpans(g, elevation, elevation + height).filter(([a, b]) => b - a >= 300).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0])) : [], [g, elevation, height]);
   // A placed cabinet stays where it is until another place is chosen.
   const own = first && start === null ? spans.find(([a, b]) => first.from >= a - 1 && first.from < b) : undefined;
-  const span = own ?? spans.find(([a]) => a === start) ?? spans[0], width = typed ?? (span ? span[1] - span[0] : 0);
+  const span = own ?? spans.find(([a]) => a === start) ?? spans[0], width = typed ?? (span ? span[1] - span[0] - 2 * (sides ?? 0) : 0);
   const list = useMemo<CustomPart[]>(() => parts ?? Array.from({ length: partCount(width) }, () => ({ inside: 'custom-hanging' })), [parts, width]);
-  const cabinet = useMemo<CustomCabinet | null>(() => span ? { from: own && first ? Math.max(span[0], Math.min(first.from, span[1] - width)) : span[0], width, height, depth, elevation, doors, parts: list, main, loftDepth, loftDoors, loftInside } : null, [own, first, span, width, height, depth, elevation, doors, list, main, loftDepth, loftDoors, loftInside]);
+  const cabinet = useMemo<CustomCabinet | null>(() => span ? { from: sides !== null ? span[0] + sides : own && first ? Math.max(span[0], Math.min(first.from, span[1] - width)) : span[0], width, height, depth, elevation, doors, parts: list, main, loftDepth, loftDoors, loftInside } : null, [own, first, span, sides, width, height, depth, elevation, doors, list, main, loftDepth, loftDoors, loftInside]);
   const show = useMemo(() => (mm: number) => formatMeasurement(Math.round(mm * 10) / 10, unit), [unit]);
   const result = useMemo(() => cabinet ? placeCustom(all, face, cabinet, () => crypto.randomUUID(), show, partsOf(all, edit)) : { error: 'This wall has no free space at this height.' }, [all, edit, face, cabinet, show]);
   const error = 'error' in result ? result.error : '', hung = elevation > 0, widths = partWidths(width, list, show), rows = partRows(height, hung, show, main), loft = Array.isArray(rows) ? rows[1] : undefined;
@@ -38,6 +40,7 @@ export function CustomCabinetForm({ edit, home: all, face, unit, onOutlines, onD
   const change = (i: number, patch: Partial<CustomPart>) => setParts(list.map((part, k) => k === i ? { ...part, ...patch } : part));
   const count = (n: number) => setParts(Array.from({ length: n }, (_, i) => ({ inside: list[Math.min(i, list.length - 1)].inside })));
   const resize = (mm: number | null) => { setTyped(mm); if (mm !== null && parts && !parts.some(part => part.width) && partCount(mm) !== parts.length) setParts(Array.from({ length: partCount(mm) }, (_, i) => ({ inside: parts[Math.min(i, parts.length - 1)].inside }))); };
+  const keepFree = (mm: number | null) => { const next = Math.max(0, mm ?? 0), room = span ? span[1] - span[0] - 2 * next : 0; setSides(mm === null && first ? null : next); if (typed !== null && typed > room) resize(room); };
   return <form className="home-fill home-custom" aria-label={first ? 'Change whole cabinet' : 'Custom cabinet'} onSubmit={event => { event.preventDefault(); if (!('error' in result)) onDone(result.home, result.ids); }}>
     <label>Where<select value={span ? span[0] : ''} onChange={event => { setStart(Number(event.target.value)); setTyped(null); setParts(null); }}>{spans.length ? spans.map(([a, b]) => <option key={a} value={a}>{show(b - a)} free · from {show(a - (g?.clear[0] ?? 0))}</option>) : <option value="">No free space at this height</option>}</select></label>
     <div className="grid grid-cols-2 gap-2">
@@ -45,9 +48,10 @@ export function CustomCabinetForm({ edit, home: all, face, unit, onOutlines, onD
       <label>Height ({UNIT_SHORT[unit]})<LengthInput label="Height" mm={height} unit={unit} onChange={mm => setHeight(mm ?? 0)} /></label>
       <label>Depth ({UNIT_SHORT[unit]})<LengthInput label="Depth" mm={depth} unit={unit} onChange={mm => setDepth(mm ?? 0)} /></label>
       <label>Above the floor ({UNIT_SHORT[unit]})<LengthInput label="Above the floor" mm={elevation} unit={unit} onChange={mm => setElevation(Math.max(0, mm ?? 0))} /></label>
+      <label>Free at each side ({UNIT_SHORT[unit]})<LengthInput label="Free at each side" mm={sides} placeholder="As placed" unit={unit} onChange={keepFree} /></label>
     </div>
     <button type="button" className="btn" onClick={() => g && setHeight(g.height - elevation - CEILING_GAP)}>Up to the ceiling</button>
-    <p className="cad-help">“Up to the ceiling” leaves {show(CEILING_GAP)} free above the cabinet for fitting.</p>
+    <p className="cad-help">“Up to the ceiling” leaves {show(CEILING_GAP)} free above the cabinet for fitting. After placing, <b>Add fillers</b> closes the free space.</p>
     <label>Doors<select value={doors} onChange={event => setDoors(event.target.value)}>{first?.doors === KEEP && <option value={KEEP}>Different, as placed</option>}{DOOR_STYLES.map(style => <option key={style.value} value={style.value}>{style.value === 'preset' ? 'Plain' : style.label}</option>)}</select></label>
     {!hung && height > Math.min(main, MAIN_HEIGHT) && <fieldset className="flex flex-col gap-2" aria-label="Loft"><legend className="mb-2 font-semibold">Loft, a separate body on top</legend>
       <div className="grid grid-cols-2 gap-2">

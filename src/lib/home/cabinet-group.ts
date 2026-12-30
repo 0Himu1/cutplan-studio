@@ -5,6 +5,7 @@
 import { catalogItem } from './catalog.ts';
 import { dot, furnitureToPlan, planToFurniture, sub, toWallLocal, updateElement, wallDir } from './geometry.ts';
 import { faceGeometry, freeSpans } from './elevation.ts';
+import { isFiller, removeFillers } from './fillers.ts';
 import type { Furniture, HomeData } from './model.ts';
 import { nextTag, withAnchor } from './placement.ts';
 
@@ -71,8 +72,8 @@ export function copyWhole(home: HomeData, f: Furniture, newId: () => string): { 
   return { home: updateElement(next, next.elements[id]), id };
 }
 
-/** Make single items of the parts. */
-export const separate = (home: HomeData, id: string): HomeData => put(home, groupOf(home, id).map(part => { const { group: _group, ...single } = part; void _group; return single; }));
+/** Make single items of the parts. Filler strips belong to the whole, so they go. */
+export const separate = (home: HomeData, id: string): HomeData => put(removeFillers(home, groupOf(home, id)), groupOf(home, id).filter(part => !isFiller(part)).map(part => { const { group: _group, ...single } = part; void _group; return single; }));
 
 /** Single custom parts that touch this one on the same wall. */
 export function touching(home: HomeData, id: string): Furniture[] {

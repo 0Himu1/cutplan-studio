@@ -28,7 +28,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | Pending migration | `202612230001_cabinet_design_options.sql` is written and tested locally, **not applied**. See T-02. |
 | Local environment | `.env.local` on the main development machine holds placeholder Supabase values, so sign-in, cloud projects and the catalog cannot work there. Guest drafts do. |
 | Next.js | 16.5.3 since 30 December 2026 (T-03) |
-| Unit tests | 422 of 422 pass on `main`; 479 of 479 with T-17, T-18 and T-19 (30 December 2026) |
+| Unit tests | 422 of 422 pass on `main`; 485 of 485 with T-17, T-18 and T-19 (30 December 2026) |
 | Browser tests | 148 of 175 pass in the full run of 30 December 2026 on `chore/next-16.5.3`, 16 minutes with 2 workers. The 27 failures are exactly the T-05 list. |
 | Launch and manufacturing | Not approved. See the [current handoff](delivery/HANDOFF.md). |
 
@@ -56,7 +56,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | T-16 | Make buttons, fields and colours consistent | Medium | done | – |
 | T-17 | Make the SketchUp file a useful start for a designer | High | in progress | – |
 | T-18 | Import plans from other offices: several plans, loose wall lines, no unit | High | in progress | All 3 phases are built, not pushed. The owner's check, then a pull request |
-| T-19 | Custom cabinet of any size on a wall of a home | High | in progress | Phases 1 to 4 are built, not pushed. Phase 5 (fillers) and the owner's check |
+| T-19 | Custom cabinet of any size on a wall of a home | High | in progress | Phases 1 to 5 are built, not pushed. The owner's check |
 
 ### T-01 Restore the hosted Supabase project
 
@@ -309,8 +309,10 @@ Nine tests in six files passed on most runs but not all. Only test code changed.
 - **Phase 3, loft, 30 December 2026: built.** The owner: in a full-height cabinet, what is above 7 ft is a different body. The lower body is now 84 in high and the loft on it has its own sides, top, bottom, back and doors. The owner chose 84 in, the depth of the lower body and no shelf. All of these can be changed in the form, also the doors of the loft. A rest under 300 mm stays part of the lower body when that fits a sheet. **Up to the ceiling** leaves 1 in for fitting. A cabinet placed before keeps its own division until it is changed. New kind of part: `custom-loft`. Unit tests 475 of 475; types and lint pass. Browser tests of the home and `cabinet-everywhere`: 34 of 39 passed; the 5 failures, all in `cabinet-everywhere`, waited for the 3D editor while other checks ran, and that file passed 6 of 6 when run alone. The full browser run and the production build were not repeated.
 - **Phase 4, loft on a placed wardrobe, 30 December 2026: built.** A straight wardrobe from a template that stands against a wall offers **Add loft above**, and **Add loft above all** for the wardrobes side by side with it. The wardrobe becomes 84 in high, also when it was lower. Empty bodies stand on it up to 1 in below the ceiling, with door lines above the door lines below, and the doors and handles of the wardrobe. All of it moves, copies and deletes as one. Not offered for corner wardrobes and the low children's wardrobe. Rules are in `src/lib/home/loft.ts`. Unit tests 479 of 479; types, lint and the build pass. Full browser run: 157 of 185 in 20 minutes; 27 failures are the T-05 list. The other one, `tables-nesting` (sheet view), waits 5 seconds for the 3D picture and failed 2 of 5 times when run alone. It does not use the files of this phase; it was not compared with an older version.
 - **Limits of phase 4:** a single door of 600 mm or wider gets two loft doors above it. A cabinet with a template wardrobe in it cannot be changed with **Change whole cabinet**.
-- **Agreed, not built:** Phase 5, filler strips at the ceiling and sides, and notes for joining the two bodies and fixing them to the wall.
-- **Not yet:** other insides for the wall-hung parts; sliding doors; filler strips. The size typed is the size built: a wall-to-wall cabinet has no space left for fitting, so type a smaller width.
+- **Phase 5, fillers, cut list and notes, 30 December 2026: built.** A placed custom cabinet, or wardrobes with a loft, has a section **Fitting**. It shows the free space at both sides and the ceiling. **Add fillers** closes a space of 3 to 100 mm with 18 mm strips behind the line of the doors; not beside a door or window. The strips are parts of the cabinet (new hidden item `filler`), so they move, copy, delete and export with it. After a move the section says that they no longer fit; **Change whole cabinet** makes them again. **Cut list (CSV)** has all boards and glass of the whole cabinet, the strips (10 mm wider, for trimming on site) and the fitting notes. The form has a new field **Free at each side**. Rules are in `src/lib/home/fillers.ts`.
+  - Unit tests 485 of 485; types, lint and the build pass. Full browser run on the dev server: 151 of 186 in 24 minutes; 27 failures are the T-05 list. The other 8 (6 in `cabinet-studio`, 2 in `casework-families`) waited more than 5 seconds for the 3D editor. On the dev server, which had run for many hours, other tests of `cabinet-studio` then failed in the same way. Against the production build of the same code, `cabinet-studio`, `casework-families` and `tables-nesting` passed 32 of 32. So the delay belongs to the dev server.
+  - **Limits:** the cut list has no hardware and is not a nesting plan. Screw sizes in the notes are a proposal for 18 mm boards. The workshop and the fitter decide joints, anchors and loads.
+- **Not yet:** other insides for the wall-hung parts than empty or shelves; sliding doors in the form. The size typed is the size built: type the space for fitting in **Free at each side**.
 
 ### T-17 A useful start for the SketchUp designer
 
@@ -371,3 +373,4 @@ Nine tests in six files passed on most runs but not all. Only test code changed.
 | 30 December 2026 | T-19 Phase 2: a placed custom cabinet moves, copies, deletes and changes as one. |
 | 30 December 2026 | T-19 Phase 3: a full-height custom cabinet has a separate loft body above 84 in. |
 | 30 December 2026 | T-19 Phase 4: a placed wardrobe can get a loft up to the ceiling. |
+| 30 December 2026 | T-19 Phase 5: filler strips, a cut list and fitting notes for a whole cabinet. |

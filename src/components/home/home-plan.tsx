@@ -610,7 +610,7 @@ export function HomePlan({ home, onKitchen, rooms, tool, variants, params, selec
         {warned.has(f.id) && <polygon points={pts(furnitureOutline(f))} fill="none" stroke="var(--cad-warning-ink)" strokeWidth={2.5 * px} strokeDasharray={`${7 * px} ${4 * px}`} pointerEvents="none" />}
         <title>{`${catalogItem(f.product)?.label ?? 'Furniture'} ${f.tag} · ${fmt(f.width)} × ${fmt(f.depth)}${f.locked ? ' · locked' : ''}`}</title>
       </g>)}
-      {showLabels && Object.values(home.elements).filter((element): element is Furniture => element.kind === 'furniture' && element.product !== 'rug').map(f => <text key={`t-${f.id}`} pointerEvents="none" x={f.x} y={f.y} {...text(9)} fill="var(--text-muted)">{catalogItem(f.product)?.named && f.name ? f.name : f.tag}</text>)}
+      {showLabels && Object.values(home.elements).filter((element): element is Furniture => element.kind === 'furniture' && element.product !== 'rug' && element.product !== 'filler').map(f => <text key={`t-${f.id}`} pointerEvents="none" x={f.x} y={f.y} {...text(9)} fill="var(--text-muted)">{catalogItem(f.product)?.named && f.name ? f.name : f.tag}</text>)}
 
       {/* Room labels */}
       {showLabels && rooms.map(room => <g key={`l-${room.key}`} pointerEvents="none">

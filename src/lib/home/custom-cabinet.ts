@@ -4,6 +4,7 @@
  */
 import { catalogItem, reconcile } from './catalog.ts';
 import { buildCabinet, cabinetProductId, presetIdOf, syncCabinet } from './cabinetry.ts';
+import { addFillers, isFiller } from './fillers.ts';
 import { faceGeometry, freeSpans, type Face } from './elevation.ts';
 import { deleteElements } from './geometry.ts';
 import type { Furniture, HomeData, ParamValue } from './model.ts';
@@ -102,7 +103,8 @@ export function customPieces(cabinet: CustomCabinet, show = text): Piece[] | Pro
 const partParams = (id: CustomPartId, doors: string): Record<string, ParamValue> => ({ ...catalogItem(cabinetProductId(id))!.defaults.params, ...(id === 'custom-open' || doors === KEEP ? {} : { doors }) });
 
 /** Read a placed cabinet back, so that it can be changed as a whole. */
-export function readCustom(home: HomeData, parts: Furniture[]): { face: Face; cabinet: CustomCabinet } | Problem {
+export function readCustom(home: HomeData, whole: Furniture[]): { face: Face; cabinet: CustomCabinet } | Problem {
+  const parts = whole.filter(part => !isFiller(part));
   const anchor = parts[0]?.anchor, face = anchor && { wallId: anchor.wallId, side: anchor.side }, g = face && faceGeometry(home, face), items = g ? g.items.filter(item => parts.some(part => part.id === item.id)) : [];
   if (!face || items.length !== parts.length) return { error: 'Attach the cabinet to a wall to change it as a whole.' };
   if (parts.some(part => !part.product.startsWith('cabinet:custom-'))) return { error: 'One part is not a custom part, so the whole cannot be changed at once. Change its parts one by one.' };
@@ -137,7 +139,7 @@ export function placeCustom(home: HomeData, face: Face, cabinet: CustomCabinet, 
   const pieces = customPieces(cabinet, show);
   if (isProblem(pieces)) return pieces;
   let next = home;
-  const ids: string[] = [], before = placedParts(old, g), group = old[0]?.group ?? newId();
+  const ids: string[] = [], before = placedParts(old.filter(part => !isFiller(part)), g), group = old[0]?.group ?? newId();
   for (const piece of pieces) {
     const item = catalogItem(piece.product)!, there = before[piece.row]?.[piece.column], same = there?.product === item.id ? there : undefined, id = same?.id ?? newId(), base = same ?? newFurniture(next, item, id, { x: 0, y: 0 });
     const params = partParams(item.cabinet as CustomPartId, piece.doors);
@@ -150,5 +152,7 @@ export function placeCustom(home: HomeData, face: Face, cabinet: CustomCabinet, 
     next = { ...next, elements: { ...next.elements, [id]: placed } };
     ids.push(id);
   }
+  // A cabinet that had filler strips gets new ones for its new size.
+  if (old.some(isFiller)) next = addFillers(next, ids.map(id => next.elements[id] as Furniture), newId);
   return { home: next, ids };
 }

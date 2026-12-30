@@ -86,3 +86,26 @@ test('a placed wardrobe gets a loft up to the ceiling, alone or with the ones be
   if (process.env.SHOT) { await page.screenshot({ path: process.env.SHOT + '-loft.png' }); await page.getByRole('button', { name: '3D', exact: true }).click(); await page.waitForTimeout(2000); await page.screenshot({ path: process.env.SHOT + '-loft3d.png' }); }
   expect(errors).toEqual([]);
 });
+
+test('fillers close the free space of a cabinet, and its cut list can be downloaded', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  const strips = () => page.evaluate(() => { const home = JSON.parse(localStorage.getItem('cutplan.homes.v1')!).homes[0]; return (Object.values((home.home ?? home.data ?? home).elements) as { product?: string; width: number }[]).filter(e => e.product === 'filler').map(e => Math.round(e.width)).sort((a, b) => a - b); });
+  await page.goto('/projects'); await page.waitForLoadState('networkidle');
+  await page.getByLabel('Floor plan file').setInputFiles('tests/fixtures/sample-flat-import.json'); await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.waitForURL(/\/projects\/home\//); await page.getByRole('button', { name: 'Elevation', exact: true }).click();
+  const wall = page.locator('.home-elevation-bar select'), longest = await wall.evaluate((element: HTMLSelectElement) => { const size = (text: string) => parseFloat(text.split('·').at(-1)!.replace(/,/g, '')); return [...element.options].sort((a, b) => size(b.text) - size(a.text))[0].value; });
+  await wall.selectOption(longest); await page.getByRole('button', { name: 'Custom cabinet' }).click();
+  const form = page.getByRole('form'), width = form.getByLabel('Width', { exact: true }), full = Number(await width.inputValue());
+  await form.getByLabel('Free at each side').fill('30'); await expect.poll(async () => Number(await width.inputValue())).toBeCloseTo(full - 60, 0);
+  await form.getByRole('button', { name: 'Up to the ceiling' }).click(); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-sides.png' }); await form.getByRole('button', { name: 'Place cabinet' }).click();
+  const fitting = page.getByRole('region', { name: 'Fitting' }); await expect(fitting).toContainText('Space on the left: 30 mm. Right: door or window. Ceiling: 25.4 mm.');
+  await fitting.getByRole('button', { name: 'Add fillers' }).click(); await expect(fitting).toContainText('filler strips close the space'); await expect.poll(async () => (await strips()).slice(0, 2)).toEqual([30, 30]);
+  const [file] = await Promise.all([page.waitForEvent('download'), fitting.getByRole('button', { name: 'Cut list (CSV)' }).click()]); expect(file.suggestedFilename()).toMatch(/^cut-list-.+\.csv$/);
+  await fitting.getByText('Fitting notes').click(); await expect(fitting).toContainText('Fit the filler strips last'); if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '-fillers.png' });
+  // Another width: the strips are made again.
+  await page.getByRole('button', { name: 'Change whole cabinet' }).click(); await expect(width).toHaveValue(String(full - 60)); await form.getByLabel('Free at each side').fill('40'); await form.getByRole('button', { name: 'Apply changes' }).click();
+  await expect.poll(async () => (await strips()).slice(0, 2)).toEqual([40, 40]);
+  if (process.env.SHOT) { await page.getByRole('button', { name: '3D', exact: true }).click(); await page.waitForTimeout(2000); await page.screenshot({ path: process.env.SHOT + '-fillers3d.png' }); }
+  await fitting.getByRole('button', { name: 'Remove fillers' }).click(); await expect.poll(async () => (await strips()).length).toBe(0);
+  expect(errors).toEqual([]);
+});
