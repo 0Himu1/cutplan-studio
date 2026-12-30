@@ -45,7 +45,7 @@ CutPlan Studio is a web app for flat-pack furniture in Dhaka. A person designs a
 | Item | State on 28 December 2026 |
 | --- | --- |
 | `main` and live site | Pull requests 5 (plan import, 3D home, export) and 6 (one look for the app), merged on 28 December, and 7 (its last phase), merged on 30 December |
-| Work in progress | T-03, the Next.js security upgrade: finished and tested on the local branch `chore/next-16.5.3` |
+| Work in progress | None. T-16 (one look) and T-03 (Next.js security upgrade) are finished |
 | Hosted database | Unreachable. The live material library returns 503 (last checked 26 December) |
 | Unit tests | 422 of 422 pass (30 December) |
 | Browser tests | 148 of 175 pass in the full run of 30 December 2026 with Next.js 16.5.3. The 27 failures are the known T-05 list |
@@ -223,7 +223,6 @@ The task numbers point to [TASKS.md](TASKS.md), which has the steps.
 | Task | What |
 | --- | --- |
 | T-01, urgent | Restore the CutPlan project in Supabase. It holds cloud designs, and a paused project can be restored only for a limited time |
-| T-03, urgent | Approve the merge of the tested upgrade to Next.js 16.5.3. The live site runs 16.4.2 until then |
 | T-07 | Try the click editor on a real phone and tablet |
 | T-11 | Decide whether other furniture gets the click editor |
 | Import heights | Confirm the assumed sizes: ceiling 2800 mm, door 2100, window sill 900, window height 1200, counter 900, basin counter 850, stair step 150, lift 2300 |
@@ -344,3 +343,4 @@ Browser drafts and homes stay in the browser where they were made. They do not m
 | [5](https://github.com/0Himu1/cutplan-studio/pull/5) | `feature/ui-consistency` | 28 December, `a7de568` | Plan import, 3D home, export, T-16 Phase 1 |
 | [6](https://github.com/0Himu1/cutplan-studio/pull/6) | `feature/ui-pages` | 28 December | T-16 Phases 2 to 5 |
 | [7](https://github.com/0Himu1/cutplan-studio/pull/7) | `feature/ui-final` | 30 December | T-16 Phase 6 |
+| [8](https://github.com/0Himu1/cutplan-studio/pull/8) | `chore/next-16.5.3` | 30 December | Next.js 16.5.3, security fixes (T-03) |

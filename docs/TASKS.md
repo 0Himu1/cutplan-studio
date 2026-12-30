@@ -20,14 +20,14 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 
 | Item | State |
 | --- | --- |
-| Production branch | `main`, last changed by [pull request 7](https://github.com/0Himu1/cutplan-studio/pull/7) on 30 December 2026 (T-16 Phase 6) |
-| Work not on `main` | T-03, the Next.js upgrade, on the local branch `chore/next-16.5.3`, not pushed |
+| Production branch | `main`, last changed by [pull request 8](https://github.com/0Himu1/cutplan-studio/pull/8) on 30 December 2026 (T-03) |
+| Work not on `main` | None from the tasks below |
 | Live site | [cutplan-studio.vercel.app](https://cutplan-studio.vercel.app). Merging into `main` deploys it. A new cabinet opened there without page errors on 23 December. |
 | Live material library | **Broken.** `/api/catalog` returned 503 on 23 and 25 December. See T-01. |
 | Hosted database | **Unreachable.** The address of the CutPlan Studio Supabase project does not exist in public DNS (checked 25 December). See T-01. |
 | Pending migration | `202612230001_cabinet_design_options.sql` is written and tested locally, **not applied**. See T-02. |
 | Local environment | `.env.local` on the main development machine holds placeholder Supabase values, so sign-in, cloud projects and the catalog cannot work there. Guest drafts do. |
-| Next.js | 16.5.3 on `chore/next-16.5.3`; `main` and the live site still run 16.4.2, which has published security advisories. See T-03. |
+| Next.js | 16.5.3 since 30 December 2026 (T-03) |
 | Unit tests | 422 of 422 pass (30 December 2026) |
 | Browser tests | 148 of 175 pass in the full run of 30 December 2026 on `chore/next-16.5.3`, 16 minutes with 2 workers. The 27 failures are exactly the T-05 list. |
 | Launch and manufacturing | Not approved. See the [current handoff](delivery/HANDOFF.md). |
@@ -40,7 +40,7 @@ This file is a summary. Design decisions and per-phase detail stay in the [refer
 | --- | --- | --- | --- | --- |
 | T-01 | Restore the hosted Supabase project | Urgent | needs owner | – |
 | T-02 | Apply the cabinet options migration | High | blocked | T-01 |
-| T-03 | Upgrade Next.js to fix security advisories | High | done, not merged | Owner's OK to merge |
+| T-03 | Upgrade Next.js to fix security advisories | High | done | – |
 | T-04 | Check sign-in and cloud saving on the live site | High | blocked | T-01, T-02 |
 | T-05 | Repair or retire the 27 failing browser tests | Medium | open | – |
 | T-06 | Run the auth, Google and style contract suites | Medium | run; one old test left | – |
@@ -315,4 +315,4 @@ Nine tests in six files passed on most runs but not all. Only test code changed.
 | 28 December 2026 | T-16 Phase 4: Home and the other furniture editors moved to the shared look, on `feature/ui-pages`. |
 | 28 December 2026 | T-16 Phase 5: cabinet editor, 3D and drawing sheet moved to the shared look. Browser tests skipped at the owner's request. `AGENTS.md` now holds the working instructions for any agent. With the owner's approval, [pull request 6](https://github.com/0Himu1/cutplan-studio/pull/6) brings Phases 2 to 5 into `main`. |
 | 30 December 2026 | T-16 Phase 6: last odd sizes and pale texts repaired, two touch faults from Phase 5 repaired, style suite renewed, all suites run. With the owner's approval, [pull request 7](https://github.com/0Himu1/cutplan-studio/pull/7) brings it into `main`. |
-| 30 December 2026 | T-03: Next.js 16.5.3 and developer tool fixes, all suites run, on `chore/next-16.5.3`. |
+| 30 December 2026 | T-03: Next.js 16.5.3 and developer tool fixes, all suites run. With the owner's approval, [pull request 8](https://github.com/0Himu1/cutplan-studio/pull/8) brings it into `main`. |
