@@ -257,7 +257,7 @@ Not built yet. The owner must approve the plan first. Measured on 30 December 20
 ### Causes, confirmed
 
 1. **Several drawings in one file.** A holds two floors. B holds about 13 plan drawings, mostly copies of the same floors, some inside large sheet frames. C holds two plans and a large library of blocks. The import takes the group with the most wall area, so a sheet frame or a legend can win. Cutting at empty bands is not enough, because a frame joins the plans inside it.
-2. **Walls are loose lines, not closed outlines.** This is the larger cause. With one floor cut out by hand, between 30 and 100% of the pieces on the wall layers still do not close, and 0 to 26 walls are found. Choosing a floor does not repair this by itself.
+2. **Walls are loose lines, not closed outlines.** This is the larger cause. With one floor cut out by hand, between 37 and 100% of the pieces on the wall layers still do not close, and 0 to 26 walls are found. Choosing a floor does not repair this by itself.
 3. **No unit.** A has no unit in its header. Its length format is architectural (feet and inches), where one unit is one inch.
 4. **Layer names.** Misspelled and short names, such as COLUM and Glass, are not known. Wall layers also hold stairs, frames, title blocks and tables.
 5. **Smaller faults.** A stray block far away makes the plan tiny in the raw picture. Text codes such as `\L` stay in room names. All of B at once takes about 13 seconds on the page; one floor of it takes less than 0.1 second.
